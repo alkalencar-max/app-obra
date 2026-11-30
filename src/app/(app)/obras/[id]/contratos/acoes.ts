@@ -18,6 +18,7 @@ export async function criarContrato(obraId: string, _antes: unknown, form: FormD
   if (!objeto) return { erro: "Informe o objeto do contrato." };
   const retencao = valorBr(txt(form, "retencao_pct")) || 0;
   const imposto = valorBr(txt(form, "imposto_pct")) || 0;
+  const nf = txt(form, "nf_pct") ? valorBr(txt(form, "nf_pct")) : 100;
   if (retencao < 0 || retencao > 100 || imposto < 0 || imposto > 100) return { erro: "As retenções devem ficar entre 0 e 100%." };
 
   const { data: ultimo } = await supabase.from("contratos").select("numero").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle();
@@ -31,6 +32,7 @@ export async function criarContrato(obraId: string, _antes: unknown, form: FormD
       objeto,
       retencao_pct: retencao,
       imposto_pct: imposto,
+      nf_pct: Math.min(100, Math.max(0, Number.isFinite(nf) ? nf : 100)),
       inicio: txt(form, "inicio"),
       apropriacao_id: txt(form, "apropriacao_id"),
     })
@@ -47,6 +49,7 @@ export async function atualizarContrato(obraId: string, contratoId: string, form
   const { supabase } = await exigirEmpresa();
   const retencao = valorBr(txt(form, "retencao_pct")) || 0;
   const imposto = valorBr(txt(form, "imposto_pct")) || 0;
+  const nf = txt(form, "nf_pct") ? valorBr(txt(form, "nf_pct")) : 100;
   const { error } = await supabase
     .from("contratos")
     .update({
@@ -54,6 +57,7 @@ export async function atualizarContrato(obraId: string, contratoId: string, form
       objeto: txt(form, "objeto")?.toUpperCase(),
       retencao_pct: Math.min(100, Math.max(0, retencao)),
       imposto_pct: Math.min(100, Math.max(0, imposto)),
+      nf_pct: Math.min(100, Math.max(0, Number.isFinite(nf) ? nf : 100)),
       inicio: txt(form, "inicio"),
       apropriacao_id: txt(form, "apropriacao_id"),
       status: form.get("status") === "encerrado" ? "encerrado" : "ativo",
@@ -226,7 +230,7 @@ export type MedicaoParaGravar = { numero: number; inicio: string | null; fim: st
 
 export async function importarContrato(
   obraId: string,
-  dados: { empreiteiro: string; objeto: string; retencao_pct: number; imposto_pct: number; inicio: string | null; apropriacao_id: string | null; itens: ItemImportado[]; medicoes: MedicaoParaGravar[] },
+  dados: { empreiteiro: string; objeto: string; retencao_pct: number; imposto_pct: number; nf_pct: number; inicio: string | null; apropriacao_id: string | null; itens: ItemImportado[]; medicoes: MedicaoParaGravar[] },
 ): Promise<{ erro?: string; id?: string }> {
   const { supabase, empresaId } = await exigirEmpresa();
   const empreiteiro = dados.empreiteiro.trim().toUpperCase();
@@ -244,6 +248,7 @@ export async function importarContrato(
       objeto: (dados.objeto.trim() || "CONTRATO IMPORTADO").toUpperCase(),
       retencao_pct: Math.min(100, Math.max(0, dados.retencao_pct || 0)),
       imposto_pct: Math.min(100, Math.max(0, dados.imposto_pct || 0)),
+      nf_pct: Math.min(100, Math.max(0, Number.isFinite(dados.nf_pct) ? dados.nf_pct : 100)),
       inicio: dados.inicio || null,
       apropriacao_id: dados.apropriacao_id || null,
     })

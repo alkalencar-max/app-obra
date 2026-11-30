@@ -22,6 +22,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
   const [objeto, setObjeto] = useState("");
   const [retencao, setRetencao] = useState("");
   const [imposto, setImposto] = useState("");
+  const [nf, setNf] = useState("100");
   const [inicio, setInicio] = useState("");
   const [apropriacao, setApropriacao] = useState("");
   const [mesesMedidos, setMesesMedidos] = useState(0);
@@ -97,6 +98,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
         objeto,
         retencao_pct: num(retencao),
         imposto_pct: num(imposto),
+        nf_pct: nf.trim() ? num(nf) : 100,
         inicio: inicio || null,
         apropriacao_id: apropriacao || null,
         itens: lido.itens,
@@ -165,6 +167,10 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                   <div>
                     <label className="rotulo" htmlFor="imp-imp">Retenção impostos (%)</label>
                     <input className="campo" id="imp-imp" inputMode="decimal" placeholder="0" value={imposto} onChange={(e) => setImposto(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="rotulo" htmlFor="imp-nf">% da medição em NF</label>
+                    <input className="campo" id="imp-nf" inputMode="decimal" value={nf} onChange={(e) => setNf(e.target.value)} />
                   </div>
                   <div>
                     <label className="rotulo" htmlFor="imp-inicio">Início (mês 01)</label>
