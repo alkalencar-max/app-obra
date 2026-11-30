@@ -54,6 +54,8 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
           medicaoId={medicao.id}
           linhas={r.linhas}
           retencaoPct={Number(contrato.retencao_pct)}
+          impostoPct={Number(contrato.imposto_pct)}
+          desconto={Number(medicao.desconto)}
           periodoInicio={medicao.periodo_inicio}
           periodoFim={medicao.periodo_fim}
           obs={medicao.obs}

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { porcento, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
+import { BarraInline } from "../graficos";
+import { resumoContrato, type ItemContrato, type Medicao } from "./calculo";
+import { ImportarContrato } from "./importar-contrato";
 import { NovoContrato } from "./novo-contrato";
 
 export default async function Contratos({ params, searchParams }: PageProps<"/obras/[id]/contratos">) {
@@ -8,40 +11,62 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
   const { novo } = await searchParams;
   const { supabase } = await exigirEmpresa();
 
-  const [{ data: contratos }, { data: itens }, { data: medidos }, { data: apropriacoes }, { data: fornecedores }] = await Promise.all([
-    supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, status, contrato_medicoes(numero)").eq("obra_id", id).order("numero"),
-    supabase.from("contrato_itens").select("id, contrato_id, preco_unitario, total, contratos!inner(obra_id)").eq("contratos.obra_id", id),
-    supabase.from("contrato_medicao_itens").select("item_id, quantidade, contrato_medicoes!inner(contratos!inner(obra_id))").eq("contrato_medicoes.contratos.obra_id", id),
+  const [{ data: contratos }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }, { data: fornecedores }] = await Promise.all([
+    supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, status").eq("obra_id", id).order("numero"),
+    supabase.from("contrato_itens").select("id, contrato_id, ordem, descricao, unidade, quantidade, preco_unitario, total, contratos!inner(obra_id)").eq("contratos.obra_id", id),
+    supabase.from("contrato_medicoes").select("id, contrato_id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id, contratos!inner(obra_id)").eq("contratos.obra_id", id).order("numero"),
+    supabase.from("contrato_medicao_itens").select("medicao_id, item_id, quantidade, contrato_medicoes!inner(contratos!inner(obra_id))").eq("contrato_medicoes.contratos.obra_id", id),
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
     supabase.from("fornecedores").select("nome").order("nome"),
   ]);
 
-  const precoItem = new Map((itens ?? []).map((i) => [i.id as string, { contrato: i.contrato_id as string, preco: Number(i.preco_unitario) }]));
-  const totalDe = (c: string) => (itens ?? []).filter((i) => i.contrato_id === c).reduce((s, i) => s + Number(i.total), 0);
-  const medidoDe = (c: string) =>
-    (medidos ?? []).reduce((s, m) => {
-      const it = precoItem.get(m.item_id as string);
-      return it?.contrato === c ? s + Number(m.quantidade) * it.preco : s;
-    }, 0);
-  const lista = contratos ?? [];
+  const lista = (contratos ?? []).map((c) => {
+    const its = (itens ?? []).filter((i) => i.contrato_id === c.id) as unknown as ItemContrato[];
+    const meds = (medicoes ?? []).filter((m) => m.contrato_id === c.id) as unknown as Medicao[];
+    const ids = new Set(meds.map((m) => m.id));
+    const qs = (quantidades ?? []).filter((q) => ids.has(q.medicao_id)) as { medicao_id: string; item_id: string; quantidade: number }[];
+    return { ...c, nMedicoes: meds.length, ...resumoContrato(c, its, meds, qs) };
+  });
+  const ativos = lista.filter((c) => c.status !== "encerrado");
+  const soma = (k: "total" | "medido" | "saldo" | "retencao" | "imposto" | "liquido") => lista.reduce((s, c) => s + c[k], 0);
+  const total = soma("total");
   const abrirForm = novo !== undefined || lista.length === 0;
+  const empreiteiros = (fornecedores ?? []).map((f) => f.nome);
 
   return (
     <div className="space-y-6">
       <p className="text-sm text-stone-600">
-        Aqui ficam os contratos com empreiteiros e os boletins de medição de cada um (o que foi executado no período, acumulado e saldo).
+        Contratos com empreiteiros e os boletins de medição de cada um (executado no período, acumulado, saldo, retenções e líquido).
         É separado da medição de custo da obra (BM01, BM02…), que continua nos Lançamentos.
       </p>
+
+      {lista.length > 0 && (
+        <section className="cartao space-y-3">
+          <h2>Painel das medições</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Cartao rotulo="Total contratado" valor={reais(total)} tom="border-l-stone-400" />
+            <Cartao rotulo="Total medido (bruto)" valor={`${reais(soma("medido"))} · ${porcento(total ? soma("medido") / total : 0)}`} tom="border-l-[#257de0]" />
+            <Cartao rotulo="Saldo a medir" valor={reais(soma("saldo"))} tom="border-l-[#f47230]" />
+            <Cartao rotulo="Líquido das medições" valor={reais(soma("liquido"))} tom="border-l-[#00b894]" />
+            <Cartao rotulo="Retenção técnica acumulada" valor={reais(soma("retencao"))} tom="border-l-[#f2a600]" />
+            <Cartao rotulo="Impostos retidos" valor={reais(soma("imposto"))} tom="border-l-[#f2a600]" />
+            <Cartao rotulo="Contratos ativos" valor={String(ativos.length)} tom="border-l-stone-400" />
+            <Cartao rotulo="Medições feitas" valor={String(lista.reduce((s, c) => s + c.nMedicoes, 0))} tom="border-l-stone-400" />
+          </div>
+        </section>
+      )}
+
       {abrirForm ? (
-        <NovoContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={(fornecedores ?? []).map((f) => f.nome)} />
+        <NovoContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
       ) : (
         <Link href={`/obras/${id}/contratos?novo`} className="botao">+ Novo contrato</Link>
       )}
+      <ImportarContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
 
       {lista.length > 0 && (
         <section className="cartao overflow-x-auto">
           <h2>Contratos</h2>
-          <table className="tabela min-w-[720px]">
+          <table className="tabela min-w-[820px]">
             <thead>
               <tr>
                 <th>Nº</th>
@@ -49,32 +74,39 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
                 <th>Objeto</th>
                 <th className="text-right">Contratado</th>
                 <th className="text-right">Medido</th>
-                <th className="text-right">%</th>
+                <th className="w-28">Executado</th>
                 <th className="text-right">Saldo</th>
+                <th className="text-right">Líquido</th>
                 <th>Medições</th>
               </tr>
             </thead>
             <tbody>
-              {lista.map((c) => {
-                const total = totalDe(c.id);
-                const medido = medidoDe(c.id);
-                return (
-                  <tr key={c.id} className={c.status === "encerrado" ? "text-stone-400" : ""}>
-                    <td>{String(c.numero).padStart(2, "0")}</td>
-                    <td><Link href={`/obras/${id}/contratos/${c.id}`} className="font-medium underline">{c.empreiteiro}</Link></td>
-                    <td>{c.objeto}{c.status === "encerrado" && " (encerrado)"}</td>
-                    <td className="text-right tabular-nums">{reais(total)}</td>
-                    <td className="text-right tabular-nums">{reais(medido)}</td>
-                    <td className="text-right tabular-nums">{total > 0 ? porcento(medido / total) : "—"}</td>
-                    <td className="text-right tabular-nums">{reais(total - medido)}</td>
-                    <td>{(c.contrato_medicoes ?? []).length}</td>
-                  </tr>
-                );
-              })}
+              {lista.map((c) => (
+                <tr key={c.id} className={c.status === "encerrado" ? "text-stone-400" : ""}>
+                  <td>{String(c.numero).padStart(2, "0")}</td>
+                  <td><Link href={`/obras/${id}/contratos/${c.id}`} className="font-medium underline">{c.empreiteiro}</Link></td>
+                  <td>{c.objeto}{c.status === "encerrado" && " (encerrado)"}</td>
+                  <td className="text-right tabular-nums">{reais(c.total)}</td>
+                  <td className="text-right tabular-nums">{reais(c.medido)}</td>
+                  <td className="text-xs tabular-nums">{porcento(c.pct)}<BarraInline valor={c.pct} max={1} /></td>
+                  <td className="text-right tabular-nums">{reais(c.saldo)}</td>
+                  <td className="text-right tabular-nums">{reais(c.liquido)}</td>
+                  <td>{c.nMedicoes}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </section>
       )}
+    </div>
+  );
+}
+
+function Cartao({ rotulo, valor, tom }: { rotulo: string; valor: string; tom: string }) {
+  return (
+    <div className={`rounded-lg border border-l-4 border-stone-200 bg-stone-50 px-3 py-2 ${tom}`}>
+      <p className="text-xs text-stone-600">{rotulo}</p>
+      <p className="text-base font-bold tabular-nums">{valor}</p>
     </div>
   );
 }

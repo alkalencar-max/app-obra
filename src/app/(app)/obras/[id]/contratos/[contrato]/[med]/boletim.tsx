@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { valorBr } from "@/lib/campos";
 import { porcento, reais } from "@/lib/formato";
 import { salvarMedicao } from "../../acoes";
-import type { LinhaMedicao } from "../../calculo";
+import { valoresMedicao, type LinhaMedicao } from "../../calculo";
 
 const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -16,6 +16,8 @@ export function Boletim({
   medicaoId,
   linhas,
   retencaoPct,
+  impostoPct,
+  desconto,
   periodoInicio,
   periodoFim,
   obs,
@@ -26,6 +28,8 @@ export function Boletim({
   medicaoId: string;
   linhas: LinhaMedicao[];
   retencaoPct: number;
+  impostoPct: number;
+  desconto: number;
   periodoInicio: string | null;
   periodoFim: string | null;
   obs: string | null;
@@ -35,6 +39,13 @@ export function Boletim({
   const [qtd, setQtd] = useState<Record<string, string>>(() =>
     Object.fromEntries(linhas.map((l) => [l.id, l.periodo ? l.periodo.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }) : ""])),
   );
+  const [descontoTxt, setDescontoTxt] = useState(desconto ? desconto.toLocaleString("pt-BR", { minimumFractionDigits: 2, useGrouping: false }) : "");
+  const fmt = (v: number) => (v ? String(Math.round(v * 10000) / 10000).replace(".", ",") : "");
+  // Digitar o % preenche a quantidade (útil em item por verba, VB = 1).
+  const mudarPct = (l: LinhaMedicao, pct: string) => {
+    const p = valorBr(pct);
+    setQtd((q) => ({ ...q, [l.id]: pct.trim() === "" ? "" : Number.isFinite(p) ? fmt((p / 100) * l.quantidade) : q[l.id] }));
+  };
   const periodo = (id: string) => {
     const v = valorBr(qtd[id]);
     return Number.isFinite(v) ? v : 0;
@@ -49,7 +60,8 @@ export function Boletim({
   const anterior = calc.reduce((s, l) => s + r2(l.anterior * l.preco_unitario), 0);
   const bruto = calc.reduce((s, l) => s + l.valorPeriodo, 0);
   const acumulado = anterior + bruto;
-  const retencao = r2((bruto * retencaoPct) / 100);
+  const descontoNum = valorBr(descontoTxt);
+  const v = valoresMedicao(bruto, retencaoPct, impostoPct, Number.isFinite(descontoNum) ? descontoNum : 0);
 
   return (
     <form action={acao} className="space-y-4">
@@ -79,6 +91,7 @@ export function Boletim({
               <th className="text-right">Preço unit.</th>
               <th className="text-right">Acum. anterior</th>
               <th className="text-right">Nesta medição</th>
+              <th className="text-right print:hidden">% nesta</th>
               <th className="text-right">Acum. atual</th>
               <th className="text-right">%</th>
               <th className="text-right">Saldo</th>
@@ -105,6 +118,17 @@ export function Boletim({
                     aria-label={`Quantidade nesta medição: ${l.descricao}`}
                   />
                 </td>
+                <td className="text-right print:hidden">
+                  <input
+                    className="w-16 rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums"
+                    inputMode="decimal"
+                    value={l.quantidade > 0 && l.periodo ? fmt((l.periodo / l.quantidade) * 100) : ""}
+                    placeholder="%"
+                    disabled={travada}
+                    onChange={(e) => mudarPct(l, e.target.value)}
+                    aria-label={`Percentual nesta medição: ${l.descricao}`}
+                  />
+                </td>
                 <td className="text-right tabular-nums">{num(l.acumulado)}</td>
                 <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.acumulado / l.quantidade) : "—"}</td>
                 <td className={`text-right tabular-nums ${l.saldo < -0.00005 ? "font-semibold text-red-600" : ""}`}>{num(l.saldo)}</td>
@@ -120,9 +144,24 @@ export function Boletim({
         <Linha rotulo="Valor do contrato" valor={reais(totalContrato)} />
         <Linha rotulo="Medido até a anterior" valor={reais(anterior)} />
         <Linha rotulo="Acumulado com esta" valor={`${reais(acumulado)} (${totalContrato > 0 ? porcento(acumulado / totalContrato) : "—"})`} />
-        <Linha rotulo="Valor desta medição" valor={reais(bruto)} forte />
-        <Linha rotulo={`Retenção (${retencaoPct.toLocaleString("pt-BR")}%)`} valor={`- ${reais(retencao)}`} />
-        <Linha rotulo="Líquido a pagar" valor={reais(bruto - retencao)} forte />
+        <Linha rotulo="Valor bruto desta medição" valor={reais(bruto)} forte />
+        <Linha rotulo={`Retenção técnica (${retencaoPct.toLocaleString("pt-BR")}%)`} valor={`- ${reais(v.retencao)}`} />
+        <Linha rotulo={`Retenção de impostos (${impostoPct.toLocaleString("pt-BR")}%)`} valor={`- ${reais(v.imposto)}`} />
+        <label className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px]">
+          <span>Outros descontos / adiantamentos</span>
+          <input
+            name="desconto"
+            className="w-28 rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums print:hidden"
+            inputMode="decimal"
+            placeholder="0,00"
+            value={descontoTxt}
+            disabled={travada}
+            onChange={(e) => setDescontoTxt(e.target.value)}
+          />
+          <span className="hidden tabular-nums print:inline">- {reais(v.desconto)}</span>
+        </label>
+        <Linha rotulo="" valor="" vazio />
+        <Linha rotulo="Valor líquido da medição" valor={reais(v.liquido)} forte />
       </div>
 
       {!travada && (
@@ -136,7 +175,8 @@ export function Boletim({
   );
 }
 
-function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
+function Linha({ rotulo, valor, forte, vazio }: { rotulo: string; valor: string; forte?: boolean; vazio?: boolean }) {
+  if (vazio) return <div className="hidden sm:block print:block" />;
   return (
     <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px] ${forte ? "border-amber-400 bg-amber-50 font-bold" : "border-stone-200"}`}>
       <span>{rotulo}</span>
