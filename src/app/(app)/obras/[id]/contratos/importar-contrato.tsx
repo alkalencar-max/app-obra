@@ -81,14 +81,26 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
   const medidoAte = (k: number) => lido?.itens.reduce((s, i) => s + i.quantidade * i.preco_unitario * (i.previsto ?? []).slice(0, k).reduce((a, b) => a + b, 0), 0) ?? 0;
 
   return (
-    <details className="cartao">
-      <summary className="cursor-pointer font-semibold">Importar planilha do empreiteiro</summary>
-      <div className="mt-3 space-y-3 text-sm">
+    <section className="cartao">
+      <h2>Importar planilha do empreiteiro</h2>
+      <div className="space-y-3 text-sm">
         <p className="text-stone-600">
           Envie o .xlsx com o cronograma físico-financeiro do empreiteiro (SERVIÇO, R$ TOTAL e MÊS 01, MÊS 02… com a fração de cada mês na linha de cima)
           ou uma planilha de preços (DESCRIÇÃO, UND, QUANT., PREÇO UNIT.). Você confere tudo antes de gravar.
         </p>
-        <input type="file" accept=".xlsx" onChange={(e) => e.target.files?.[0] && lerArquivo(e.target.files[0])} className="text-sm" />
+        <label className="botao cursor-pointer">
+          📥 Escolher planilha (.xlsx)
+          <input
+            type="file"
+            accept=".xlsx"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) lerArquivo(f);
+            }}
+          />
+        </label>
         {abas.length > 1 && (
           <label className="flex items-center gap-2">
             <span className="text-stone-600">Aba:</span>
@@ -198,6 +210,6 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
           </div>
         )}
       </div>
-    </details>
+    </section>
   );
 }

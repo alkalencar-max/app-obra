@@ -56,12 +56,12 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
         </section>
       )}
 
+      <ImportarContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
       {abrirForm ? (
         <NovoContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
       ) : (
-        <Link href={`/obras/${id}/contratos?novo`} className="botao">+ Novo contrato</Link>
+        <Link href={`/obras/${id}/contratos?novo`} className="botao-secundario">+ Novo contrato (digitar à mão)</Link>
       )}
-      <ImportarContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
 
       {lista.length > 0 && (
         <section className="cartao overflow-x-auto">
