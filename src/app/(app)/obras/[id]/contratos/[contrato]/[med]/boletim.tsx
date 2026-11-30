@@ -37,7 +37,7 @@ export function Boletim({
 }) {
   const [estado, acao, salvando] = useActionState(salvarMedicao.bind(null, obraId, contratoId, medicaoId), {});
   const [qtd, setQtd] = useState<Record<string, string>>(() =>
-    Object.fromEntries(linhas.map((l) => [l.id, l.periodo ? l.periodo.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }) : ""])),
+    Object.fromEntries(linhas.map((l) => [l.id, l.periodo ? l.periodo.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 8 }) : ""])),
   );
   const [descontoTxt, setDescontoTxt] = useState(desconto ? desconto.toLocaleString("pt-BR", { minimumFractionDigits: 2, useGrouping: false }) : "");
   const fmt = (v: number) => (v ? String(Math.round(v * 10000) / 10000).replace(".", ",") : "");

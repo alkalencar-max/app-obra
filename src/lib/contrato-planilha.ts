@@ -106,3 +106,68 @@ export function lerPlanilhaContrato(linhas: Celula[][]): ContratoImportado {
   if (!itens.length) avisos.push("Não achei itens com valor.");
   return { titulo, itens, meses: porPreco ? 0 : cab.meses.length, retencao_pct: retencao, avisos };
 }
+
+// Medições anteriores que vêm em abas da mesma planilha (BM1, BM2…): cada aba tem SERVIÇO e uma coluna
+// "NESTA MEDIÇÃO" (ou "MEDIÇÃO 01 …"), com o valor em R$ de cada serviço naquela medição.
+export type MedicaoImportada = { aba: string; numero: number; data: string | null; valores: number[]; total: number };
+
+const dataIso = (v: Celula | undefined): string | null => {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+  const m = typeof v === "string" ? v.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/) : null;
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null;
+};
+
+function lerAbaMedicao(aba: string, linhas: Celula[][], itens: ItemImportado[]): MedicaoImportada | null {
+  let cab = -1;
+  let desc = -1;
+  let col = -1;
+  for (let i = 0; i < Math.min(linhas.length, 40) && cab < 0; i++) {
+    const c = linhas[i].map(norm);
+    const d = c.findIndex((x) => /^(SERVICO|SERVICOS|DESCRICAO|DISCRIMINACAO)$/.test(x));
+    const n = c.findIndex((x) => /^NESTA MEDICAO$/.test(x) || /^MEDICAO \d+/.test(x));
+    if (d >= 0 && n > d) [cab, desc, col] = [i, d, n];
+  }
+  if (cab < 0) return null;
+
+  // Nº e data da medição: célula ao lado dos rótulos do resumo; senão o número do nome da aba.
+  let numero = Number(aba.match(/(\d+)\s*$/)?.[1] ?? 0);
+  let data: string | null = null;
+  for (const l of linhas.slice(0, cab)) {
+    l.forEach((c, j) => {
+      const t = norm(c);
+      if (/^N.? ?(DA )?MEDICAO:?$/.test(t) && num(l[j + 1]) != null) numero = num(l[j + 1])!;
+      if (/^DATA:?$/.test(t)) data = dataIso(l[j + 1]) ?? data;
+    });
+  }
+  if (!numero) return null;
+
+  // Linhas de serviço na mesma ordem da planilha do contrato; se a quantidade não bater, casa pelo nome.
+  const achadas: { nome: string; valor: number }[] = [];
+  for (const l of linhas.slice(cab + 1)) {
+    const nome = String(l[desc] ?? "").replace(/\s+/g, " ").trim();
+    const d = norm(nome);
+    if (!nome || /^(SOMATORIO|TOTAL|SUBTOTAL|RETENCAO|MEDICAO LIQUIDA|MES \d+)/.test(d) || /^\d+([.,]\d+)?$/.test(nome)) continue;
+    const total = num(l[desc + 1]);
+    if (total == null || total <= 0) continue;
+    achadas.push({ nome: d, valor: num(l[col]) ?? 0 });
+  }
+  const valores = itens.map(() => 0);
+  if (achadas.length === itens.length) achadas.forEach((a, k) => (valores[k] = a.valor));
+  else
+    for (const a of achadas) {
+      const k = itens.findIndex((i) => norm(i.descricao) === a.nome);
+      if (k >= 0) valores[k] += a.valor;
+    }
+  const total = Math.round(valores.reduce((s, x) => s + x, 0) * 100) / 100;
+  return { aba, numero, data, valores, total };
+}
+
+export function lerMedicoesAbas(abas: { sheet: string; data: Celula[][] }[], itens: ItemImportado[]): MedicaoImportada[] {
+  if (!itens.length) return [];
+  const porNumero = new Map<number, MedicaoImportada>();
+  for (const a of abas) {
+    const m = lerAbaMedicao(a.sheet, a.data, itens);
+    if (m && !porNumero.has(m.numero)) porNumero.set(m.numero, m);
+  }
+  return [...porNumero.values()].sort((a, b) => a.numero - b.numero);
+}

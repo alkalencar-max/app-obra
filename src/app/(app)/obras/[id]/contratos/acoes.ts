@@ -221,9 +221,12 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
 
 // Importa a planilha do empreiteiro: cria o contrato com os itens e, se pedido, as medições dos meses já executados
 // (cada mês vira uma medição com a fração prevista daquele mês).
+// Medição já pronta para gravar: quantidade de cada item (na ordem da planilha) e o período.
+export type MedicaoParaGravar = { numero: number; inicio: string | null; fim: string | null; obs: string; q: number[] };
+
 export async function importarContrato(
   obraId: string,
-  dados: { empreiteiro: string; objeto: string; retencao_pct: number; imposto_pct: number; inicio: string | null; apropriacao_id: string | null; itens: ItemImportado[]; mesesMedidos: number },
+  dados: { empreiteiro: string; objeto: string; retencao_pct: number; imposto_pct: number; inicio: string | null; apropriacao_id: string | null; itens: ItemImportado[]; medicoes: MedicaoParaGravar[] },
 ): Promise<{ erro?: string; id?: string }> {
   const { supabase, empresaId } = await exigirEmpresa();
   const empreiteiro = dados.empreiteiro.trim().toUpperCase();
@@ -271,24 +274,17 @@ export async function importarContrato(
   if (erroItens) return desfazer(erroItens.message);
   const idDaOrdem = new Map(itens.map((i) => [i.ordem as number, i.id as string]));
 
-  for (let mes = 1; mes <= dados.mesesMedidos; mes++) {
-    let periodo_inicio: string | null = null;
-    let periodo_fim: string | null = null;
-    if (dados.inicio) {
-      const [a, m] = dados.inicio.split("-").map(Number);
-      periodo_inicio = new Date(Date.UTC(a, m - 2 + mes, 1)).toISOString().slice(0, 10);
-      periodo_fim = new Date(Date.UTC(a, m - 1 + mes, 0)).toISOString().slice(0, 10);
-    }
+  for (const m of dados.medicoes) {
     const { data: med, error: erroMed } = await supabase
       .from("contrato_medicoes")
-      .insert({ empresa_id: empresaId, contrato_id: contrato.id, numero: mes, periodo_inicio, periodo_fim, obs: `IMPORTADA DA PLANILHA (MÊS ${String(mes).padStart(2, "0")})` })
+      .insert({ empresa_id: empresaId, contrato_id: contrato.id, numero: m.numero, periodo_inicio: m.inicio, periodo_fim: m.fim, obs: m.obs.slice(0, 300) })
       .select("id")
       .single();
     if (erroMed) return desfazer(erroMed.message);
-    const linhas = dados.itens
-      .map((i, n) => ({ item: idDaOrdem.get(n + 1), q: (i.previsto?.[mes - 1] ?? 0) * i.quantidade }))
-      .filter((x) => x.item && x.q > 0)
-      .map((x) => ({ medicao_id: med.id, item_id: x.item!, empresa_id: empresaId, quantidade: Math.round(x.q * 1e4) / 1e4 }));
+    const linhas = m.q
+      .map((q, n) => ({ item: idDaOrdem.get(n + 1), q: Math.round(q * 1e8) / 1e8 }))
+      .filter((x) => x.item && x.q !== 0)
+      .map((x) => ({ medicao_id: med.id, item_id: x.item!, empresa_id: empresaId, quantidade: x.q }));
     if (linhas.length) {
       const { error: erroQ } = await supabase.from("contrato_medicao_itens").insert(linhas);
       if (erroQ) return desfazer(erroQ.message);

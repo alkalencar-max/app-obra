@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import readExcelFile from "read-excel-file/browser";
 import { useState, useTransition } from "react";
-import { lerPlanilhaContrato, type Celula, type ContratoImportado } from "@/lib/contrato-planilha";
+import { lerMedicoesAbas, lerPlanilhaContrato, type Celula, type ContratoImportado, type MedicaoImportada } from "@/lib/contrato-planilha";
 import { reais } from "@/lib/formato";
-import { importarContrato } from "./acoes";
+import { importarContrato, type MedicaoParaGravar } from "./acoes";
 
 type Opcao = { id: string; nome: string };
 
@@ -25,6 +25,9 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
   const [inicio, setInicio] = useState("");
   const [apropriacao, setApropriacao] = useState("");
   const [mesesMedidos, setMesesMedidos] = useState(0);
+  // Medições anteriores que vieram nas abas (BM1, BM2…) e até qual delas importar.
+  const [bms, setBms] = useState<MedicaoImportada[]>([]);
+  const [ateBm, setAteBm] = useState(0);
   const [gravando, iniciar] = useTransition();
 
   function usarAba(lista: { sheet: string; data: Celula[][] }[], nome: string) {
@@ -36,6 +39,9 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
     setObjeto(r.titulo ?? "");
     setRetencao(r.retencao_pct != null ? String(r.retencao_pct).replace(".", ",") : "");
     setMesesMedidos(0);
+    const m = lerMedicoesAbas(lista, r.itens);
+    setBms(m);
+    setAteBm(m.length ? m[m.length - 1].numero : 0);
   }
 
   async function lerArquivo(arquivo: File) {
@@ -58,6 +64,30 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
 
   const num = (s: string) => Number(s.replace(/\./g, "").replace(",", ".")) || 0;
 
+  // Medições a criar: as das abas (valor em R$ vira fração de cada item) ou, sem abas, o previsto de cada mês.
+  function paraGravar(): MedicaoParaGravar[] {
+    if (!lido) return [];
+    if (bms.length)
+      return bms
+        .filter((m) => m.numero <= ateBm)
+        .map((m) => ({
+          numero: m.numero,
+          inicio: null,
+          fim: m.data,
+          obs: `IMPORTADA DA PLANILHA (ABA ${m.aba})`.toUpperCase(),
+          q: lido.itens.map((i, n) => (i.preco_unitario ? m.valores[n] / i.preco_unitario : 0)),
+        }));
+    return Array.from({ length: mesesMedidos }, (_, k) => {
+      const mes = k + 1;
+      let periodo: [string | null, string | null] = [null, null];
+      if (inicio) {
+        const [a, mm] = inicio.split("-").map(Number);
+        periodo = [new Date(Date.UTC(a, mm - 2 + mes, 1)).toISOString().slice(0, 10), new Date(Date.UTC(a, mm - 1 + mes, 0)).toISOString().slice(0, 10)];
+      }
+      return { numero: mes, inicio: periodo[0], fim: periodo[1], obs: `IMPORTADA DA PLANILHA (MÊS ${String(mes).padStart(2, "0")})`, q: lido.itens.map((i) => (i.previsto?.[k] ?? 0) * i.quantidade) };
+    });
+  }
+
   function gravar() {
     if (!lido) return;
     setErro(null);
@@ -70,7 +100,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
         inicio: inicio || null,
         apropriacao_id: apropriacao || null,
         itens: lido.itens,
-        mesesMedidos,
+        medicoes: paraGravar(),
       });
       if (r.erro) setErro(r.erro);
       else router.push(`/obras/${obraId}/contratos/${r.id}`);
@@ -78,6 +108,8 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
   }
 
   const total = lido?.itens.reduce((s, i) => s + i.quantidade * i.preco_unitario, 0) ?? 0;
+  const bmsAte = bms.filter((m) => m.numero <= ateBm);
+  const medidoBm = (n?: number) => bmsAte.reduce((s, m) => s + (n == null ? m.total : m.valores[n]), 0);
   const medidoAte = (k: number) => lido?.itens.reduce((s, i) => s + i.quantidade * i.preco_unitario * (i.previsto ?? []).slice(0, k).reduce((a, b) => a + b, 0), 0) ?? 0;
 
   return (
@@ -86,7 +118,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
       <div className="space-y-3 text-sm">
         <p className="text-stone-600">
           Envie o .xlsx com o cronograma físico-financeiro do empreiteiro (SERVIÇO, R$ TOTAL e MÊS 01, MÊS 02… com a fração de cada mês na linha de cima)
-          ou uma planilha de preços (DESCRIÇÃO, UND, QUANT., PREÇO UNIT.). Você confere tudo antes de gravar.
+          ou uma planilha de preços (DESCRIÇÃO, UND, QUANT., PREÇO UNIT.). Se tiver as abas das medições (BM1, BM2…), trago as já feitas. Você confere tudo antes de gravar.
         </p>
         <label className="botao cursor-pointer">
           📥 Escolher planilha (.xlsx)
@@ -145,7 +177,18 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                       {apropriacoes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                     </select>
                   </div>
-                  {lido.meses > 0 && (
+                  {bms.length > 0 && (
+                    <div className="sm:col-span-2">
+                      <label className="rotulo" htmlFor="imp-bms">Medições já feitas (abas da planilha)</label>
+                      <select className="campo" id="imp-bms" value={ateBm} onChange={(e) => setAteBm(Number(e.target.value))}>
+                        <option value={0}>Não importar</option>
+                        {bms.map((m) => (
+                          <option key={m.numero} value={m.numero}>Até a BM{String(m.numero).padStart(2, "0")}{m.data ? ` (${m.data.split("-").reverse().join("/")})` : ""}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {lido.meses > 0 && !bms.length && (
                     <div>
                       <label className="rotulo" htmlFor="imp-meses">Meses já medidos</label>
                       <select className="campo" id="imp-meses" value={mesesMedidos} onChange={(e) => setMesesMedidos(Number(e.target.value))}>
@@ -157,7 +200,14 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                     </div>
                   )}
                 </div>
-                {mesesMedidos > 0 && (
+                {bmsAte.length > 0 && (
+                  <p className="text-stone-600">
+                    Vou criar {bmsAte.length} {bmsAte.length > 1 ? "medições" : "medição"} (BM{String(bmsAte[0].numero).padStart(2, "0")} a BM{String(ateBm).padStart(2, "0")}) com os valores das abas: acumulado{" "}
+                    <strong>{reais(medidoBm())}</strong> ({(total ? medidoBm() / total : 0).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 1 })}), saldo {reais(total - medidoBm())}. A próxima será a BM
+                    {String(ateBm + 1).padStart(2, "0")}.
+                  </p>
+                )}
+                {mesesMedidos > 0 && !bms.length && (
                   <p className="text-stone-600">
                     Vou criar {mesesMedidos} {mesesMedidos > 1 ? "medições" : "medição"} com o previsto de cada mês ({reais(medidoAte(mesesMedidos))} no total). Depois dá para ajustar cada uma.
                   </p>
@@ -172,7 +222,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                         <th className="text-right">Quant.</th>
                         <th className="text-right">Preço unit.</th>
                         <th className="text-right">Total</th>
-                        {lido.meses > 0 && <th>Previsto por mês</th>}
+                        {bmsAte.length > 0 ? <th className="text-right">Medido</th> : lido.meses > 0 && <th>Previsto por mês</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -184,7 +234,11 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                           <td className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR")}</td>
                           <td className="text-right tabular-nums">{reais(i.preco_unitario)}</td>
                           <td className="text-right tabular-nums">{reais(i.quantidade * i.preco_unitario)}</td>
-                          {lido.meses > 0 && (
+                          {bmsAte.length > 0 ? (
+                            <td className="whitespace-nowrap text-right tabular-nums text-stone-500">
+                              {reais(medidoBm(n))} · {i.preco_unitario ? Math.round((medidoBm(n) / (i.quantidade * i.preco_unitario)) * 100) : 0}%
+                            </td>
+                          ) : lido.meses > 0 && (
                             <td className="whitespace-nowrap tabular-nums text-stone-500">
                               {(i.previsto ?? []).map((f, k) => (f ? `M${String(k + 1).padStart(2, "0")} ${Math.round(f * 100)}%` : null)).filter(Boolean).join(" · ")}
                             </td>
@@ -196,7 +250,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                       <tr className="font-semibold">
                         <td colSpan={5}>{lido.itens.length} itens</td>
                         <td className="text-right tabular-nums">{reais(total)}</td>
-                        {lido.meses > 0 && <td />}
+                        {bmsAte.length > 0 ? <td className="text-right tabular-nums">{reais(medidoBm())}</td> : lido.meses > 0 && <td />}
                       </tr>
                     </tfoot>
                   </table>
