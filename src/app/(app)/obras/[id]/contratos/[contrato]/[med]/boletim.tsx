@@ -54,7 +54,7 @@ export function Boletim({
   const calc = linhas.map((l) => {
     const p = periodo(l.id);
     const acumulado = l.anterior + p;
-    return { ...l, periodo: p, acumulado, saldo: l.quantidade - acumulado, valorPeriodo: r2(p * l.preco_unitario), valorAcumulado: r2(acumulado * l.preco_unitario) };
+    return { ...l, periodo: p, acumulado, saldo: l.quantidade - acumulado, valorPeriodo: r2(r2(acumulado * l.preco_unitario) - r2(l.anterior * l.preco_unitario)), valorAcumulado: r2(acumulado * l.preco_unitario) };
   });
   const totalContrato = calc.reduce((s, l) => s + l.total, 0);
   const anterior = calc.reduce((s, l) => s + r2(l.anterior * l.preco_unitario), 0);
