@@ -9,7 +9,7 @@ import { valoresMedicao, type LinhaMedicao } from "../../calculo";
 const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-// Boletim de medição: digita a quantidade executada no período e vê valor, acumulado e saldo na hora.
+// Boletim de medição: digita o % executado no período de cada item e vê valor, acumulado e saldo na hora.
 export function Boletim({
   obraId,
   contratoId,
@@ -38,23 +38,25 @@ export function Boletim({
   travada: boolean;
 }) {
   const [estado, acao, salvando] = useActionState(salvarMedicao.bind(null, obraId, contratoId, medicaoId), {});
-  const [qtd, setQtd] = useState<Record<string, string>>(() =>
-    Object.fromEntries(linhas.map((l) => [l.id, l.periodo ? l.periodo.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 8 }) : ""])),
+  // % nesta medição por item (texto digitado). Linha não mexida mantém a quantidade gravada, sem arredondar.
+  const [pct, setPct] = useState<Record<string, string>>(() =>
+    Object.fromEntries(linhas.map((l) => [l.id, l.periodo && l.quantidade > 0 ? ((l.periodo / l.quantidade) * 100).toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }) : ""])),
   );
+  const [editados, setEditados] = useState<Set<string>>(() => new Set());
   const [descontoTxt, setDescontoTxt] = useState(desconto ? desconto.toLocaleString("pt-BR", { minimumFractionDigits: 2, useGrouping: false }) : "");
-  const fmt = (v: number) => (v ? String(Math.round(v * 10000) / 10000).replace(".", ",") : "");
-  // Digitar o % preenche a quantidade (útil em item por verba, VB = 1).
-  const mudarPct = (l: LinhaMedicao, pct: string) => {
-    const p = valorBr(pct);
-    setQtd((q) => ({ ...q, [l.id]: pct.trim() === "" ? "" : Number.isFinite(p) ? fmt((p / 100) * l.quantidade) : q[l.id] }));
+  const mudarPct = (id: string, valor: string) => {
+    setPct((m) => ({ ...m, [id]: valor }));
+    setEditados((e) => new Set(e).add(id));
   };
-  const periodo = (id: string) => {
-    const v = valorBr(qtd[id]);
-    return Number.isFinite(v) ? v : 0;
+  // Quantidade do período = % × quantidade contratada.
+  const periodo = (l: LinhaMedicao) => {
+    if (!editados.has(l.id)) return l.periodo;
+    const v = valorBr(pct[l.id]);
+    return Number.isFinite(v) ? Math.round((v / 100) * l.quantidade * 1e8) / 1e8 : 0;
   };
 
   const calc = linhas.map((l) => {
-    const p = periodo(l.id);
+    const p = periodo(l);
     const acumulado = l.anterior + p;
     return { ...l, periodo: p, acumulado, saldo: l.quantidade - acumulado, valorPeriodo: r2(r2(acumulado * l.preco_unitario) - r2(l.anterior * l.preco_unitario)), valorAcumulado: r2(acumulado * l.preco_unitario) };
   });
@@ -89,13 +91,11 @@ export function Boletim({
               <th>Item</th>
               <th>Descrição</th>
               <th>Und.</th>
-              <th className="text-right">Contratado</th>
-              <th className="text-right">Preço unit.</th>
+              <th className="text-right">Quant.</th>
+              <th className="text-right">Valor do item</th>
               <th className="text-right">Acum. anterior</th>
-              <th className="text-right">Nesta medição</th>
-              <th className="text-right print:hidden">% nesta</th>
+              <th className="text-right">Nesta medição (%)</th>
               <th className="text-right">Acum. atual</th>
-              <th className="text-right">%</th>
               <th className="text-right">Saldo</th>
               <th className="text-right">Valor medição</th>
             </tr>
@@ -107,33 +107,25 @@ export function Boletim({
                 <td>{l.descricao}</td>
                 <td>{l.unidade}</td>
                 <td className="text-right tabular-nums">{num(l.quantidade)}</td>
-                <td className="text-right tabular-nums">{reais(l.preco_unitario)}</td>
-                <td className="text-right tabular-nums">{num(l.anterior)}</td>
+                <td className="text-right tabular-nums">{reais(l.total)}</td>
+                <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.anterior / l.quantidade) : "—"}</td>
                 <td className="text-right">
-                  <input
-                    className="w-24 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-right tabular-nums print:w-12 print:border-0 print:bg-transparent print:p-0 print:outline-none"
-                    name={`q_${l.id}`}
-                    inputMode="decimal"
-                    value={qtd[l.id]}
-                    disabled={travada}
-                    onChange={(e) => setQtd((q) => ({ ...q, [l.id]: e.target.value }))}
-                    aria-label={`Quantidade nesta medição: ${l.descricao}`}
-                  />
+                  <input type="hidden" name={`q_${l.id}`} value={l.periodo ? l.periodo.toFixed(8).replace(".", ",") : ""} />
+                  <span className="inline-flex items-center gap-1">
+                    <input
+                      className="w-20 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-right tabular-nums print:w-12 print:border-0 print:bg-transparent print:p-0 print:outline-none"
+                      inputMode="decimal"
+                      value={pct[l.id]}
+                      placeholder="0"
+                      disabled={travada}
+                      onChange={(e) => mudarPct(l.id, e.target.value)}
+                      aria-label={`Percentual nesta medição: ${l.descricao}`}
+                    />
+                    %
+                  </span>
                 </td>
-                <td className="text-right print:hidden">
-                  <input
-                    className="w-16 rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums"
-                    inputMode="decimal"
-                    value={l.quantidade > 0 && l.periodo ? fmt((l.periodo / l.quantidade) * 100) : ""}
-                    placeholder="%"
-                    disabled={travada}
-                    onChange={(e) => mudarPct(l, e.target.value)}
-                    aria-label={`Percentual nesta medição: ${l.descricao}`}
-                  />
-                </td>
-                <td className="text-right tabular-nums">{num(l.acumulado)}</td>
                 <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.acumulado / l.quantidade) : "—"}</td>
-                <td className={`text-right tabular-nums ${l.saldo < -0.00005 ? "font-semibold text-red-600" : ""}`}>{num(l.saldo)}</td>
+                <td className={`text-right tabular-nums ${l.saldo < -0.00005 ? "font-semibold text-red-600" : ""}`}>{reais(r2(l.total - l.valorAcumulado))}</td>
                 <td className="text-right tabular-nums">{reais(l.valorPeriodo)}</td>
               </tr>
             ))}
