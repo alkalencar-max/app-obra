@@ -880,3 +880,10 @@ create policy contrato_medicao_itens_all on public.contrato_medicao_itens for al
   using (empresa_id in (select public.minhas_empresas())) with check (empresa_id in (select public.minhas_empresas()));
 
 grant select, insert, update, delete on public.contratos, public.contrato_itens, public.contrato_medicoes, public.contrato_medicao_itens to authenticated;
+
+-- Medição de contrato: retenção de impostos, descontos e previsto mensal.
+
+alter table public.contratos add column if not exists imposto_pct numeric(5, 2) not null default 0 check (imposto_pct >= 0 and imposto_pct <= 100);
+alter table public.contratos add column if not exists inicio date;
+alter table public.contrato_medicoes add column if not exists desconto numeric(14, 2) not null default 0;
+alter table public.contrato_itens add column if not exists previsto numeric(8, 6)[];

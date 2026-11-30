@@ -3,19 +3,21 @@ import { notFound } from "next/navigation";
 import { dataBr, porcento, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 import { atualizarContrato, excluirItemContrato, novaMedicao, salvarItemContrato } from "../acoes";
-import { montarBoletim, type ItemContrato, type Medicao } from "../calculo";
+import { BarraInline, ColunasMedicao } from "../../graficos";
+import { montarBoletim, resumoContrato, type ItemContrato, type Medicao } from "../calculo";
+import { PrevistoMedido } from "../previsto-medido";
 
 const num = (v: number, casas = 4) => v.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: casas });
-const grade = "grid grid-cols-[2.5rem_1fr_4rem_6rem_7rem_7.5rem_5.5rem] items-center gap-1 px-2 py-1";
+const grade = "grid grid-cols-[2.5rem_1fr_4rem_6rem_7rem_7.5rem_5.5rem_5.5rem] items-center gap-1 px-2 py-1";
 
 export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/contratos/[contrato]">) {
   const { id, contrato: contratoId } = await params;
   const { supabase } = await exigirEmpresa();
 
   const [{ data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }] = await Promise.all([
-    supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, apropriacao_id, status").eq("id", contratoId).eq("obra_id", id).maybeSingle(),
-    supabase.from("contrato_itens").select("id, ordem, descricao, unidade, quantidade, preco_unitario, total").eq("contrato_id", contratoId).order("ordem"),
-    supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, obs, lancamento_id").eq("contrato_id", contratoId).order("numero"),
+    supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, inicio, apropriacao_id, status").eq("id", contratoId).eq("obra_id", id).maybeSingle(),
+    supabase.from("contrato_itens").select("id, ordem, descricao, unidade, quantidade, preco_unitario, total, previsto").eq("contrato_id", contratoId).order("ordem"),
+    supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id").eq("contrato_id", contratoId).order("numero"),
     supabase.from("contrato_medicao_itens").select("medicao_id, item_id, quantidade, contrato_medicoes!inner(contrato_id)").eq("contrato_medicoes.contrato_id", contratoId),
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
   ]);
@@ -25,9 +27,13 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
   const meds = (medicoes ?? []) as Medicao[];
   const qtds = (quantidades ?? []) as { medicao_id: string; item_id: string; quantidade: number }[];
   const totalContrato = lista.reduce((s, i) => s + Number(i.total), 0);
-  const resumoMed = meds.map((m) => ({ ...m, ...montarBoletim(lista, meds, qtds, m.id) }));
-  const medido = resumoMed.at(-1)?.acumulado ?? 0;
+  const painel = resumoContrato(contrato, lista, meds, qtds);
+  const resumoMed = painel.porMedicao;
+  const medido = painel.medido;
   const ret = Number(contrato.retencao_pct);
+  // Quanto de cada item já foi medido (para a barrinha da planilha).
+  const ultimoBoletim = meds.length ? montarBoletim(lista, meds, qtds, meds[meds.length - 1].id) : null;
+  const pctItem = new Map((ultimoBoletim?.linhas ?? []).map((l) => [l.id, l.pctAcumulado]));
 
   return (
     <div className="space-y-6">
@@ -35,12 +41,36 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
       <section className="cartao space-y-3">
         <h2>Contrato {String(contrato.numero).padStart(2, "0")} · {contrato.empreiteiro}</h2>
-        <div className="grid gap-2 sm:grid-cols-4">
-          <Numero rotulo="Valor contratado" valor={reais(totalContrato)} />
-          <Numero rotulo="Medido acumulado" valor={reais(medido)} />
-          <Numero rotulo="% executado" valor={totalContrato > 0 ? porcento(medido / totalContrato) : "—"} />
-          <Numero rotulo="Saldo a medir" valor={reais(totalContrato - medido)} />
+        <p className="text-sm text-stone-600">{contrato.objeto}{contrato.inicio ? ` · início ${dataBr(contrato.inicio)}` : ""}</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Numero rotulo="Valor do contrato" valor={reais(totalContrato)} tom="border-l-stone-400" />
+          <Numero rotulo="Total medido (bruto)" valor={reais(medido)} tom="border-l-[#257de0]" />
+          <Numero rotulo="% executado" valor={totalContrato > 0 ? porcento(medido / totalContrato) : "—"} tom="border-l-[#257de0]" />
+          <Numero rotulo="Saldo a medir" valor={reais(painel.saldo)} tom="border-l-[#f47230]" />
+          <Numero rotulo={`Retenção técnica (${num(ret, 2)}%)`} valor={reais(painel.retencao)} tom="border-l-[#f2a600]" />
+          <Numero rotulo={`Impostos retidos (${num(Number(contrato.imposto_pct), 2)}%)`} valor={reais(painel.imposto)} tom="border-l-[#f2a600]" />
+          <Numero rotulo="Outros descontos" valor={reais(painel.desconto)} tom="border-l-stone-400" />
+          <Numero rotulo="Total líquido das medições" valor={reais(painel.liquido)} tom="border-l-[#00b894]" />
         </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100" title={`${porcento(painel.pct)} executado`}>
+          <div className="h-2 rounded-full bg-[#257de0]" style={{ width: `${Math.min(100, painel.pct * 100)}%` }} />
+        </div>
+        {(resumoMed.length > 1 || painel.previstoMes.length > 0) && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {resumoMed.length > 0 && (
+              <div>
+                <h3 className="mb-1 text-sm font-semibold">Valor bruto por medição</h3>
+                <ColunasMedicao medicoes={resumoMed.map((m) => ({ nome: `M${String(m.numero).padStart(2, "0")}`, valor: m.bruto }))} />
+              </div>
+            )}
+            {painel.previstoMes.length > 0 && (
+              <div>
+                <h3 className="mb-1 text-sm font-semibold">Previsto x medido (acumulado)</h3>
+                <PrevistoMedido previsto={painel.previstoMes} medido={resumoMed.map((m) => m.acumulado)} />
+              </div>
+            )}
+          </div>
+        )}
         <details>
           <summary className="cursor-pointer text-sm text-stone-600">Editar dados do contrato</summary>
           <form action={atualizarContrato.bind(null, id, contratoId)} className="mt-3 grid gap-3 sm:grid-cols-6">
@@ -53,8 +83,16 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
               <input className="campo" id="objeto" name="objeto" defaultValue={contrato.objeto} required />
             </div>
             <div>
-              <label className="rotulo" htmlFor="retencao_pct">Retenção (%)</label>
+              <label className="rotulo" htmlFor="retencao_pct">Retenção técnica (%)</label>
               <input className="campo" id="retencao_pct" name="retencao_pct" inputMode="decimal" defaultValue={num(ret, 2)} />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="imposto_pct">Retenção impostos (%)</label>
+              <input className="campo" id="imposto_pct" name="imposto_pct" inputMode="decimal" defaultValue={num(Number(contrato.imposto_pct), 2)} />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="inicio">Início</label>
+              <input className="campo" id="inicio" name="inicio" type="date" defaultValue={contrato.inicio ?? ""} />
             </div>
             <div className="sm:col-span-2">
               <label className="rotulo" htmlFor="apropriacao_id">Apropriação</label>
@@ -79,9 +117,9 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
       <section className="cartao overflow-x-auto">
         <h2>Planilha do contrato (itens e preços)</h2>
-        <div className="min-w-[760px] text-sm">
+        <div className="min-w-[840px] text-sm">
           <div className={`${grade} border-b border-stone-200 text-xs font-semibold text-stone-600`}>
-            <span>Item</span><span>Descrição</span><span>Und.</span><span className="text-right">Quant.</span><span className="text-right">Preço unit.</span><span className="text-right">Total</span><span />
+            <span>Item</span><span>Descrição</span><span>Und.</span><span className="text-right">Quant.</span><span className="text-right">Preço unit.</span><span className="text-right">Total</span><span className="text-right">Executado</span><span />
           </div>
           {lista.map((i, n) => (
             <form key={i.id} action={salvarItemContrato.bind(null, id, contratoId)} className={`${grade} border-b border-stone-100`}>
@@ -92,6 +130,10 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
               <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={num(Number(i.quantidade))} aria-label="Quantidade" />
               <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="preco_unitario" defaultValue={Number(i.preco_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Preço unitário" />
               <span className="text-right tabular-nums">{reais(i.total)}</span>
+              <span className="space-y-0.5 text-right text-xs tabular-nums">
+                {porcento(pctItem.get(i.id) ?? 0)}
+                <BarraInline valor={pctItem.get(i.id) ?? 0} max={1} />
+              </span>
               <span className="flex justify-end gap-2 text-xs">
                 <button className="text-amber-700 underline">salvar</button>
                 <button formAction={excluirItemContrato.bind(null, id, contratoId)} className="text-stone-400 hover:text-red-600" title="Excluir item">×</button>
@@ -105,10 +147,11 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
             <input className="campo py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
             <input className="campo py-1 text-right" name="preco_unitario" placeholder="R$" aria-label="Preço unitário" />
             <span />
+            <span />
             <button className="botao py-1 text-xs">+ incluir</button>
           </form>
           <div className={`${grade} font-semibold`}>
-            <span /><span>Total do contrato</span><span /><span /><span /><span className="text-right tabular-nums">{reais(totalContrato)}</span><span />
+            <span /><span>Total do contrato</span><span /><span /><span /><span className="text-right tabular-nums">{reais(totalContrato)}</span><span className="text-right text-xs tabular-nums">{porcento(painel.pct)}</span><span />
           </div>
         </div>
       </section>
@@ -121,8 +164,10 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
               <tr>
                 <th>Nº</th>
                 <th>Período</th>
-                <th className="text-right">Valor da medição</th>
+                <th className="text-right">Bruto</th>
                 <th className="text-right">Retenção</th>
+                <th className="text-right">Impostos</th>
+                <th className="text-right">Descontos</th>
                 <th className="text-right">Líquido</th>
                 <th className="text-right">Acumulado</th>
                 <th>Financeiro</th>
@@ -130,20 +175,33 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
             </thead>
             <tbody>
               {resumoMed.map((m) => {
-                const r = Math.round(m.bruto * ret) / 100;
                 return (
                   <tr key={m.id}>
                     <td><Link href={`/obras/${id}/contratos/${contratoId}/${m.id}`} className="font-medium underline">Medição {String(m.numero).padStart(2, "0")}</Link></td>
                     <td>{m.periodo_inicio ? `${dataBr(m.periodo_inicio)} a ` : ""}{dataBr(m.periodo_fim)}</td>
                     <td className="text-right tabular-nums">{reais(m.bruto)}</td>
-                    <td className="text-right tabular-nums">{reais(r)}</td>
-                    <td className="text-right tabular-nums">{reais(m.bruto - r)}</td>
+                    <td className="text-right tabular-nums">{reais(m.retencao)}</td>
+                    <td className="text-right tabular-nums">{reais(m.imposto)}</td>
+                    <td className="text-right tabular-nums">{reais(m.desconto)}</td>
+                    <td className="text-right font-medium tabular-nums">{reais(m.liquido)}</td>
                     <td className="text-right tabular-nums">{reais(m.acumulado)}</td>
                     <td>{m.lancamento_id ? <span className="text-emerald-700">✓ em A pagar</span> : <span className="text-stone-400">—</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr className="font-semibold">
+                <td colSpan={2}>Total</td>
+                <td className="text-right tabular-nums">{reais(painel.medido)}</td>
+                <td className="text-right tabular-nums">{reais(painel.retencao)}</td>
+                <td className="text-right tabular-nums">{reais(painel.imposto)}</td>
+                <td className="text-right tabular-nums">{reais(painel.desconto)}</td>
+                <td className="text-right tabular-nums">{reais(painel.liquido)}</td>
+                <td />
+                <td />
+              </tr>
+            </tfoot>
           </table>
         ) : (
           <p className="text-sm text-stone-600">Nenhuma medição ainda.{lista.length === 0 && " Cadastre os itens do contrato acima antes."}</p>
@@ -158,11 +216,11 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
   );
 }
 
-function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
+function Numero({ rotulo, valor, tom }: { rotulo: string; valor: string; tom: string }) {
   return (
-    <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+    <div className={`rounded-lg border border-l-4 border-stone-200 bg-stone-50 px-3 py-2 ${tom}`}>
       <p className="text-xs text-stone-600">{rotulo}</p>
-      <p className="text-lg font-bold tabular-nums">{valor}</p>
+      <p className="text-base font-bold tabular-nums sm:text-lg">{valor}</p>
     </div>
   );
 }

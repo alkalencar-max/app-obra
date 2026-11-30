@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
+import { reais } from "@/lib/formato";
+import type { ItemImportado } from "@/lib/contrato-planilha";
 import { exigirEmpresa } from "@/lib/sessao";
 import { calcularMedicao } from "./calculo";
 
@@ -15,7 +17,8 @@ export async function criarContrato(obraId: string, _antes: unknown, form: FormD
   if (!empreiteiro) return { erro: "Informe o empreiteiro." };
   if (!objeto) return { erro: "Informe o objeto do contrato." };
   const retencao = valorBr(txt(form, "retencao_pct")) || 0;
-  if (retencao < 0 || retencao > 100) return { erro: "Retenção deve ficar entre 0 e 100%." };
+  const imposto = valorBr(txt(form, "imposto_pct")) || 0;
+  if (retencao < 0 || retencao > 100 || imposto < 0 || imposto > 100) return { erro: "As retenções devem ficar entre 0 e 100%." };
 
   const { data: ultimo } = await supabase.from("contratos").select("numero").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle();
   const { data, error } = await supabase
@@ -27,6 +30,8 @@ export async function criarContrato(obraId: string, _antes: unknown, form: FormD
       empreiteiro,
       objeto,
       retencao_pct: retencao,
+      imposto_pct: imposto,
+      inicio: txt(form, "inicio"),
       apropriacao_id: txt(form, "apropriacao_id"),
     })
     .select("id")
@@ -39,12 +44,15 @@ export async function criarContrato(obraId: string, _antes: unknown, form: FormD
 export async function atualizarContrato(obraId: string, contratoId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
   const retencao = valorBr(txt(form, "retencao_pct")) || 0;
+  const imposto = valorBr(txt(form, "imposto_pct")) || 0;
   const { error } = await supabase
     .from("contratos")
     .update({
       empreiteiro: txt(form, "empreiteiro")?.toUpperCase(),
       objeto: txt(form, "objeto")?.toUpperCase(),
       retencao_pct: Math.min(100, Math.max(0, retencao)),
+      imposto_pct: Math.min(100, Math.max(0, imposto)),
+      inicio: txt(form, "inicio"),
       apropriacao_id: txt(form, "apropriacao_id"),
       status: form.get("status") === "encerrado" ? "encerrado" : "ativo",
     })
@@ -123,7 +131,7 @@ export async function salvarMedicao(obraId: string, contratoId: string, medicaoI
   if (med?.lancamento_id) return { erro: "Esta medição já foi lançada em A pagar e não pode mais ser alterada." };
   const { error: erroMed } = await supabase
     .from("contrato_medicoes")
-    .update({ periodo_inicio: txt(form, "periodo_inicio"), periodo_fim: txt(form, "periodo_fim"), obs: txt(form, "obs") })
+    .update({ periodo_inicio: txt(form, "periodo_inicio"), periodo_fim: txt(form, "periodo_fim"), obs: txt(form, "obs"), desconto: Math.max(0, valorBr(txt(form, "desconto")) || 0) })
     .eq("id", medicaoId)
     .eq("contrato_id", contratoId);
   if (erroMed) return { erro: erroMed.message };
@@ -198,7 +206,7 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
       apropriacao_id: apropriacaoId,
       grupo_id: txt(form, "grupo_id"),
       medicao_id: medicaoCustoId,
-      obs: r.retencao > 0 ? `Bruto ${r.bruto.toFixed(2)} - retenção ${r.retencao.toFixed(2)}` : null,
+      obs: r.liquido !== r.bruto ? `Bruto ${reais(r.bruto)} - retenção ${reais(r.retencao)} - impostos ${reais(r.imposto)} - descontos ${reais(r.desconto)}` : null,
       status: "a_pagar",
     })
     .select("id")
@@ -207,4 +215,83 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
   await supabase.from("contrato_medicoes").update({ lancamento_id: lanc.id }).eq("id", medicaoId);
   revalidatePath(`/obras/${obraId}`, "layout");
   return { ok: Date.now() };
+}
+
+// Importa a planilha do empreiteiro: cria o contrato com os itens e, se pedido, as medições dos meses já executados
+// (cada mês vira uma medição com a fração prevista daquele mês).
+export async function importarContrato(
+  obraId: string,
+  dados: { empreiteiro: string; objeto: string; retencao_pct: number; imposto_pct: number; inicio: string | null; apropriacao_id: string | null; itens: ItemImportado[]; mesesMedidos: number },
+): Promise<{ erro?: string; id?: string }> {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const empreiteiro = dados.empreiteiro.trim().toUpperCase();
+  if (!empreiteiro) return { erro: "Informe o empreiteiro." };
+  if (!dados.itens.length) return { erro: "A planilha não tem itens." };
+
+  const { data: ultimo } = await supabase.from("contratos").select("numero").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle();
+  const { data: contrato, error } = await supabase
+    .from("contratos")
+    .insert({
+      empresa_id: empresaId,
+      obra_id: obraId,
+      numero: (ultimo?.numero ?? 0) + 1,
+      empreiteiro,
+      objeto: (dados.objeto.trim() || "CONTRATO IMPORTADO").toUpperCase(),
+      retencao_pct: Math.min(100, Math.max(0, dados.retencao_pct || 0)),
+      imposto_pct: Math.min(100, Math.max(0, dados.imposto_pct || 0)),
+      inicio: dados.inicio || null,
+      apropriacao_id: dados.apropriacao_id || null,
+    })
+    .select("id")
+    .single();
+  if (error) return { erro: error.message };
+
+  const desfazer = async (msg: string) => {
+    await supabase.from("contratos").delete().eq("id", contrato.id);
+    return { erro: msg };
+  };
+
+  const { data: itens, error: erroItens } = await supabase
+    .from("contrato_itens")
+    .insert(
+      dados.itens.map((i, n) => ({
+        empresa_id: empresaId,
+        contrato_id: contrato.id,
+        ordem: n + 1,
+        descricao: i.descricao.slice(0, 300),
+        unidade: i.unidade || null,
+        quantidade: i.quantidade,
+        preco_unitario: i.preco_unitario,
+        previsto: i.previsto?.map((x) => Math.round(x * 1e6) / 1e6) ?? null,
+      })),
+    )
+    .select("id, ordem");
+  if (erroItens) return desfazer(erroItens.message);
+  const idDaOrdem = new Map(itens.map((i) => [i.ordem as number, i.id as string]));
+
+  for (let mes = 1; mes <= dados.mesesMedidos; mes++) {
+    let periodo_inicio: string | null = null;
+    let periodo_fim: string | null = null;
+    if (dados.inicio) {
+      const [a, m] = dados.inicio.split("-").map(Number);
+      periodo_inicio = new Date(Date.UTC(a, m - 2 + mes, 1)).toISOString().slice(0, 10);
+      periodo_fim = new Date(Date.UTC(a, m - 1 + mes, 0)).toISOString().slice(0, 10);
+    }
+    const { data: med, error: erroMed } = await supabase
+      .from("contrato_medicoes")
+      .insert({ empresa_id: empresaId, contrato_id: contrato.id, numero: mes, periodo_inicio, periodo_fim, obs: `IMPORTADA DA PLANILHA (MÊS ${String(mes).padStart(2, "0")})` })
+      .select("id")
+      .single();
+    if (erroMed) return desfazer(erroMed.message);
+    const linhas = dados.itens
+      .map((i, n) => ({ item: idDaOrdem.get(n + 1), q: (i.previsto?.[mes - 1] ?? 0) * i.quantidade }))
+      .filter((x) => x.item && x.q > 0)
+      .map((x) => ({ medicao_id: med.id, item_id: x.item!, empresa_id: empresaId, quantidade: Math.round(x.q * 1e4) / 1e4 }));
+    if (linhas.length) {
+      const { error: erroQ } = await supabase.from("contrato_medicao_itens").insert(linhas);
+      if (erroQ) return desfazer(erroQ.message);
+    }
+  }
+  revalidatePath(base(obraId), "layout");
+  return { id: contrato.id };
 }
