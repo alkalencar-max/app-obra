@@ -1,0 +1,210 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { hojeBr, txt, valorBr } from "@/lib/campos";
+import { exigirEmpresa } from "@/lib/sessao";
+import { calcularMedicao } from "./calculo";
+
+const base = (obraId: string) => `/obras/${obraId}/contratos`;
+
+export async function criarContrato(obraId: string, _antes: unknown, form: FormData): Promise<{ erro?: string }> {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const empreiteiro = txt(form, "empreiteiro")?.toUpperCase();
+  const objeto = txt(form, "objeto")?.toUpperCase();
+  if (!empreiteiro) return { erro: "Informe o empreiteiro." };
+  if (!objeto) return { erro: "Informe o objeto do contrato." };
+  const retencao = valorBr(txt(form, "retencao_pct")) || 0;
+  if (retencao < 0 || retencao > 100) return { erro: "Retenção deve ficar entre 0 e 100%." };
+
+  const { data: ultimo } = await supabase.from("contratos").select("numero").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await supabase
+    .from("contratos")
+    .insert({
+      empresa_id: empresaId,
+      obra_id: obraId,
+      numero: (ultimo?.numero ?? 0) + 1,
+      empreiteiro,
+      objeto,
+      retencao_pct: retencao,
+      apropriacao_id: txt(form, "apropriacao_id"),
+    })
+    .select("id")
+    .single();
+  if (error) return { erro: error.message };
+  revalidatePath(base(obraId));
+  redirect(`${base(obraId)}/${data.id}`);
+}
+
+export async function atualizarContrato(obraId: string, contratoId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const retencao = valorBr(txt(form, "retencao_pct")) || 0;
+  const { error } = await supabase
+    .from("contratos")
+    .update({
+      empreiteiro: txt(form, "empreiteiro")?.toUpperCase(),
+      objeto: txt(form, "objeto")?.toUpperCase(),
+      retencao_pct: Math.min(100, Math.max(0, retencao)),
+      apropriacao_id: txt(form, "apropriacao_id"),
+      status: form.get("status") === "encerrado" ? "encerrado" : "ativo",
+    })
+    .eq("id", contratoId)
+    .eq("obra_id", obraId);
+  if (error) throw new Error(error.message);
+  revalidatePath(base(obraId), "layout");
+}
+
+export async function excluirContrato(obraId: string, contratoId: string) {
+  const { supabase } = await exigirEmpresa();
+  const { error } = await supabase.from("contratos").delete().eq("id", contratoId).eq("obra_id", obraId);
+  if (error) throw new Error(error.message);
+  revalidatePath(base(obraId), "layout");
+  redirect(base(obraId));
+}
+
+// Inclui ou altera um item da planilha do contrato.
+export async function salvarItemContrato(obraId: string, contratoId: string, form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const id = txt(form, "id");
+  const linha = {
+    descricao: txt(form, "descricao")?.toUpperCase() ?? "",
+    unidade: txt(form, "unidade")?.toUpperCase() ?? null,
+    quantidade: valorBr(txt(form, "quantidade")) || 0,
+    preco_unitario: valorBr(txt(form, "preco_unitario")) || 0,
+  };
+  if (!linha.descricao) throw new Error("Informe a descrição do item.");
+  let error;
+  if (id) ({ error } = await supabase.from("contrato_itens").update(linha).eq("id", id).eq("contrato_id", contratoId));
+  else {
+    const { data: ultimo } = await supabase.from("contrato_itens").select("ordem").eq("contrato_id", contratoId).order("ordem", { ascending: false }).limit(1).maybeSingle();
+    ({ error } = await supabase.from("contrato_itens").insert({ ...linha, empresa_id: empresaId, contrato_id: contratoId, ordem: (ultimo?.ordem ?? 0) + 1 }));
+  }
+  if (error) throw new Error(error.message);
+  revalidatePath(base(obraId), "layout");
+}
+
+export async function excluirItemContrato(obraId: string, contratoId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const { error } = await supabase.from("contrato_itens").delete().eq("id", String(form.get("id"))).eq("contrato_id", contratoId);
+  if (error) throw new Error(error.message);
+  revalidatePath(base(obraId), "layout");
+}
+
+// Abre a próxima medição do contrato (período começa no dia seguinte ao fim da anterior).
+export async function novaMedicao(obraId: string, contratoId: string) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const { data: ultima } = await supabase
+    .from("contrato_medicoes")
+    .select("numero, periodo_fim")
+    .eq("contrato_id", contratoId)
+    .order("numero", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  let inicio: string | null = null;
+  if (ultima?.periodo_fim) {
+    const d = new Date(`${ultima.periodo_fim}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    inicio = d.toISOString().slice(0, 10);
+  }
+  const { data, error } = await supabase
+    .from("contrato_medicoes")
+    .insert({ empresa_id: empresaId, contrato_id: contratoId, numero: (ultima?.numero ?? 0) + 1, periodo_inicio: inicio, periodo_fim: hojeBr() })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  revalidatePath(base(obraId), "layout");
+  redirect(`${base(obraId)}/${contratoId}/${data.id}`);
+}
+
+// Grava as quantidades executadas no período (campos q_<item_id>).
+export async function salvarMedicao(obraId: string, contratoId: string, medicaoId: string, _antes: unknown, form: FormData): Promise<{ erro?: string; ok?: number }> {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const { data: med } = await supabase.from("contrato_medicoes").select("lancamento_id").eq("id", medicaoId).maybeSingle();
+  if (med?.lancamento_id) return { erro: "Esta medição já foi lançada em A pagar e não pode mais ser alterada." };
+  const { error: erroMed } = await supabase
+    .from("contrato_medicoes")
+    .update({ periodo_inicio: txt(form, "periodo_inicio"), periodo_fim: txt(form, "periodo_fim"), obs: txt(form, "obs") })
+    .eq("id", medicaoId)
+    .eq("contrato_id", contratoId);
+  if (erroMed) return { erro: erroMed.message };
+
+  const linhas: { medicao_id: string; item_id: string; empresa_id: string; quantidade: number }[] = [];
+  for (const [campo, valor] of form.entries()) {
+    if (!campo.startsWith("q_")) continue;
+    const q = valorBr(String(valor));
+    linhas.push({ medicao_id: medicaoId, item_id: campo.slice(2), empresa_id: empresaId, quantidade: Number.isFinite(q) ? q : 0 });
+  }
+  if (linhas.length) {
+    const { error } = await supabase.from("contrato_medicao_itens").upsert(linhas, { onConflict: "medicao_id,item_id" });
+    if (error) return { erro: error.message };
+  }
+  revalidatePath(base(obraId), "layout");
+  return { ok: Date.now() };
+}
+
+// Só a última medição pode ser excluída, para não bagunçar o acumulado das seguintes.
+export async function excluirMedicao(obraId: string, contratoId: string, medicaoId: string) {
+  const { supabase } = await exigirEmpresa();
+  const { data: ultima } = await supabase.from("contrato_medicoes").select("id").eq("contrato_id", contratoId).order("numero", { ascending: false }).limit(1).single();
+  if (ultima?.id !== medicaoId) throw new Error("Só a última medição pode ser excluída.");
+  const { error } = await supabase.from("contrato_medicoes").delete().eq("id", medicaoId);
+  if (error) throw new Error(error.message);
+  revalidatePath(base(obraId), "layout");
+  redirect(`${base(obraId)}/${contratoId}`);
+}
+
+// Lança o valor líquido da medição em "A pagar", com o empreiteiro como fornecedor.
+export async function gerarPagamento(obraId: string, contratoId: string, medicaoId: string, _antes: unknown, form: FormData): Promise<{ erro?: string; ok?: number }> {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const apropriacaoId = txt(form, "apropriacao_id");
+  if (!apropriacaoId) return { erro: "Escolha a apropriação." };
+  const vencimento = txt(form, "vencimento") ?? hojeBr();
+
+  const r = await calcularMedicao(supabase, contratoId, medicaoId);
+  if (!r) return { erro: "Medição não encontrada." };
+  if (r.medicao.lancamento_id) return { erro: "Esta medição já foi lançada em A pagar." };
+  if (r.liquido <= 0) return { erro: "A medição está sem valor. Preencha as quantidades e salve." };
+
+  const { data: forn, error: erroForn } = await supabase
+    .from("fornecedores")
+    .upsert({ empresa_id: empresaId, nome: r.contrato.empreiteiro }, { onConflict: "empresa_id,nome", ignoreDuplicates: false })
+    .select("id")
+    .single();
+  if (erroForn) return { erro: erroForn.message };
+
+  let medicaoCustoId: string | null = null;
+  const numeroBm = Number(txt(form, "bm")?.replace(/\D/g, ""));
+  if (numeroBm > 0) {
+    const { data, error } = await supabase
+      .from("medicoes")
+      .upsert({ empresa_id: empresaId, obra_id: obraId, numero: numeroBm }, { onConflict: "obra_id,numero" })
+      .select("id")
+      .single();
+    if (error) return { erro: error.message };
+    medicaoCustoId = data.id;
+  }
+
+  const numero = String(r.medicao.numero).padStart(2, "0");
+  const { data: lanc, error } = await supabase
+    .from("lancamentos")
+    .insert({
+      empresa_id: empresaId,
+      obra_id: obraId,
+      data: vencimento,
+      vencimento,
+      valor: r.liquido,
+      fornecedor_id: forn.id,
+      descricao: `MEDIÇÃO ${numero} - CONTRATO ${String(r.contrato.numero).padStart(2, "0")} - ${r.contrato.objeto}`.slice(0, 200),
+      apropriacao_id: apropriacaoId,
+      grupo_id: txt(form, "grupo_id"),
+      medicao_id: medicaoCustoId,
+      obs: r.retencao > 0 ? `Bruto ${r.bruto.toFixed(2)} - retenção ${r.retencao.toFixed(2)}` : null,
+      status: "a_pagar",
+    })
+    .select("id")
+    .single();
+  if (error) return { erro: error.message };
+  await supabase.from("contrato_medicoes").update({ lancamento_id: lanc.id }).eq("id", medicaoId);
+  revalidatePath(`/obras/${obraId}`, "layout");
+  return { ok: Date.now() };
+}

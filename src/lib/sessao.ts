@@ -22,5 +22,6 @@ export async function exigirEmpresa() {
     email: (auth.claims.email as string | undefined) ?? "",
     empresaId: membro.empresa_id as string,
     empresaNome: empresa?.nome ?? "",
+    papel: (membro.papel as string | null) ?? "admin",
   };
 }

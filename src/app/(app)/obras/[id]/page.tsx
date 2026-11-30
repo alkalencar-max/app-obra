@@ -9,7 +9,7 @@ const EMPREITEIRO = "SERVIÇOS EMPREITEIRO";
 export default async function Dashboard({ params, searchParams }: PageProps<"/obras/[id]">) {
   const { id } = await params;
   const { mes: mesParam } = await searchParams;
-  const { supabase } = await exigirEmpresa();
+  const { supabase, papel } = await exigirEmpresa();
 
   const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }] =
     await Promise.all([
@@ -191,7 +191,8 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
         <Resumo titulo="Valor por medição" linhas={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} total={pago} area={area}>
           {(medicoes ?? []).length > 1 && <ColunasMedicao medicoes={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} />}
         </Resumo>
-        <section className="cartao">
+        {/* Conferência interna: só para o administrador e nunca sai no PDF. */}
+        {papel === "admin" && <section className="cartao print:hidden">
           <h2>Prova real (conferência dos totais)</h2>
           <ul className="space-y-1 text-sm">
             <Conferencia nome="Lançamentos (por apropriação)" valor={somaApropriacoes} esperado={somaApropriacoes} />
@@ -202,7 +203,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
           {Math.abs(lancSemMedicao) >= 0.01 && (
             <p className="mt-2 text-xs text-stone-500">Diferença nas medições: {reais(lancSemMedicao)} em lançamentos sem nº de medição.</p>
           )}
-        </section>
+        </section>}
       </div>
     </div>
   );
