@@ -887,3 +887,7 @@ alter table public.contratos add column if not exists imposto_pct numeric(5, 2) 
 alter table public.contratos add column if not exists inicio date;
 alter table public.contrato_medicoes add column if not exists desconto numeric(14, 2) not null default 0;
 alter table public.contrato_itens add column if not exists previsto numeric(8, 6)[];
+
+-- Item do contrato ligado ao item do orçamento.
+
+alter table public.contrato_itens add column if not exists orcamento_item_id uuid references public.orcamento_itens (id) on delete set null;

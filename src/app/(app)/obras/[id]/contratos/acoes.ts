@@ -37,6 +37,8 @@ export async function criarContrato(obraId: string, _antes: unknown, form: FormD
     .select("id")
     .single();
   if (error) return { erro: error.message };
+  const erroItens = await copiarDoOrcamento(supabase, empresaId, obraId, data.id, form);
+  if (erroItens) return { erro: `Contrato criado, mas os itens do orçamento falharam: ${erroItens}` };
   revalidatePath(base(obraId));
   redirect(`${base(obraId)}/${data.id}`);
 }
@@ -294,4 +296,48 @@ export async function importarContrato(
   }
   revalidatePath(base(obraId), "layout");
   return { id: contrato.id };
+}
+
+// Copia os itens marcados do orçamento (campo "itens_orcamento", lista de ids) para a planilha do contrato.
+async function copiarDoOrcamento(supabase: Awaited<ReturnType<typeof exigirEmpresa>>["supabase"], empresaId: string, obraId: string, contratoId: string, form: FormData) {
+  let ids: string[] = [];
+  try {
+    ids = JSON.parse(String(form.get("itens_orcamento") ?? "[]"));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(ids) || !ids.length) return null;
+  const { data: itens, error } = await supabase
+    .from("orcamento_itens")
+    .select("id, descricao, quantidade, unidade, custo_unitario, ordem, etapas(ordem)")
+    .eq("obra_id", obraId)
+    .in("id", ids.slice(0, 500));
+  if (error) return error.message;
+  const { data: ultimo } = await supabase.from("contrato_itens").select("ordem").eq("contrato_id", contratoId).order("ordem", { ascending: false }).limit(1).maybeSingle();
+  const ordenados = (itens ?? []).sort((a, b) => {
+    const ea = (a.etapas as unknown as { ordem: number } | null)?.ordem ?? 0;
+    const eb = (b.etapas as unknown as { ordem: number } | null)?.ordem ?? 0;
+    return ea - eb || a.ordem - b.ordem;
+  });
+  const { error: erroIns } = await supabase.from("contrato_itens").insert(
+    ordenados.map((i, n) => ({
+      empresa_id: empresaId,
+      contrato_id: contratoId,
+      ordem: (ultimo?.ordem ?? 0) + n + 1,
+      descricao: String(i.descricao).toUpperCase(),
+      unidade: i.unidade ? String(i.unidade).toUpperCase() : null,
+      quantidade: i.quantidade,
+      preco_unitario: i.custo_unitario,
+      orcamento_item_id: i.id,
+    })),
+  );
+  return erroIns?.message ?? null;
+}
+
+// Puxa mais itens do orçamento para um contrato que já existe.
+export async function adicionarDoOrcamento(obraId: string, contratoId: string, form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const erro = await copiarDoOrcamento(supabase, empresaId, obraId, contratoId, form);
+  if (erro) throw new Error(erro);
+  revalidatePath(base(obraId), "layout");
 }
