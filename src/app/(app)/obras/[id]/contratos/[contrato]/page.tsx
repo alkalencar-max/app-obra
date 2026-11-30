@@ -18,7 +18,7 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
   const [orcamento, { data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }] = await Promise.all([
     carregarOrcamento(supabase, id),
-    supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, inicio, apropriacao_id, status").eq("id", contratoId).eq("obra_id", id).maybeSingle(),
+    supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, nf_pct, inicio, apropriacao_id, status").eq("id", contratoId).eq("obra_id", id).maybeSingle(),
     supabase.from("contrato_itens").select("id, ordem, descricao, unidade, quantidade, preco_unitario, total, previsto").eq("contrato_id", contratoId).order("ordem"),
     supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id").eq("contrato_id", contratoId).order("numero"),
     supabase.from("contrato_medicao_itens").select("medicao_id, item_id, quantidade, contrato_medicoes!inner(contrato_id)").eq("contrato_medicoes.contrato_id", contratoId),
@@ -51,7 +51,7 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
           <Numero rotulo="% executado" valor={totalContrato > 0 ? porcento(medido / totalContrato) : "—"} tom="border-l-[#257de0]" />
           <Numero rotulo="Saldo a medir" valor={reais(painel.saldo)} tom="border-l-[#f47230]" />
           <Numero rotulo={`Retenção técnica (${num(ret, 2)}%)`} valor={reais(painel.retencao)} tom="border-l-[#f2a600]" />
-          <Numero rotulo={`Impostos retidos (${num(Number(contrato.imposto_pct), 2)}%)`} valor={reais(painel.imposto)} tom="border-l-[#f2a600]" />
+          <Numero rotulo={`Impostos retidos (${num(Number(contrato.imposto_pct), 2)}%${Number(contrato.nf_pct ?? 100) < 100 ? ` sobre ${num(Number(contrato.nf_pct), 2)}% de NF` : ""})`} valor={reais(painel.imposto)} tom="border-l-[#f2a600]" />
           <Numero rotulo="Outros descontos" valor={reais(painel.desconto)} tom="border-l-stone-400" />
           <Numero rotulo="Total líquido das medições" valor={reais(painel.liquido)} tom="border-l-[#00b894]" />
         </div>
@@ -92,6 +92,10 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
             <div>
               <label className="rotulo" htmlFor="imposto_pct">Retenção impostos (%)</label>
               <input className="campo" id="imposto_pct" name="imposto_pct" inputMode="decimal" defaultValue={num(Number(contrato.imposto_pct), 2)} />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="nf_pct">% da medição em NF</label>
+              <input className="campo" id="nf_pct" name="nf_pct" inputMode="decimal" defaultValue={num(Number(contrato.nf_pct ?? 100), 2)} />
             </div>
             <div>
               <label className="rotulo" htmlFor="inicio">Início</label>

@@ -17,6 +17,7 @@ export function Boletim({
   linhas,
   retencaoPct,
   impostoPct,
+  nfPct,
   desconto,
   periodoInicio,
   periodoFim,
@@ -29,6 +30,7 @@ export function Boletim({
   linhas: LinhaMedicao[];
   retencaoPct: number;
   impostoPct: number;
+  nfPct: number;
   desconto: number;
   periodoInicio: string | null;
   periodoFim: string | null;
@@ -37,7 +39,7 @@ export function Boletim({
 }) {
   const [estado, acao, salvando] = useActionState(salvarMedicao.bind(null, obraId, contratoId, medicaoId), {});
   const [qtd, setQtd] = useState<Record<string, string>>(() =>
-    Object.fromEntries(linhas.map((l) => [l.id, l.periodo ? l.periodo.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }) : ""])),
+    Object.fromEntries(linhas.map((l) => [l.id, l.periodo ? l.periodo.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 8 }) : ""])),
   );
   const [descontoTxt, setDescontoTxt] = useState(desconto ? desconto.toLocaleString("pt-BR", { minimumFractionDigits: 2, useGrouping: false }) : "");
   const fmt = (v: number) => (v ? String(Math.round(v * 10000) / 10000).replace(".", ",") : "");
@@ -61,7 +63,7 @@ export function Boletim({
   const bruto = calc.reduce((s, l) => s + l.valorPeriodo, 0);
   const acumulado = anterior + bruto;
   const descontoNum = valorBr(descontoTxt);
-  const v = valoresMedicao(bruto, retencaoPct, impostoPct, Number.isFinite(descontoNum) ? descontoNum : 0);
+  const v = valoresMedicao(bruto, retencaoPct, impostoPct, Number.isFinite(descontoNum) ? descontoNum : 0, nfPct);
 
   return (
     <form action={acao} className="space-y-4">
@@ -146,7 +148,8 @@ export function Boletim({
         <Linha rotulo="Acumulado com esta" valor={`${reais(acumulado)} (${totalContrato > 0 ? porcento(acumulado / totalContrato) : "—"})`} />
         <Linha rotulo="Valor bruto desta medição" valor={reais(bruto)} forte />
         <Linha rotulo={`Retenção técnica (${retencaoPct.toLocaleString("pt-BR")}%)`} valor={`- ${reais(v.retencao)}`} />
-        <Linha rotulo={`Retenção de impostos (${impostoPct.toLocaleString("pt-BR")}%)`} valor={`- ${reais(v.imposto)}`} />
+        {nfPct < 100 && <Linha rotulo={`Valor da NF desta medição (${nfPct.toLocaleString("pt-BR")}%)`} valor={reais(v.nf)} />}
+        <Linha rotulo={`Retenção de impostos (${impostoPct.toLocaleString("pt-BR")}%${nfPct < 100 ? " sobre a NF" : ""})`} valor={`- ${reais(v.imposto)}`} />
         <label className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px]">
           <span>Outros descontos / adiantamentos</span>
           <input

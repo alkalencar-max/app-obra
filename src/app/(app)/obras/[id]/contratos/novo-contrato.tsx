@@ -39,6 +39,10 @@ export function NovoContrato({ obraId, apropriacoes, empreiteiros, orcamento }: 
         <input className="campo" id="imposto_pct" name="imposto_pct" inputMode="decimal" placeholder="ex.: 11 (INSS)" />
       </div>
       <div>
+        <label className="rotulo" htmlFor="nf_pct">% da medição em NF</label>
+        <input className="campo" id="nf_pct" name="nf_pct" inputMode="decimal" placeholder="100" />
+      </div>
+      <div>
         <label className="rotulo" htmlFor="inicio">Início</label>
         <input className="campo" id="inicio" name="inicio" type="date" />
       </div>
