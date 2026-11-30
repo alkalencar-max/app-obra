@@ -41,7 +41,8 @@ export function montarBoletim(itens: ItemContrato[], medicoes: Medicao[], quanti
       periodo,
       acumulado,
       saldo: qtd - acumulado,
-      valorPeriodo: r2(periodo * preco),
+      // Período = acumulado - anterior, já arredondados: a soma das medições fecha com o acumulado, sem sobra de centavos.
+      valorPeriodo: r2(r2(acumulado * preco) - r2(anterior * preco)),
       valorAcumulado: r2(acumulado * preco),
       pctAcumulado: qtd > 0 ? acumulado / qtd : 0,
     };
