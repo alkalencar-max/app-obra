@@ -84,8 +84,9 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
                   <td className="whitespace-nowrap text-right tabular-nums">{reais(c.valor)}</td>
                   <td className="text-xs">{c.pedidos ? (c.pedidos.status === "recebido" ? <span className="text-emerald-700">✓ recebido</span> : <span className="text-stone-500">aguardando</span>) : ""}</td>
                   <td className="text-right">
-                    <form action={marcarPago.bind(null, id)}>
+                    <form action={marcarPago.bind(null, id)} className="whitespace-nowrap">
                       <input type="hidden" name="id" value={c.id} />
+                      <Link href={`/obras/${id}/lancamentos/${c.id}?voltar=a-pagar`} className="mr-2 text-xs text-amber-700 underline">editar</Link>
                       <button className="text-xs text-emerald-700 underline">marcar pago</button>
                     </form>
                   </td>

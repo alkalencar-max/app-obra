@@ -1,10 +1,38 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
 import { exigirEmpresa } from "@/lib/sessao";
 
 export type EstadoLancamento = { erro?: string; ok?: number };
+
+type Supa = Awaited<ReturnType<typeof exigirEmpresa>>["supabase"];
+
+// Fornecedor pelo nome digitado (cria se ainda não existe).
+async function idFornecedor(supabase: Supa, empresaId: string, nome: string | null) {
+  if (!nome) return null;
+  const { data, error } = await supabase
+    .from("fornecedores")
+    .upsert({ empresa_id: empresaId, nome: nome.toUpperCase() }, { onConflict: "empresa_id,nome", ignoreDuplicates: false })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}
+
+// Medição (BM) da obra pelo número digitado (cria se ainda não existe).
+async function idMedicao(supabase: Supa, empresaId: string, obraId: string, texto: string | null) {
+  const numero = Number(texto?.replace(/\D/g, ""));
+  if (!(numero > 0)) return null;
+  const { data, error } = await supabase
+    .from("medicoes")
+    .upsert({ empresa_id: empresaId, obra_id: obraId, numero }, { onConflict: "obra_id,numero" })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}
 
 export async function salvarLancamento(obraId: string, _: EstadoLancamento, form: FormData): Promise<EstadoLancamento> {
   const { supabase, empresaId } = await exigirEmpresa();
@@ -14,28 +42,13 @@ export async function salvarLancamento(obraId: string, _: EstadoLancamento, form
   const apropriacaoId = txt(form, "apropriacao_id");
   if (!apropriacaoId) return { erro: "Escolha a apropriação." };
 
-  let fornecedorId: string | null = null;
-  const fornecedor = txt(form, "fornecedor")?.toUpperCase() ?? null;
-  if (fornecedor) {
-    const { data, error } = await supabase
-      .from("fornecedores")
-      .upsert({ empresa_id: empresaId, nome: fornecedor }, { onConflict: "empresa_id,nome", ignoreDuplicates: false })
-      .select("id")
-      .single();
-    if (error) return { erro: error.message };
-    fornecedorId = data.id;
-  }
-
-  let medicaoId: string | null = null;
-  const numeroBm = Number(txt(form, "medicao")?.replace(/\D/g, ""));
-  if (numeroBm > 0) {
-    const { data, error } = await supabase
-      .from("medicoes")
-      .upsert({ empresa_id: empresaId, obra_id: obraId, numero: numeroBm }, { onConflict: "obra_id,numero" })
-      .select("id")
-      .single();
-    if (error) return { erro: error.message };
-    medicaoId = data.id;
+  let fornecedorId: string | null;
+  let medicaoId: string | null;
+  try {
+    fornecedorId = await idFornecedor(supabase, empresaId, txt(form, "fornecedor"));
+    medicaoId = await idMedicao(supabase, empresaId, obraId, txt(form, "medicao"));
+  } catch (e) {
+    return { erro: (e as Error).message };
   }
 
   // Só aceita comprovante guardado na pasta desta empresa e obra.
@@ -59,6 +72,46 @@ export async function salvarLancamento(obraId: string, _: EstadoLancamento, form
   if (error) return { erro: error.message };
   revalidatePath(`/obras/${obraId}`, "layout");
   return { ok: Date.now() };
+}
+
+// Altera um lançamento já feito (todos os campos do "Novo lançamento", mais o vencimento).
+export async function atualizarLancamento(obraId: string, lancamentoId: string, _: EstadoLancamento, form: FormData): Promise<EstadoLancamento> {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const valor = valorBr(txt(form, "valor"));
+  if (!Number.isFinite(valor) || valor === 0) return { erro: "Informe o valor." };
+  const apropriacaoId = txt(form, "apropriacao_id");
+  if (!apropriacaoId) return { erro: "Escolha a apropriação." };
+  const data = txt(form, "data");
+  if (!data) return { erro: "Informe a data." };
+
+  let fornecedorId: string | null;
+  let medicaoId: string | null;
+  try {
+    fornecedorId = await idFornecedor(supabase, empresaId, txt(form, "fornecedor"));
+    medicaoId = await idMedicao(supabase, empresaId, obraId, txt(form, "medicao"));
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+
+  const { error } = await supabase
+    .from("lancamentos")
+    .update({
+      data,
+      vencimento: txt(form, "vencimento"),
+      valor: Math.round(valor * 100) / 100,
+      fornecedor_id: fornecedorId,
+      descricao: txt(form, "descricao")?.toUpperCase() ?? "",
+      apropriacao_id: apropriacaoId,
+      grupo_id: txt(form, "grupo_id"),
+      medicao_id: medicaoId,
+      obs: txt(form, "obs"),
+      status: form.get("status") === "a_pagar" ? "a_pagar" : "pago",
+    })
+    .eq("id", lancamentoId)
+    .eq("obra_id", obraId);
+  if (error) return { erro: error.message };
+  revalidatePath(`/obras/${obraId}`, "layout");
+  redirect(txt(form, "voltar") === "a-pagar" ? `/obras/${obraId}/a-pagar` : `/obras/${obraId}/lancamentos`);
 }
 
 export async function excluirLancamento(obraId: string, form: FormData) {
@@ -119,5 +172,18 @@ export async function novaApropriacao(obraId: string, form: FormData) {
     etapa_id: txt(form, "etapa_id"),
   });
   if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}`, "layout");
+}
+
+export async function renomearApropriacao(obraId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const nome = txt(form, "nome")?.toUpperCase();
+  if (!nome) throw new Error("Informe o nome da apropriação.");
+  const { error } = await supabase
+    .from("apropriacoes")
+    .update({ nome })
+    .eq("id", String(form.get("id")))
+    .eq("obra_id", obraId);
+  if (error) throw new Error(error.code === "23505" ? `Já existe a apropriação ${nome} nesta obra.` : error.message);
   revalidatePath(`/obras/${obraId}`, "layout");
 }

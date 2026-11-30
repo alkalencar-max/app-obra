@@ -132,12 +132,50 @@ export async function removerFornecedor(obraId: string, cotacaoId: string, form:
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
 }
 
-export async function definirApropriacao(obraId: string, cotacaoId: string, form: FormData) {
+// Dados da cotação aberta: nome, data, obs, apropriação e grupo.
+export async function salvarCotacao(obraId: string, cotacaoId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
+  const titulo = txt(form, "titulo")?.toUpperCase();
+  if (!titulo) throw new Error("Dê um nome à cotação.");
   const { error } = await supabase
     .from("cotacoes")
-    .update({ apropriacao_id: txt(form, "apropriacao_id"), grupo_id: txt(form, "grupo_id") })
-    .eq("id", cotacaoId);
+    .update({
+      titulo,
+      ...(txt(form, "data") ? { data: txt(form, "data") } : {}),
+      obs: txt(form, "obs"),
+      apropriacao_id: txt(form, "apropriacao_id"),
+      grupo_id: txt(form, "grupo_id"),
+    })
+    .eq("id", cotacaoId)
+    .eq("obra_id", obraId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}/compras`, "layout");
+}
+
+// Inclui (sem id) ou altera (com id) um item da cotação aberta.
+export async function salvarItemCotacao(obraId: string, cotacaoId: string, form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const id = txt(form, "id");
+  const linha = {
+    descricao: txt(form, "descricao")?.toUpperCase() ?? "",
+    quantidade: valorBr(txt(form, "quantidade")),
+    unidade: txt(form, "unidade")?.toUpperCase() ?? null,
+  };
+  if (!linha.descricao) throw new Error("Informe a descrição do item.");
+  if (!(linha.quantidade > 0)) throw new Error("A quantidade precisa ser maior que zero.");
+  let error;
+  if (id) ({ error } = await supabase.from("cotacao_itens").update(linha).eq("id", id).eq("cotacao_id", cotacaoId));
+  else {
+    const { data: ultimo } = await supabase.from("cotacao_itens").select("ordem").eq("cotacao_id", cotacaoId).order("ordem", { ascending: false }).limit(1).maybeSingle();
+    ({ error } = await supabase.from("cotacao_itens").insert({ ...linha, empresa_id: empresaId, cotacao_id: cotacaoId, ordem: (ultimo?.ordem ?? 0) + 1 }));
+  }
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+}
+
+export async function excluirItemCotacao(obraId: string, cotacaoId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const { error } = await supabase.from("cotacao_itens").delete().eq("id", String(form.get("id"))).eq("cotacao_id", cotacaoId);
   if (error) throw new Error(error.message);
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
 }
@@ -180,6 +218,24 @@ export async function registrarRecebimento(obraId: string, cotacaoId: string, pe
     .from("pedidos")
     .update({ status: "recebido", recebido_em: txt(form, "recebido_em"), nota_fiscal: txt(form, "nota_fiscal")?.toUpperCase() ?? null })
     .eq("id", pedidoId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}/compras`);
+  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}/pedido`);
+}
+
+// Corrige o pedido já emitido: condição de pagamento, data do recebimento e nota fiscal.
+export async function atualizarPedido(obraId: string, cotacaoId: string, pedidoId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const recebido = txt(form, "recebido_em");
+  const { error } = await supabase
+    .from("pedidos")
+    .update({
+      condicao_pagamento: txt(form, "condicao_pagamento"),
+      nota_fiscal: txt(form, "nota_fiscal")?.toUpperCase() ?? null,
+      ...(form.has("recebido_em") ? { recebido_em: recebido, status: recebido ? "recebido" : "emitido" } : {}),
+    })
+    .eq("id", pedidoId)
+    .eq("obra_id", obraId);
   if (error) throw new Error(error.message);
   revalidatePath(`/obras/${obraId}/compras`);
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}/pedido`);

@@ -13,6 +13,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           </Link>
           <nav className="flex gap-4 text-sm">
             <Link href="/" className="hover:text-amber-300">Obras</Link>
+            <Link href="/cadastros" className="hover:text-amber-300">Cadastros</Link>
             <Link href="/importar" className="hover:text-amber-300">Importar planilha</Link>
           </nav>
           <div className="ml-auto flex items-center gap-3 text-xs text-stone-400">

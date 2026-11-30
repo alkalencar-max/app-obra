@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { reais } from "@/lib/formato";
+import { nomeSituacaoObra, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 
 async function novaObra(form: FormData) {
@@ -13,6 +13,7 @@ async function novaObra(form: FormData) {
       empresa_id: empresaId,
       nome: String(form.get("nome")).trim(),
       endereco: String(form.get("endereco") ?? "").trim() || null,
+      cliente: String(form.get("cliente") ?? "").trim() || null,
       area_m2: area > 0 ? area : null,
     })
     .select("id")
@@ -24,7 +25,7 @@ async function novaObra(form: FormData) {
 export default async function Obras() {
   const { supabase } = await exigirEmpresa();
   const [{ data: obras }, { data: resumo }] = await Promise.all([
-    supabase.from("obras").select("id, nome, endereco, area_m2, status").order("nome"),
+    supabase.from("obras").select("id, nome, endereco, cliente, area_m2, status").order("nome"),
     supabase.from("v_etapa_resumo").select("obra_id, orcado, pago"),
   ]);
 
@@ -50,8 +51,11 @@ export default async function Obras() {
             const pct = t.orcado ? Math.min(t.pago / t.orcado, 1) : 0;
             return (
               <Link key={o.id} href={`/obras/${o.id}`} className="cartao block hover:border-amber-400">
-                <h2 className="font-semibold">{o.nome}</h2>
-                <p className="truncate text-xs text-stone-500">{o.endereco}</p>
+                <h2 className="flex items-baseline justify-between gap-2 font-semibold">
+                  {o.nome}
+                  {o.status !== "em_andamento" && <span className="text-xs font-normal text-stone-500">{nomeSituacaoObra(o.status)}</span>}
+                </h2>
+                <p className="truncate text-xs text-stone-500">{[o.cliente, o.endereco].filter(Boolean).join(" · ")}</p>
                 <div className="mt-3 flex justify-between text-sm">
                   <span>Realizado</span>
                   <span className="font-semibold">{reais(t.pago)}</span>
@@ -75,10 +79,14 @@ export default async function Obras() {
 
       <details className="cartao">
         <summary className="cursor-pointer text-sm font-semibold">Cadastrar obra do zero</summary>
-        <form action={novaObra} className="mt-4 grid gap-3 sm:grid-cols-3">
+        <form action={novaObra} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="rotulo" htmlFor="nome">Nome</label>
             <input className="campo" id="nome" name="nome" required />
+          </div>
+          <div>
+            <label className="rotulo" htmlFor="cliente">Cliente</label>
+            <input className="campo" id="cliente" name="cliente" />
           </div>
           <div>
             <label className="rotulo" htmlFor="endereco">Endereço</label>
@@ -88,7 +96,7 @@ export default async function Obras() {
             <label className="rotulo" htmlFor="area">Área construída (m²)</label>
             <input className="campo" id="area" name="area" inputMode="decimal" />
           </div>
-          <div>
+          <div className="flex items-end">
             <button className="botao">Criar obra</button>
           </div>
         </form>

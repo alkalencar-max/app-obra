@@ -122,6 +122,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
                       <button className="mr-2 text-xs text-emerald-700 underline">marcar pago</button>
                     </form>
                   )}
+                  <Link href={`/obras/${id}/lancamentos/${l.id}`} className="mr-2 text-xs text-amber-700 underline">editar</Link>
                   <form action={excluirLancamento.bind(null, id)} className="inline">
                     <input type="hidden" name="id" value={l.id} />
                     <button className="text-xs text-stone-400 hover:text-red-600" title="Excluir lançamento">excluir</button>

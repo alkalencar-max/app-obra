@@ -4,7 +4,7 @@ import { hojeBr } from "@/lib/campos";
 import { dataBr, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../../../acoes";
-import { registrarRecebimento } from "../../acoes";
+import { atualizarPedido, registrarRecebimento } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
 
 type Pedido = {
@@ -121,6 +121,8 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
         <h3 className="mb-2 font-semibold">Recebimento na obra</h3>
         {pedido.status === "recebido" ? (
           <p className="text-sm text-emerald-700">✓ Recebido em {dataBr(pedido.recebido_em)}{pedido.nota_fiscal ? ` · NF ${pedido.nota_fiscal}` : ""}</p>
+        ) : pedido.status === "cancelado" ? (
+          <p className="text-sm text-stone-500">Pedido cancelado.</p>
         ) : (
           <form action={registrarRecebimento.bind(null, id, cot, pedido.id)} className="flex flex-wrap items-end gap-2">
             <div>
@@ -134,6 +136,29 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
             <button className="botao">Confirmar recebimento</button>
           </form>
         )}
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-stone-600">Editar dados do pedido</summary>
+          <form action={atualizarPedido.bind(null, id, cot, pedido.id)} className="mt-3 grid gap-3 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <label className="rotulo" htmlFor="ed_condicao">Condição de pagamento</label>
+              <input className="campo" id="ed_condicao" name="condicao_pagamento" defaultValue={pedido.condicao_pagamento ?? ""} />
+            </div>
+            {pedido.status !== "cancelado" && (
+              <div>
+                <label className="rotulo" htmlFor="ed_recebido">Recebido em</label>
+                <input className="campo" id="ed_recebido" name="recebido_em" type="date" defaultValue={pedido.recebido_em ?? ""} />
+              </div>
+            )}
+            <div>
+              <label className="rotulo" htmlFor="ed_nf">Nº da nota fiscal</label>
+              <input className="campo" id="ed_nf" name="nota_fiscal" defaultValue={pedido.nota_fiscal ?? ""} />
+            </div>
+            <p className="text-xs text-stone-500 sm:col-span-4">Para mudar o valor ou o vencimento de uma parcela, use &quot;editar&quot; na aba A pagar ou em Lançamentos.</p>
+            <div>
+              <button className="botao-secundario">Salvar</button>
+            </div>
+          </form>
+        </details>
       </section>
 
       <section className="cartao overflow-x-auto print:hidden">

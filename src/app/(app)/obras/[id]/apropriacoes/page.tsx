@@ -1,6 +1,6 @@
 import { reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
-import { definirEtapa, novaApropriacao, salvarEtapa } from "../acoes";
+import { definirEtapa, novaApropriacao, renomearApropriacao, salvarEtapa } from "../acoes";
 import { SeletorEtapa } from "./seletor-etapa";
 
 export default async function Apropriacoes({ params }: PageProps<"/obras/[id]/apropriacoes">) {
@@ -62,7 +62,13 @@ export default async function Apropriacoes({ params }: PageProps<"/obras/[id]/ap
           <tbody>
             {(apropriacoes ?? []).map((a) => (
               <tr key={a.apropriacao_id}>
-                <td>{a.nome}</td>
+                <td className="!py-1">
+                  <form action={renomearApropriacao.bind(null, id)} className="flex items-center gap-2">
+                    <input type="hidden" name="id" value={a.apropriacao_id} />
+                    <input name="nome" defaultValue={a.nome} className="campo !py-1" aria-label="Nome da apropriação" required />
+                    <button className="text-xs text-stone-500 underline">salvar</button>
+                  </form>
+                </td>
                 <td className="text-right tabular-nums">{Number(a.pago) ? reais(a.pago) : ""}</td>
                 <td>
                   <SeletorEtapa

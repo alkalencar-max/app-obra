@@ -1,0 +1,53 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { txt } from "@/lib/campos";
+import { exigirEmpresa } from "@/lib/sessao";
+
+const repetido = (code: string | undefined, nome: string, oque: string) =>
+  code === "23505" ? `Já existe ${oque} ${nome}. Use outro nome.` : null;
+
+export async function salvarEmpresa(form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const nome = txt(form, "nome");
+  if (!nome) throw new Error("Informe o nome da empresa.");
+  const { error } = await supabase.from("empresas").update({ nome, cnpj: txt(form, "cnpj") }).eq("id", empresaId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+// Inclui (sem id) ou altera (com id) um fornecedor da empresa. Vale para todas as obras.
+export async function salvarFornecedor(form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const id = txt(form, "id");
+  const nome = txt(form, "nome")?.toUpperCase();
+  if (!nome) throw new Error("Informe o nome do fornecedor.");
+  const linha = {
+    nome,
+    categoria: txt(form, "categoria"),
+    cnpj: txt(form, "cnpj"),
+    contato: txt(form, "contato"),
+    telefone: txt(form, "telefone"),
+    chave_pix: txt(form, "chave_pix"),
+  };
+  const { error } = id
+    ? await supabase.from("fornecedores").update(linha).eq("id", id)
+    : await supabase.from("fornecedores").insert({ ...linha, empresa_id: empresaId });
+  if (error) throw new Error(repetido(error.code, nome, "o fornecedor") ?? error.message);
+  revalidatePath("/", "layout");
+}
+
+// Inclui ou altera um grupo de custo (o "Grupo" do lançamento e da cotação).
+export async function salvarGrupo(form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const id = txt(form, "id");
+  const nome = txt(form, "nome")?.toUpperCase();
+  if (!nome) throw new Error("Informe o nome do grupo.");
+  const ordem = Number(txt(form, "ordem"));
+  const linha = { nome, ...(Number.isFinite(ordem) && txt(form, "ordem") ? { ordem } : {}) };
+  const { error } = id
+    ? await supabase.from("grupos").update(linha).eq("id", id)
+    : await supabase.from("grupos").insert({ ...linha, empresa_id: empresaId });
+  if (error) throw new Error(repetido(error.code, nome, "o grupo") ?? error.message);
+  revalidatePath("/", "layout");
+}
