@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr, porcento, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
-import { atualizarContrato, excluirItemContrato, novaMedicao, salvarItemContrato } from "../acoes";
+import { adicionarDoOrcamento, atualizarContrato, excluirItemContrato, novaMedicao, salvarItemContrato } from "../acoes";
+import { EscolherOrcamento } from "../escolher-orcamento";
+import { carregarOrcamento } from "../orcamento";
 import { BarraInline, ColunasMedicao } from "../../graficos";
 import { montarBoletim, resumoContrato, type ItemContrato, type Medicao } from "../calculo";
 import { PrevistoMedido } from "../previsto-medido";
@@ -14,7 +16,8 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
   const { id, contrato: contratoId } = await params;
   const { supabase } = await exigirEmpresa();
 
-  const [{ data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }] = await Promise.all([
+  const [orcamento, { data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }] = await Promise.all([
+    carregarOrcamento(supabase, id),
     supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, inicio, apropriacao_id, status").eq("id", contratoId).eq("obra_id", id).maybeSingle(),
     supabase.from("contrato_itens").select("id, ordem, descricao, unidade, quantidade, preco_unitario, total, previsto").eq("contrato_id", contratoId).order("ordem"),
     supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id").eq("contrato_id", contratoId).order("numero"),
@@ -155,6 +158,16 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
           </div>
         </div>
       </section>
+
+      {orcamento.some((e) => e.itens.length > 0) && (
+        <details className="cartao" open={lista.length === 0}>
+          <summary className="cursor-pointer font-semibold">Puxar itens do orçamento da obra</summary>
+          <form action={adicionarDoOrcamento.bind(null, id, contratoId)} className="mt-3 space-y-3">
+            <EscolherOrcamento etapas={orcamento} />
+            <button className="botao">Incluir no contrato</button>
+          </form>
+        </details>
+      )}
 
       <section className="cartao overflow-x-auto">
         <h2>Medições</h2>

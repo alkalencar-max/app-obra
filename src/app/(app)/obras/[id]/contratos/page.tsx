@@ -5,13 +5,15 @@ import { BarraInline } from "../graficos";
 import { resumoContrato, type ItemContrato, type Medicao } from "./calculo";
 import { ImportarContrato } from "./importar-contrato";
 import { NovoContrato } from "./novo-contrato";
+import { carregarOrcamento } from "./orcamento";
 
 export default async function Contratos({ params, searchParams }: PageProps<"/obras/[id]/contratos">) {
   const { id } = await params;
   const { novo } = await searchParams;
   const { supabase } = await exigirEmpresa();
 
-  const [{ data: contratos }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }, { data: fornecedores }] = await Promise.all([
+  const [orcamento, { data: contratos }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }, { data: fornecedores }] = await Promise.all([
+    carregarOrcamento(supabase, id),
     supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, status").eq("obra_id", id).order("numero"),
     supabase.from("contrato_itens").select("id, contrato_id, ordem, descricao, unidade, quantidade, preco_unitario, total, contratos!inner(obra_id)").eq("contratos.obra_id", id),
     supabase.from("contrato_medicoes").select("id, contrato_id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id, contratos!inner(obra_id)").eq("contratos.obra_id", id).order("numero"),
@@ -58,7 +60,7 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
 
       <ImportarContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
       {abrirForm ? (
-        <NovoContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} />
+        <NovoContrato obraId={id} apropriacoes={apropriacoes ?? []} empreiteiros={empreiteiros} orcamento={orcamento} />
       ) : (
         <Link href={`/obras/${id}/contratos?novo`} className="botao-secundario">+ Novo contrato (digitar à mão)</Link>
       )}
