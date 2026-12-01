@@ -102,11 +102,11 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
         </div>
       </div>
 
-      <div className="cartao overflow-x-auto p-0">
+      <div className="cartao overflow-x-auto p-0 sm:p-0">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="bg-stone-50 text-stone-500">
-              <th className="sticky left-0 z-10 min-w-48 bg-stone-50 px-2 py-2 text-left font-semibold">Etapa</th>
+            <tr className="bg-stone-700 text-white">
+              <th className="sticky left-0 z-10 min-w-48 bg-stone-700 px-2 py-2 text-left font-semibold">Etapa</th>
               <th className="px-2 text-right font-semibold">Orçado</th>
               <th className="px-2 text-right font-semibold">Total %</th>
               {meses.map((m) => <th key={m} className="min-w-16 px-1 text-center font-semibold">{mesAno(m)}</th>)}
@@ -117,7 +117,7 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
               const soma = meses.reduce((s, m) => s + pct(valores[chave(e.id, m)]), 0);
               const ok = Math.abs(soma - 100) < 0.01;
               return (
-                <tr key={e.id} className="border-t border-stone-100">
+                <tr key={e.id} className="border-t border-stone-200 even:bg-stone-50">
                   <td className="sticky left-0 z-10 bg-white px-2 py-1">
                     <span className="block truncate font-medium">{e.nome}</span>
                     {!ok && <button type="button" className="text-[11px] text-amber-700 underline" onClick={() => repartir(e)}>repartir o que falta</button>}
@@ -142,15 +142,15 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
               );
             })}
           </tbody>
-          <tfoot className="border-t-2 border-stone-200 font-semibold">
+          <tfoot className="border-t-2 border-stone-700 bg-amber-100 font-bold">
             <tr>
-              <td className="sticky left-0 bg-white px-2 py-1">Total do mês</td>
+              <td className="sticky left-0 bg-amber-100 px-2 py-1">Total do mês</td>
               <td className="px-2 text-right tabular-nums">{reais(orcadoTotal)}</td>
               <td />
               {totais.porMes.map((v, i) => <td key={i} className="whitespace-nowrap px-1 text-right tabular-nums">{v ? reais(v).replace("R$", "").trim() : ""}</td>)}
             </tr>
-            <tr className="text-stone-500">
-              <td className="sticky left-0 bg-white px-2 py-1">Acumulado</td>
+            <tr className="text-stone-600">
+              <td className="sticky left-0 bg-amber-100 px-2 py-1">Acumulado</td>
               <td />
               <td />
               {totais.acumulado.map((v, i) => (

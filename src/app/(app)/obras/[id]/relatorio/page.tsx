@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { dataBr, porcento, reais } from "@/lib/formato";
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../compras/[cot]/imprimir";
 
@@ -24,9 +25,9 @@ export default async function Relatorio({ params, searchParams }: PageProps<"/ob
   const { id } = await params;
   const sp = await searchParams;
   const ver = VISOES.find((v) => v.valor === sp.ver)?.valor ?? "tudo";
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
 
-  const [{ data: obra }, { data: etapas }, { data: pedidosEtapa }, { data: pedidosData }] = await Promise.all([
+  const [{ data: obra }, { data: etapas }, { data: pedidosEtapa }, { data: pedidosData }, logos] = await Promise.all([
     supabase.from("obras").select("nome").eq("id", id).single(),
     supabase.from("v_etapa_resumo").select("etapa_id, nome, ordem, orcado, pago, a_pagar").eq("obra_id", id).order("ordem"),
     supabase.from("v_etapa_pedido").select("etapa_id, pedido").eq("obra_id", id),
@@ -36,6 +37,7 @@ export default async function Relatorio({ params, searchParams }: PageProps<"/ob
       .eq("obra_id", id)
       .neq("status", "cancelado")
       .order("numero"),
+    carregarLogos(supabase, empresaId, id),
   ]);
   const pedidos = (pedidosData ?? []) as unknown as PedidoLinha[];
 
@@ -71,6 +73,7 @@ export default async function Relatorio({ params, searchParams }: PageProps<"/ob
 
   return (
     <div className="space-y-4">
+      <CabecalhoLogos logos={logos} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Relatório {VISOES.find((v) => v.valor === ver)?.nome.toLowerCase()}</h2>

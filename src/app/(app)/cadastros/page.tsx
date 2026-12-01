@@ -1,3 +1,4 @@
+import { CampoLogo } from "@/components/campo-logo";
 import { exigirEmpresa } from "@/lib/sessao";
 import { salvarEmpresa, salvarFornecedor, salvarGrupo } from "./acoes";
 
@@ -25,15 +26,17 @@ const discreto = "w-full rounded border border-transparent px-1 py-0.5 hover:bor
 // Cadastros que valem para todas as obras: empresa, fornecedores e grupos de custo.
 export default async function Cadastros() {
   const { supabase, empresaId } = await exigirEmpresa();
-  const [{ data: empresa }, { data: fornecedores }, { data: grupos }] = await Promise.all([
+  const [{ data: empresa }, { data: logoEmpresa }, { data: fornecedores }, { data: grupos }] = await Promise.all([
     supabase.from("empresas").select("nome, cnpj").eq("id", empresaId).single(),
+    // Separado: se a coluna da logo ainda não existir no banco, o resto da tela continua funcionando.
+    supabase.from("empresas").select("logo").eq("id", empresaId).maybeSingle(),
     supabase.from("fornecedores").select("id, nome, categoria, cnpj, contato, telefone, chave_pix").order("nome"),
     supabase.from("grupos").select("id, nome, ordem").order("ordem").order("nome"),
   ]);
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Cadastros</h1>
+      <h1 className="titulo-pagina">Cadastros</h1>
 
       <form action={salvarEmpresa} className="cartao grid gap-3 sm:grid-cols-3">
         <h2 className="sm:col-span-3">Empresa</h2>
@@ -44,6 +47,9 @@ export default async function Cadastros() {
         <div>
           <label className="rotulo" htmlFor="empresa-cnpj">CNPJ</label>
           <input className="campo" id="empresa-cnpj" name="cnpj" defaultValue={empresa?.cnpj ?? ""} />
+        </div>
+        <div className="sm:col-span-3">
+          <CampoLogo nome="logo" rotulo="Logo da empresa (sai à esquerda no topo dos relatórios, boletins e orçamentos)" atual={(logoEmpresa?.logo as string | null) ?? null} />
         </div>
         <div className="flex items-end">
           <button className="botao">Salvar empresa</button>

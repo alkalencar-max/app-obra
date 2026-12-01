@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { txt } from "@/lib/campos";
+import { logoDoForm } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 
 const repetido = (code: string | undefined, nome: string, oque: string) =>
@@ -11,7 +12,11 @@ export async function salvarEmpresa(form: FormData) {
   const { supabase, empresaId } = await exigirEmpresa();
   const nome = txt(form, "nome");
   if (!nome) throw new Error("Informe o nome da empresa.");
-  const { error } = await supabase.from("empresas").update({ nome, cnpj: txt(form, "cnpj") }).eq("id", empresaId);
+  const logo = logoDoForm(form, "logo");
+  const { error } = await supabase
+    .from("empresas")
+    .update({ nome, cnpj: txt(form, "cnpj"), ...(logo !== undefined ? { logo } : {}) })
+    .eq("id", empresaId);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 }

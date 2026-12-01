@@ -1,4 +1,5 @@
 import { bm, dataBr, mesAno, porcento, reais } from "@/lib/formato";
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "./compras/[cot]/imprimir";
 import { CurvaS, type PontoCurva } from "./curva-s";
@@ -9,9 +10,9 @@ const EMPREITEIRO = "SERVIÇOS EMPREITEIRO";
 export default async function Dashboard({ params, searchParams }: PageProps<"/obras/[id]">) {
   const { id } = await params;
   const { mes: mesParam } = await searchParams;
-  const { supabase, papel } = await exigirEmpresa();
+  const { supabase, papel, empresaId } = await exigirEmpresa();
 
-  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }] =
+  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, logos] =
     await Promise.all([
       supabase.from("obras").select("nome, endereco, area_m2").eq("id", id).single(),
       supabase.from("v_etapa_resumo").select("etapa_id, nome, ordem, orcado, pago, a_pagar").eq("obra_id", id).order("ordem"),
@@ -21,6 +22,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
       supabase.from("v_apropriacao_resumo").select("nome, pago").eq("obra_id", id).gt("pago", 0).order("pago", { ascending: false }),
       supabase.from("v_realizado_mensal").select("mes, pago").eq("obra_id", id).order("mes"),
       supabase.from("v_etapa_pedido").select("etapa_id, pedido").eq("obra_id", id),
+      carregarLogos(supabase, empresaId, id),
     ]);
 
   const area = Number(obra?.area_m2 ?? 0);
@@ -106,6 +108,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
 
   return (
     <div className="space-y-6 print:space-y-4">
+      <CabecalhoLogos logos={logos} />
       <div className="hidden print:block">
         <h1 className="text-xl font-bold">Dashboard · {obra?.nome}</h1>
         <p className="text-sm text-stone-600">
@@ -219,9 +222,9 @@ const TONS = {
 
 function Indicador({ rotulo, valor, destaque, cor, tom }: { rotulo: string; valor: string; destaque?: boolean; cor?: string; tom: keyof typeof TONS }) {
   return (
-    <div className={`rounded-lg border border-l-4 border-stone-200 px-3 py-2 ${TONS[tom]} ${destaque ? "bg-blue-50" : "bg-stone-50"}`}>
-      <p className="text-xs text-stone-600">{rotulo}</p>
-      <p className={`text-lg font-bold tabular-nums ${cor ?? ""}`}>{valor}</p>
+    <div className={`kpi ${destaque ? "kpi-forte" : TONS[tom]}`}>
+      <p>{rotulo}</p>
+      <p className={destaque ? "" : cor}>{valor}</p>
     </div>
   );
 }

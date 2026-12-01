@@ -1,5 +1,8 @@
+import { Fragment } from "react";
 import { porcento, reais } from "@/lib/formato";
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { excluirItem, salvarItem } from "./acoes";
 import { ImportarOrcamento } from "./importar-orcamento";
 import { NovaEtapa } from "./nova-etapa";
@@ -15,11 +18,12 @@ const nomeTipo = (t: string) => TIPOS.find((x) => x.valor === t)?.nome ?? t;
 
 export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcamento">) {
   const { id } = await params;
-  const { supabase } = await exigirEmpresa();
-  const [{ data: obra }, { data: etapas }, { data: itens }] = await Promise.all([
+  const { supabase, empresaId } = await exigirEmpresa();
+  const [{ data: obra }, { data: etapas }, { data: itens }, logos] = await Promise.all([
     supabase.from("obras").select("area_m2").eq("id", id).single(),
     supabase.from("etapas").select("id, nome, ordem, valor_orcado").eq("obra_id", id).order("ordem").order("nome"),
     supabase.from("orcamento_itens").select("id, etapa_id, descricao, tipo, quantidade, unidade, custo_unitario, total").eq("obra_id", id).order("ordem"),
+    carregarLogos(supabase, empresaId, id),
   ]);
   const lista = (itens ?? []) as Item[];
   const area = Number(obra?.area_m2 ?? 0);
@@ -28,24 +32,32 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
 
   return (
     <div className="space-y-4">
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div className="cartao border-amber-400 bg-amber-50">
-          <p className="text-xs text-stone-500">Orçamento total</p>
-          <p className="text-lg font-bold tabular-nums">{reais(total)}</p>
+      <CabecalhoLogos logos={logos} titulo="Orçamento" />
+      <div className="flex justify-end print:hidden">
+        <BotaoImprimir />
+      </div>
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-5 print:grid-cols-5 print:gap-2">
+        <div className="kpi kpi-forte">
+          <p>Orçamento total</p>
+          <p>{reais(total)}</p>
         </div>
-        <div className="cartao">
-          <p className="text-xs text-stone-500">R$ / m²</p>
-          <p className="text-lg font-bold tabular-nums">{area ? reais(total / area) : "informe a área"}</p>
+        <div className="kpi border-l-[#257de0]">
+          <p>R$ / m²</p>
+          <p>{area ? reais(total / area) : "informe a área"}</p>
         </div>
         {porTipo.map((t) => (
-          <div key={t.valor} className="cartao">
-            <p className="text-xs text-stone-500">{t.nome}s</p>
-            <p className="text-lg font-bold tabular-nums">{reais(t.soma)}</p>
+          <div key={t.valor} className="kpi">
+            <p>{t.valor === "material" ? "Materiais" : `${t.nome}s`}</p>
+            <p>{reais(t.soma)}</p>
             <p className="text-xs text-stone-500">{total ? porcento(t.soma / total) : ""}</p>
           </div>
         ))}
       </section>
 
+      <ImpressaoOrcamento etapas={(etapas ?? []).map((e) => ({ id: e.id as string, nome: e.nome as string, valor: Number(e.valor_orcado) }))} itens={lista} total={total} />
+
+      {/* Telas de edição: não saem no papel. */}
+      <div className="space-y-4 print:hidden">
       <ImportarOrcamento obraId={id} aberto={lista.length === 0} />
 
       {(etapas ?? []).map((e) => {
@@ -55,7 +67,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
             <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
               <span className="font-semibold"><span className="mr-1 inline-block text-stone-400 transition group-open:rotate-90">▸</span>{e.nome}</span>
               <span className="text-sm tabular-nums">
-                {reais(e.valor_orcado)}
+                <span className="font-bold">{reais(e.valor_orcado)}</span>
                 <span className="ml-2 text-xs text-stone-500">{doEtapa.length} itens{total ? ` · ${porcento(Number(e.valor_orcado) / total)}` : ""}</span>
               </span>
             </summary>
@@ -118,6 +130,61 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
       })}
       <NovaEtapa obraId={id} />
       {(etapas ?? []).length === 0 && <p className="cartao text-sm text-stone-600">Esta obra ainda não tem etapas. Crie a primeira acima ou importe a planilha de orçamento.</p>}
+      </div>
     </div>
+  );
+}
+
+const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+
+// Versão do orçamento para o papel/PDF: uma tabela só, com subtotal por etapa e total geral.
+function ImpressaoOrcamento({ etapas, itens, total }: { etapas: { id: string; nome: string; valor: number }[]; itens: Item[]; total: number }) {
+  return (
+    <section className="cartao hidden print:block">
+      <h2>Orçamento por etapa</h2>
+      <table className="tabela text-xs">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Descrição</th>
+            <th>Tipo</th>
+            <th className="text-right">Quant.</th>
+            <th>Und.</th>
+            <th className="text-right">Custo unit.</th>
+            <th className="text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {etapas.map((e, n) => (
+            <Fragment key={e.id}>
+              <tr className="!bg-amber-50 font-bold">
+                <td>{n + 1}</td>
+                <td colSpan={5}>{e.nome}</td>
+                <td className="text-right tabular-nums">{reais(e.valor)}</td>
+              </tr>
+              {itens
+                .filter((i) => i.etapa_id === e.id)
+                .map((i, k) => (
+                  <tr key={i.id}>
+                    <td className="text-stone-500">{n + 1}.{k + 1}</td>
+                    <td>{i.descricao}</td>
+                    <td>{nomeTipo(i.tipo)}</td>
+                    <td className="text-right tabular-nums">{num(Number(i.quantidade))}</td>
+                    <td>{i.unidade}</td>
+                    <td className="text-right tabular-nums">{reais(i.custo_unitario)}</td>
+                    <td className="text-right tabular-nums">{reais(i.total)}</td>
+                  </tr>
+                ))}
+            </Fragment>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={6}>Total do orçamento</td>
+            <td className="text-right tabular-nums">{reais(total)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
   );
 }

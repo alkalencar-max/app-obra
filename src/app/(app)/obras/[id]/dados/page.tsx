@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { txt, valorBr } from "@/lib/campos";
 import { SITUACOES_OBRA } from "@/lib/formato";
+import { CampoLogo } from "@/components/campo-logo";
+import { logoDoForm } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 
 // Edição dos dados cadastrais da obra.
@@ -13,6 +15,7 @@ async function salvarDados(obraId: string, form: FormData) {
   if (!nome) throw new Error("Informe o nome da obra.");
   const area = valorBr(txt(form, "area"));
   const status = String(form.get("status") ?? "");
+  const logo = logoDoForm(form, "logo_cliente");
   const { error } = await supabase
     .from("obras")
     .update({
@@ -24,6 +27,7 @@ async function salvarDados(obraId: string, form: FormData) {
       fim_planejado: txt(form, "fim_planejado"),
       fim_atualizado: txt(form, "fim_atualizado"),
       status: SITUACOES_OBRA.some((s) => s.valor === status) ? status : "em_andamento",
+      ...(logo !== undefined ? { logo_cliente: logo } : {}),
     })
     .eq("id", obraId);
   if (error) throw new Error(error.message);
@@ -40,6 +44,8 @@ export default async function DadosObra({ params }: PageProps<"/obras/[id]/dados
     .eq("id", id)
     .maybeSingle();
   if (!obra) notFound();
+  // Separado: se a coluna da logo ainda não existir no banco, a tela continua funcionando.
+  const { data: logo } = await supabase.from("obras").select("logo_cliente").eq("id", id).maybeSingle();
 
   return (
     <form action={salvarDados.bind(null, id)} className="cartao grid gap-3 sm:grid-cols-3">
@@ -84,6 +90,9 @@ export default async function DadosObra({ params }: PageProps<"/obras/[id]/dados
       <div>
         <label className="rotulo" htmlFor="fim_atualizado">Término reprogramado</label>
         <input className="campo" id="fim_atualizado" name="fim_atualizado" type="date" defaultValue={obra.fim_atualizado ?? ""} />
+      </div>
+      <div className="sm:col-span-3">
+        <CampoLogo nome="logo_cliente" rotulo="Logo do cliente (sai à direita no topo dos relatórios, boletins e orçamentos desta obra)" atual={(logo?.logo_cliente as string | null) ?? null} />
       </div>
       <div className="flex gap-2 sm:col-span-3">
         <button className="botao">Salvar</button>
