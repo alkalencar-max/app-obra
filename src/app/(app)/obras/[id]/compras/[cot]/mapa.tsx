@@ -111,7 +111,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     </tr>
   );
   // Cabeçalho do fornecedor: escuro como o resto; o destacado fica verde claro.
-  const thForn = (n: number) => (vence(n) ? "!bg-emerald-100 !text-emerald-900" : "");
+  const thForn = (n: number) => (vence(n) ? "!border-emerald-200 !bg-emerald-100 !text-emerald-900" : "");
 
   return (
     <form action={acao} className="cartao space-y-3 print:shadow-none" onSubmit={() => setAlterado(false)}>
