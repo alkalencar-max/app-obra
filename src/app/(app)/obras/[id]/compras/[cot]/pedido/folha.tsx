@@ -1,5 +1,8 @@
 import { reais } from "@/lib/formato";
 
+// Quem assina os impressos de compra.
+export const ASSINATURA = "Eng. Alencar Martins";
+
 export type DadosFolhaPedido = {
   empresa: string;
   numero: number;
@@ -80,9 +83,8 @@ export function FolhaPedido({ d }: { d: DadosFolhaPedido }) {
         {d.obs && <div><dt className="inline text-stone-500">Obs.: </dt><dd className="inline font-medium">{d.obs}</dd></div>}
       </dl>
 
-      <div className="grid grid-cols-2 gap-12 pt-14 text-center text-xs">
-        <div className="border-t border-stone-500 pt-1">{f?.nome}<br />Fornecedor</div>
-        <div className="border-t border-stone-500 pt-1">{d.empresa}<br />Comprador</div>
+      <div className="flex justify-center pt-14 text-center text-sm">
+        <div className="w-72 border-t border-stone-500 pt-1">{ASSINATURA}</div>
       </div>
     </article>
   );
