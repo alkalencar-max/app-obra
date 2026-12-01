@@ -173,7 +173,7 @@ export function Boletim({
 function Linha({ rotulo, valor, forte, principal, vazio }: { rotulo: string; valor: string; forte?: boolean; principal?: boolean; vazio?: boolean }) {
   if (vazio) return <div className="hidden sm:block print:block" />;
   return (
-    <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px] ${principal ? "border-stone-900 bg-stone-900 text-base font-bold text-amber-300 print:border-amber-500 print:bg-amber-100 print:text-stone-900" : forte ? "border-amber-400 bg-amber-100 font-bold" : "border-stone-300 bg-white"}`}>
+    <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px] ${principal ? "border-stone-900 bg-stone-900 text-base font-bold text-amber-300" : forte ? "border-amber-400 bg-amber-100 font-bold" : "border-stone-300 bg-white"}`}>
       <span>{rotulo}</span>
       <span className="tabular-nums">{valor}</span>
     </div>

@@ -125,26 +125,6 @@ html {
   .cartao {
     box-shadow: none !important;
   }
-  /* No papel: faixas e cabeçalhos claros (economiza tinta e fica mais legível em A4). */
-  .cartao > h2:nth-child(1 of :not(input[type="hidden"])),
-  .cartao-cab {
-    background: #fef3c7 !important;
-    color: #1c1917 !important;
-    border-bottom-width: 2px !important;
-  }
-  .cartao-cab .text-stone-500,
-  .cartao-cab .text-stone-600,
-  .cartao-cab .text-stone-700 {
-    color: #57534e !important;
-  }
-  .tabela th {
-    background: #e7e5e4 !important;
-    color: #1c1917 !important;
-    border-color: #a8a29e !important;
-  }
-  .tabela td {
-    border-color: #d6d3d1 !important;
-  }
   .kpi,
   .kpi-forte {
     box-shadow: none !important;
@@ -152,13 +132,5 @@ html {
   .kpi > p:first-child {
     text-transform: none;
     letter-spacing: 0;
-  }
-  .kpi-forte {
-    background: #fef3c7 !important;
-    border-color: #f59e0b !important;
-    color: #1c1917 !important;
-  }
-  .kpi-forte > p {
-    color: #1c1917 !important;
   }
 }
