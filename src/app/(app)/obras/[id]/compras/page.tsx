@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { dataBr, reais } from "@/lib/formato";
+import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 import { NovaCotacao, type EtapaOrc } from "./nova-cotacao";
 
@@ -24,7 +25,8 @@ const SITUACAO: Record<string, { nome: string; cor: string }> = {
 export default async function Compras({ params, searchParams }: PageProps<"/obras/[id]/compras">) {
   const { id } = await params;
   const { nova } = await searchParams;
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
+  await garantirApropriacoes(supabase, empresaId, id);
 
   const [{ data }, { data: ultima }, { data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: etapasOrc }] = await Promise.all([
     supabase

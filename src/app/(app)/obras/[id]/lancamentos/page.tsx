@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { bm, dataBr, reais } from "@/lib/formato";
+import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 import { excluirLancamento, marcarPago } from "../acoes";
 import { FormLancamento } from "./form-lancamento";
@@ -22,7 +23,8 @@ type Linha = {
 export default async function Lancamentos({ params, searchParams }: PageProps<"/obras/[id]/lancamentos">) {
   const { id } = await params;
   const { bm: filtroBm, q } = await searchParams;
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
+  await garantirApropriacoes(supabase, empresaId, id);
 
   const [{ data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: medicoes }] = await Promise.all([
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
