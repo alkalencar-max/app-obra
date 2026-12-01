@@ -44,6 +44,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
     desconto: Number(p.desconto),
     condicao: p.condicao_pagamento,
     prazo: p.prazo_entrega,
+    obs: p.obs,
     precos: Object.fromEntries((precos ?? []).filter((x) => x.proposta_id === p.id).map((x) => [x.item_id, Number(x.valor_unitario)])),
   }));
   const listaItens = (itens ?? []).map((i) => ({ ...i, quantidade: Number(i.quantidade) }));
@@ -142,7 +143,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}` }} itens={listaItens} propostas={propostas} obs={cotacao.obs} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} />
+      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}` }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
