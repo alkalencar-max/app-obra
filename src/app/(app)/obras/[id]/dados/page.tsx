@@ -2,21 +2,28 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { txt, valorBr } from "@/lib/campos";
+import { SITUACOES_OBRA } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 
-// Edição dos dados cadastrais da obra (os mesmos campos do "Cadastrar obra do zero").
+// Edição dos dados cadastrais da obra.
 async function salvarDados(obraId: string, form: FormData) {
   "use server";
   const { supabase } = await exigirEmpresa();
   const nome = txt(form, "nome");
   if (!nome) throw new Error("Informe o nome da obra.");
   const area = valorBr(txt(form, "area"));
+  const status = String(form.get("status") ?? "");
   const { error } = await supabase
     .from("obras")
     .update({
       nome,
       endereco: txt(form, "endereco"),
+      cliente: txt(form, "cliente"),
       area_m2: area > 0 ? area : null,
+      inicio_planejado: txt(form, "inicio_planejado"),
+      fim_planejado: txt(form, "fim_planejado"),
+      fim_atualizado: txt(form, "fim_atualizado"),
+      status: SITUACOES_OBRA.some((s) => s.valor === status) ? status : "em_andamento",
     })
     .eq("id", obraId);
   if (error) throw new Error(error.message);
@@ -27,7 +34,11 @@ async function salvarDados(obraId: string, form: FormData) {
 export default async function DadosObra({ params }: PageProps<"/obras/[id]/dados">) {
   const { id } = await params;
   const { supabase } = await exigirEmpresa();
-  const { data: obra } = await supabase.from("obras").select("nome, endereco, area_m2").eq("id", id).maybeSingle();
+  const { data: obra } = await supabase
+    .from("obras")
+    .select("nome, endereco, cliente, area_m2, inicio_planejado, fim_planejado, fim_atualizado, status")
+    .eq("id", id)
+    .maybeSingle();
   if (!obra) notFound();
 
   return (
@@ -36,6 +47,10 @@ export default async function DadosObra({ params }: PageProps<"/obras/[id]/dados
       <div>
         <label className="rotulo" htmlFor="nome">Nome</label>
         <input className="campo" id="nome" name="nome" defaultValue={obra.nome} required />
+      </div>
+      <div>
+        <label className="rotulo" htmlFor="cliente">Cliente</label>
+        <input className="campo" id="cliente" name="cliente" defaultValue={obra.cliente ?? ""} />
       </div>
       <div>
         <label className="rotulo" htmlFor="endereco">Endereço</label>
@@ -50,6 +65,25 @@ export default async function DadosObra({ params }: PageProps<"/obras/[id]/dados
           inputMode="decimal"
           defaultValue={obra.area_m2 ? Number(obra.area_m2).toLocaleString("pt-BR") : ""}
         />
+      </div>
+      <div>
+        <label className="rotulo" htmlFor="status">Situação</label>
+        <select className="campo" id="status" name="status" defaultValue={obra.status}>
+          {SITUACOES_OBRA.map((s) => <option key={s.valor} value={s.valor}>{s.nome}</option>)}
+        </select>
+      </div>
+      <div />
+      <div>
+        <label className="rotulo" htmlFor="inicio_planejado">Início</label>
+        <input className="campo" id="inicio_planejado" name="inicio_planejado" type="date" defaultValue={obra.inicio_planejado ?? ""} />
+      </div>
+      <div>
+        <label className="rotulo" htmlFor="fim_planejado">Término previsto</label>
+        <input className="campo" id="fim_planejado" name="fim_planejado" type="date" defaultValue={obra.fim_planejado ?? ""} />
+      </div>
+      <div>
+        <label className="rotulo" htmlFor="fim_atualizado">Término reprogramado</label>
+        <input className="campo" id="fim_atualizado" name="fim_atualizado" type="date" defaultValue={obra.fim_atualizado ?? ""} />
       </div>
       <div className="flex gap-2 sm:col-span-3">
         <button className="botao">Salvar</button>

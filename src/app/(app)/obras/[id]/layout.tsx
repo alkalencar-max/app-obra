@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { dataBr, nomeSituacaoObra } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 import { Abas } from "./abas";
 
 export default async function LayoutObra({ children, params }: LayoutProps<"/obras/[id]">) {
   const { id } = await params;
   const { supabase } = await exigirEmpresa();
-  const { data: obra } = await supabase.from("obras").select("nome, endereco, area_m2").eq("id", id).maybeSingle();
+  const { data: obra } = await supabase.from("obras").select("nome, endereco, cliente, area_m2, inicio_planejado, fim_planejado, fim_atualizado, status").eq("id", id).maybeSingle();
   if (!obra) notFound();
 
   return (
@@ -19,7 +20,16 @@ export default async function LayoutObra({ children, params }: LayoutProps<"/obr
           </Link>
         </div>
         <p className="text-sm text-stone-500">
-          {obra.endereco} {obra.area_m2 ? `· ${Number(obra.area_m2).toLocaleString("pt-BR")} m²` : ""}
+          {[
+            obra.cliente ? `Cliente: ${obra.cliente}` : null,
+            obra.endereco,
+            obra.area_m2 ? `${Number(obra.area_m2).toLocaleString("pt-BR")} m²` : null,
+            obra.inicio_planejado ? `início ${dataBr(obra.inicio_planejado)}` : null,
+            obra.fim_atualizado || obra.fim_planejado ? `término ${dataBr(obra.fim_atualizado || obra.fim_planejado)}` : null,
+            obra.status !== "em_andamento" ? nomeSituacaoObra(obra.status) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
       </div>
       <Abas id={id} />

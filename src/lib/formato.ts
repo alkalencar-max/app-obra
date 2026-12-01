@@ -11,3 +11,10 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 export const mesAno = (iso: string) => `${MESES.at(Number(iso.slice(5, 7)) - 1)}/${iso.slice(2, 4)}`;
 
 export const bm = (n: number | null | undefined) => (n ? `BM${String(n).padStart(2, "0")}` : "");
+
+export const SITUACOES_OBRA = [
+  { valor: "em_andamento", nome: "Em andamento" },
+  { valor: "pausada", nome: "Pausada" },
+  { valor: "concluida", nome: "Concluída" },
+];
+export const nomeSituacaoObra = (s: string | null | undefined) => SITUACOES_OBRA.find((x) => x.valor === s)?.nome ?? "";

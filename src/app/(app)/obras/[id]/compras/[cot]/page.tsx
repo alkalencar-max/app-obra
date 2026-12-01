@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
-import { cancelarCotacao, definirApropriacao, removerFornecedor } from "../acoes";
+import { cancelarCotacao, excluirItemCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
 import { BotaoImprimir } from "./imprimir";
 import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
 
@@ -12,7 +12,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
 
   const { data: cotacao } = await supabase
     .from("cotacoes")
-    .select("id, numero, titulo, data, status, apropriacao_id, grupo_id, obras(nome), pedidos(id)")
+    .select("id, numero, titulo, data, obs, status, apropriacao_id, grupo_id, obras(nome), pedidos(id)")
     .eq("id", cot)
     .eq("obra_id", id)
     .maybeSingle();
@@ -58,6 +58,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
           <p className="text-xs uppercase tracking-wide text-stone-500 print:block">{empresaNome} · Mapa de cotações</p>
           <h2 className="text-xl font-bold">COT{cotacao.numero} - {cotacao.titulo}</h2>
           <p className="text-sm text-stone-500">Data {dataBr(cotacao.data)} · Obra {obra}</p>
+          {cotacao.obs && <p className="text-sm text-stone-500">{cotacao.obs}</p>}
         </div>
         <div className="flex gap-2 print:hidden">
           {temPedido && <Link href={`/obras/${id}/compras/${cot}/pedido`} className="botao">Ver pedido PED{cotacao.numero}</Link>}
@@ -71,29 +72,68 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       </div>
 
       {aberta && (
-        <form action={definirApropriacao.bind(null, id, cot)} className="flex flex-wrap items-end gap-2 text-sm print:hidden">
-          <div>
-            <label className="rotulo" htmlFor="apropriacao_id">Apropriação</label>
-            <select className="campo w-auto" id="apropriacao_id" name="apropriacao_id" defaultValue={cotacao.apropriacao_id ?? ""}>
-              <option value="">escolha</option>
-              {(apropriacoes ?? []).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-            </select>
+        <details className="cartao print:hidden">
+          <summary className="cursor-pointer text-sm font-semibold">Editar cotação (nome, data, apropriação e itens)</summary>
+          <form action={salvarCotacao.bind(null, id, cot)} className="mt-3 grid gap-3 text-sm sm:grid-cols-6">
+            <div className="sm:col-span-3">
+              <label className="rotulo" htmlFor="titulo">Nome da cotação</label>
+              <input className="campo" id="titulo" name="titulo" defaultValue={cotacao.titulo} required />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="data">Data</label>
+              <input className="campo" id="data" name="data" type="date" defaultValue={cotacao.data} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="rotulo" htmlFor="apropriacao_id">Apropriação</label>
+              <select className="campo" id="apropriacao_id" name="apropriacao_id" defaultValue={cotacao.apropriacao_id ?? ""}>
+                <option value="">escolha</option>
+                {(apropriacoes ?? []).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="rotulo" htmlFor="grupo_id">Grupo</label>
+              <select className="campo" id="grupo_id" name="grupo_id" defaultValue={cotacao.grupo_id ?? ""}>
+                <option value="">sem grupo</option>
+                {(grupos ?? []).map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-3">
+              <label className="rotulo" htmlFor="obs">Obs</label>
+              <input className="campo" id="obs" name="obs" defaultValue={cotacao.obs ?? ""} />
+            </div>
+            <div className="flex items-end">
+              <button className="botao-secundario">Salvar</button>
+            </div>
+          </form>
+
+          <h3 className="mb-1 mt-4 text-sm font-semibold">Itens</h3>
+          <div className="text-sm">
+            {listaItens.map((i) => (
+              <form key={i.id} action={salvarItemCotacao.bind(null, id, cot)} className="grid grid-cols-[1fr_5rem_4rem_6rem] items-center gap-1 border-b border-stone-100 py-1">
+                <input type="hidden" name="id" value={i.id} />
+                <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500" name="descricao" defaultValue={i.descricao} aria-label="Descrição" required />
+                <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
+                <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
+                <span className="flex justify-end gap-2 text-xs">
+                  <button className="text-amber-700 underline">salvar</button>
+                  <button formAction={excluirItemCotacao.bind(null, id, cot)} className="text-stone-400 hover:text-red-600" title="Excluir item">×</button>
+                </span>
+              </form>
+            ))}
+            <form action={salvarItemCotacao.bind(null, id, cot)} className="mt-2 grid grid-cols-[1fr_5rem_4rem_6rem] items-center gap-1">
+              <input className="campo !py-1" name="descricao" placeholder="Novo item: descrição" aria-label="Descrição do novo item" required />
+              <input className="campo !py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
+              <input className="campo !py-1" name="unidade" placeholder="un" aria-label="Unidade" />
+              <button className="botao !px-2 !py-1 text-xs">+ incluir</button>
+            </form>
           </div>
-          <div>
-            <label className="rotulo" htmlFor="grupo_id">Grupo</label>
-            <select className="campo w-auto" id="grupo_id" name="grupo_id" defaultValue={cotacao.grupo_id ?? ""}>
-              <option value="">sem grupo</option>
-              {(grupos ?? []).map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
-            </select>
-          </div>
-          <button className="botao-secundario">Salvar</button>
-        </form>
+        </details>
       )}
 
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa obraId={id} cotacaoId={cot} itens={listaItens} propostas={propostas} editavel={aberta} />
+      <Mapa key={listaItens.map((i) => `${i.id}:${i.quantidade}`).join(",")} obraId={id} cotacaoId={cot} itens={listaItens} propostas={propostas} editavel={aberta} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
