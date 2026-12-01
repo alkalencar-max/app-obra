@@ -24,7 +24,7 @@ const SITUACAO: Record<string, { nome: string; cor: string }> = {
 
 export default async function Compras({ params, searchParams }: PageProps<"/obras/[id]/compras">) {
   const { id } = await params;
-  const { nova } = await searchParams;
+  const { nova, excluida } = await searchParams;
   const { supabase, empresaId } = await exigirEmpresa();
   await garantirApropriacoes(supabase, empresaId, id);
 
@@ -56,6 +56,7 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
 
   return (
     <div className="space-y-6">
+      {excluida && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">Ordem de compra nº {String(excluida)} excluída.</p>}
       {abrirForm ? (
         <NovaCotacao
           obraId={id}
