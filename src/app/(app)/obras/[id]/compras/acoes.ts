@@ -77,7 +77,7 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
   redirect(`/obras/${obraId}/compras/${cot.id}`);
 }
 
-// Salva o mapa de cotações inteiro: preços unitários, frete, desconto, condição e prazo de cada fornecedor.
+// Salva o mapa de cotações inteiro: preços, frete, desconto inicial, condição, desconto à vista, prazo e a observação.
 export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, form: FormData): Promise<Estado> {
   const { supabase, empresaId } = await exigirEmpresa();
 
@@ -96,11 +96,17 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
       .from("cotacao_propostas")
       .update({
         frete: valorBr(txt(form, `frete_${p.id}`)) || 0,
+        desconto_inicial: valorBr(txt(form, `descini_${p.id}`)) || 0,
         desconto: valorBr(txt(form, `desconto_${p.id}`)) || 0,
         condicao_pagamento: txt(form, `condicao_${p.id}`),
         prazo_entrega: txt(form, `prazo_${p.id}`),
       })
       .eq("id", p.id);
+    if (error) return { erro: error.message };
+  }
+
+  if (form.has("obs")) {
+    const { error } = await supabase.from("cotacoes").update({ obs: txt(form, "obs") }).eq("id", cotacaoId);
     if (error) return { erro: error.message };
   }
 
@@ -132,7 +138,7 @@ export async function removerFornecedor(obraId: string, cotacaoId: string, form:
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
 }
 
-// Dados da cotação aberta: nome, data, obs, apropriação e grupo.
+// Dados da cotação aberta: nome, data, apropriação e grupo (a observação fica no próprio mapa).
 export async function salvarCotacao(obraId: string, cotacaoId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
   const titulo = txt(form, "titulo")?.toUpperCase();
@@ -142,7 +148,6 @@ export async function salvarCotacao(obraId: string, cotacaoId: string, form: For
     .update({
       titulo,
       ...(txt(form, "data") ? { data: txt(form, "data") } : {}),
-      obs: txt(form, "obs"),
       apropriacao_id: txt(form, "apropriacao_id"),
       grupo_id: txt(form, "grupo_id"),
     })
@@ -189,14 +194,16 @@ export async function gerarPedido(obraId: string, cotacaoId: string, _: Estado, 
   if (!propostaId) return { erro: "Escolha o fornecedor vencedor." };
   if (!primeiro) return { erro: "Informe o vencimento da 1ª parcela." };
 
-  const { data: tot } = await supabase.from("v_proposta_total").select("total").eq("proposta_id", propostaId).single();
-  const total = Number(tot?.total ?? 0);
+  const avista = txt(form, "avista") !== "0";
+  const { data: tot } = await supabase.from("v_proposta_total").select("total, subtotal").eq("proposta_id", propostaId).single();
+  const total = Number((avista ? tot?.total : tot?.subtotal) ?? 0);
   if (!(total > 0)) return { erro: "O fornecedor escolhido ainda não tem preços." };
 
   const { data: pedidoId, error } = await supabase.rpc("gerar_pedido", {
     p_proposta_id: propostaId,
     p_parcelas: dividirParcelas(total, n, primeiro, intervalo),
     p_condicao: txt(form, "condicao"),
+    p_avista: avista,
   });
   if (error) return { erro: error.message };
 

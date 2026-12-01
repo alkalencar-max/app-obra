@@ -41,7 +41,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const pedido = data as unknown as Pedido;
 
   const [{ data: proposta }, { data: itens }, { data: precos }, { data: parcelas }] = await Promise.all([
-    supabase.from("cotacao_propostas").select("frete, desconto, prazo_entrega, obs").eq("id", pedido.proposta_id).single(),
+    supabase.from("cotacao_propostas").select("frete, desconto_inicial, desconto, prazo_entrega, obs").eq("id", pedido.proposta_id).single(),
     supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
     supabase.from("cotacao_precos").select("item_id, valor_unitario").eq("proposta_id", pedido.proposta_id),
     supabase.from("lancamentos").select("id, vencimento, data, valor, status, descricao").eq("pedido_id", pedido.id).order("vencimento"),
@@ -53,7 +53,10 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   });
   const soma = linhas.reduce((s, l) => s + l.total, 0);
   const frete = Number(proposta?.frete ?? 0);
-  const desconto = Number(proposta?.desconto ?? 0);
+  const descontoInicial = Number(proposta?.desconto_inicial ?? 0);
+  const subtotal = Math.round((soma + frete - descontoInicial) * 100) / 100;
+  // O pedido sai pelo total à vista/PIX ou pelo subtotal (condição normal); só mostra o desconto à vista se ele entrou.
+  const desconto = Math.round((subtotal - Number(pedido.total)) * 100) / 100;
   const f = pedido.fornecedores;
 
   const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
@@ -107,6 +110,8 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
         <dl className="ml-auto grid max-w-xs grid-cols-2 gap-x-4 gap-y-1 text-sm">
           <dt className="text-stone-500">Soma</dt><dd className="text-right tabular-nums">{reais(soma)}</dd>
           {frete > 0 && <><dt className="text-stone-500">Adicional de frete</dt><dd className="text-right tabular-nums">{reais(frete)}</dd></>}
+          {descontoInicial > 0 && <><dt className="text-stone-500">Desconto inicial</dt><dd className="text-right tabular-nums">- {reais(descontoInicial)}</dd></>}
+          {(frete > 0 || descontoInicial > 0) && desconto > 0 && <><dt className="text-stone-500">Subtotal</dt><dd className="text-right tabular-nums">{reais(subtotal)}</dd></>}
           {desconto > 0 && <><dt className="text-stone-500">Desconto à vista/PIX</dt><dd className="text-right tabular-nums">- {reais(desconto)}</dd></>}
           <dt className="font-semibold">Total</dt><dd className="text-right font-semibold tabular-nums">{reais(pedido.total)}</dd>
         </dl>
