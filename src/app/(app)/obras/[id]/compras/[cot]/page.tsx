@@ -26,11 +26,11 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
       supabase
         .from("cotacao_propostas")
-        .select("id, frete, desconto_inicial, desconto, condicao_pagamento, prazo_entrega, fornecedores(nome)")
+        .select("*, fornecedores(nome)") // "*" para não quebrar se faltar alguma coluna nova no banco
         .eq("cotacao_id", cot)
         .order("ordem"),
       supabase.from("cotacao_precos").select("proposta_id, item_id, valor_unitario").eq("cotacao_id", cot),
-      supabase.from("v_proposta_total").select("proposta_id, total, subtotal, itens_cotados").eq("cotacao_id", cot),
+      supabase.from("v_proposta_total").select("*").eq("cotacao_id", cot),
       supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
       supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
       supabase.from("fornecedores").select("nome").order("nome"),
@@ -40,7 +40,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
     id: p.id,
     fornecedor: (p.fornecedores as unknown as { nome: string } | null)?.nome ?? "",
     frete: Number(p.frete),
-    descontoInicial: Number(p.desconto_inicial),
+    descontoInicial: Number((p as { desconto_inicial?: number }).desconto_inicial ?? 0),
     desconto: Number(p.desconto),
     condicao: p.condicao_pagamento,
     prazo: p.prazo_entrega,
@@ -50,7 +50,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   const opcoes = propostas
     .map((p) => {
       const t = totais?.find((x) => x.proposta_id === p.id);
-      return { id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, total: Number(t?.total ?? 0), subtotal: Number(t?.subtotal ?? 0) };
+      return { id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, total: Number(t?.total ?? 0), subtotal: Number((t as { subtotal?: number } | undefined)?.subtotal ?? t?.total ?? 0) };
     })
     .filter((o) => o.total > 0);
   type PedidoRef = { id: string; status: string };
