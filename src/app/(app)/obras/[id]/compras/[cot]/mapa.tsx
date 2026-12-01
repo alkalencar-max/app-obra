@@ -69,16 +69,11 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   // A coluna inteira do destacado fica verde clara.
   const cor = (n: number) => (vence(n) ? "bg-emerald-50" : "");
   // Linhas de valor final (Subtotal e Total à vista/PIX): fundo leve e verde um pouco mais forte no destacado.
-  const corFinal = (n: number) => (vence(n) ? "bg-emerald-100 text-emerald-950" : "bg-amber-50");
+  const corFinal = (n: number) => (vence(n) ? "bg-emerald-100 text-emerald-950" : "");
 
-  // Valor em reais no estilo da planilha: "R$" à esquerda e o número à direita.
+  // Valor em reais alinhado à direita, como no boletim de medição.
   const moeda = (v: number | null, forte = false) =>
-    v == null ? null : (
-      <span className={`flex justify-between gap-1 tabular-nums ${forte ? "font-bold" : ""}`}>
-        <span>R$</span>
-        <span>{v === 0 ? "-" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-      </span>
-    );
+    v == null ? null : <span className={`block text-right tabular-nums ${forte ? "font-bold" : ""}`}>{v === 0 ? "—" : reais(v)}</span>;
 
   // Na tela é campo editável; no impresso sai só o valor, sem a caixa do campo.
   const campo = (k: string, placeholder = "") => {
@@ -87,7 +82,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     return (
       <>
         <input
-          className="w-full min-w-[5.5rem] rounded border border-stone-300 bg-white px-1.5 py-1 text-right tabular-nums outline-none focus:border-amber-500 print:hidden"
+          className="w-full min-w-[5.5rem] rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-right tabular-nums outline-none focus:border-amber-500 print:hidden"
           name={k}
           value={valores[k] ?? ""}
           onChange={(e) => muda(k, e.target.value)}
@@ -101,96 +96,85 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   const texto = (k: string, inicial: string | null, placeholder: string) =>
     editavel ? (
       <>
-        <input className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-center text-xs uppercase print:hidden" name={k} defaultValue={inicial ?? ""} placeholder={placeholder} onChange={(e) => muda(k, e.target.value)} />
+        <input className="w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-center text-xs uppercase print:hidden" name={k} defaultValue={inicial ?? ""} placeholder={placeholder} onChange={(e) => muda(k, e.target.value)} />
         <span className="hidden print:block">{(valores[k] ?? inicial ?? "").toUpperCase()}</span>
       </>
     ) : (
       <span className="uppercase">{inicial}</span>
     );
 
-  const th = "border border-stone-600 bg-stone-900 px-2 py-1 text-xs font-bold uppercase text-white";
-  const rot = "border border-stone-300 px-2 py-1";
-  const cel = "border border-stone-300 px-2 py-1";
-  const linhaValor = (rotulo: string, chave: string, classe = "") => (
-    <tr className={classe}>
-      <td colSpan={3} className={rot}>{rotulo}</td>
-      {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`${cel} ${cor(n)}`}>{campo(`${chave}_${p.id}`, "0,00")}</td>)}
+  const linhaValor = (rotulo: string, chave: string) => (
+    <tr>
+      <td colSpan={3}>{rotulo}</td>
+      {propostas.map((p, n) => <td key={p.id} colSpan={2} className={cor(n)}>{campo(`${chave}_${p.id}`, "0,00")}</td>)}
     </tr>
   );
+  // Cabeçalho do fornecedor: escuro como o resto; o destacado fica verde claro.
+  const thForn = (n: number) => (vence(n) ? "!bg-emerald-100 !text-emerald-900" : "");
 
   return (
-    <form action={acao} className="cartao space-y-3 overflow-x-auto print:overflow-visible print:border-0 print:p-0" onSubmit={() => setAlterado(false)}>
+    <form action={acao} className="cartao space-y-3 print:shadow-none" onSubmit={() => setAlterado(false)}>
       <style>{"@media print { @page { size: A4 landscape; margin: 10mm; } }"}</style>
-      <table className="w-full min-w-[720px] border-collapse border border-stone-800 text-sm print:min-w-0 print:text-[11px]">
+      <div className="cartao-cab flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-bold">Mapa de cotações · {cabecalho.titulo}</h2>
+        <span className="text-sm">{cabecalho.data}</span>
+      </div>
+      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 print:grid-cols-2">
+        <div><dt className="inline text-stone-500">Empresa: </dt><dd className="inline font-medium">{cabecalho.empresa}</dd></div>
+        <div><dt className="inline text-stone-500">Obra: </dt><dd className="inline font-medium">{cabecalho.obra}</dd></div>
+      </dl>
+      <div className="overflow-x-auto print:overflow-visible">
+      <table className="tabela min-w-[720px] print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
         <thead>
           <tr>
-            <th colSpan={3 + propostas.length * 2} className="bg-stone-950 px-2 py-1.5 text-center text-base font-bold uppercase text-white print:text-sm">
-              {cabecalho.empresa} - Mapa de cotações
-            </th>
-          </tr>
-          <tr>
-            <th colSpan={3 + propostas.length * 2} className="border-x border-stone-800 bg-white px-2 pt-1 text-left text-xs font-bold uppercase text-stone-900">
-              Data: {cabecalho.data}
-              <br />
-              Obra: {cabecalho.obra}
-            </th>
-          </tr>
-          <tr>
-            <th colSpan={3 + propostas.length * 2} className="border-x border-stone-800 bg-amber-400 px-2 py-0.5 text-left text-xs font-bold uppercase text-stone-950">
-              {cabecalho.titulo}
-            </th>
-          </tr>
-          <tr>
-            <th rowSpan={2} className={`${th} text-left`}>Descrição</th>
-            <th rowSpan={2} className={`${th} text-right`}>Qtde</th>
-            <th rowSpan={2} className={`${th} text-center`}>Un</th>
+            <th rowSpan={2}>Descrição</th>
+            <th rowSpan={2} className="text-right">Qtde</th>
+            <th rowSpan={2}>Un</th>
             {propostas.map((p, n) => (
-              <th key={p.id} colSpan={2} className={`${th} text-center ${vence(n) ? "!bg-emerald-100 !text-emerald-900" : "!text-amber-400"}`}>
-                {p.fornecedor}
-              </th>
+              <th key={p.id} colSpan={2} className={`text-center !text-sm print:!text-[9px] ${thForn(n)}`}>{p.fornecedor}</th>
             ))}
           </tr>
           <tr>
             {propostas.map((p, n) => [
-              <th key={`${p.id}u`} className={`${th} text-center ${vence(n) ? "!bg-emerald-100 !text-emerald-900" : ""}`}>R$ unit</th>,
-              <th key={`${p.id}t`} className={`${th} text-center ${vence(n) ? "!bg-emerald-100 !text-emerald-900" : ""}`}>R$ total</th>,
+              <th key={`${p.id}u`} className={`text-right ${thForn(n)}`}>R$ unit</th>,
+              <th key={`${p.id}t`} className={`text-right ${thForn(n)}`}>R$ total</th>,
             ])}
           </tr>
         </thead>
         <tbody>
-          {itens.map((i, k) => (
-            <tr key={i.id} className={k % 2 ? "bg-white" : "bg-stone-100"}>
-              <td className={`${cel} min-w-[14rem] uppercase`}>{i.descricao}</td>
-              <td className={`${cel} text-right tabular-nums`}>{i.quantidade.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
-              <td className={`${cel} text-center uppercase`}>{i.unidade}</td>
+          {itens.map((i) => (
+            <tr key={i.id}>
+              <td className="min-w-[14rem]">{i.descricao}</td>
+              <td className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
+              <td>{i.unidade}</td>
               {propostas.map((p, n) => {
                 const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
                 return [
-                  <td key={`${p.id}u`} className={`${cel} min-w-[6.5rem] ${cor(n)}`}>{campo(`preco_${p.id}_${i.id}`)}</td>,
-                  <td key={`${p.id}t`} className={`${cel} min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
+                  <td key={`${p.id}u`} className={`min-w-[6.5rem] ${cor(n)}`}>{campo(`preco_${p.id}_${i.id}`)}</td>,
+                  <td key={`${p.id}t`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
                 ];
               })}
             </tr>
           ))}
-          <tr className="border-t-2 border-stone-800 bg-stone-100 font-bold">
-            <td colSpan={3} className={rot}>Soma</td>
-            {totais.map((t, n) => <td key={n} colSpan={2} className={`${cel} ${cor(n)}`}>{moeda(t.soma)}</td>)}
+          <tr className="font-semibold">
+            <td colSpan={3}>Soma</td>
+            {totais.map((t, n) => <td key={n} colSpan={2} className={cor(n)}>{moeda(t.soma)}</td>)}
           </tr>
           {linhaValor("Adicional de frete", "frete")}
-          {linhaValor("Desconto inicial", "descini", "bg-stone-100")}
-          <tr className="border-y-2 border-stone-800 text-base font-bold print:text-[13px]">
-            <td colSpan={3} className={`${rot} bg-amber-50 uppercase`}>Subtotal <span className="text-xs font-semibold normal-case text-stone-500">(valor normal)</span></td>
-            {totais.map((t, n) => <td key={n} colSpan={2} className={`${cel} ${corFinal(n)}`}>{moeda(t.subtotal)}</td>)}
+          {linhaValor("Desconto inicial", "descini")}
+          <tr className="!bg-amber-50 font-bold text-stone-900">
+            <td colSpan={3}>Subtotal <span className="text-xs font-medium text-stone-500 print:text-[8px]">(valor normal)</span></td>
+            {totais.map((t, n) => <td key={n} colSpan={2} className={corFinal(n)}>{moeda(t.subtotal, true)}</td>)}
           </tr>
-          <tr className="bg-stone-100">
-            <td colSpan={3} className={rot}>Condição de pagamento</td>
-            {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`${cel} text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
+          <tr>
+            <td colSpan={3}>Condição de pagamento</td>
+            {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
           </tr>
-          {linhaValor("Desconto à vista ou PIX", "desconto", "border-t-2 border-stone-800")}
-          <tr className="border-y-2 border-stone-800 text-base font-bold print:text-[13px]">
-            <td colSpan={3} className={`${rot} bg-amber-50 uppercase`}>Total à vista ou PIX</td>
+          {linhaValor("Desconto à vista ou PIX", "desconto")}
+          <tr className="!bg-amber-100 text-base font-bold text-stone-900 print:text-[11px]">
+            <td colSpan={3}>Total à vista ou PIX</td>
             {totais.map((t, n) => (
-              <td key={n} colSpan={2} className={`${cel} ${corFinal(n)}`}>
+              <td key={n} colSpan={2} className={corFinal(n)}>
                 {moeda(t.total, true)}
                 {vence(n) && <span className="block text-right text-[10px] font-semibold uppercase text-emerald-800">{escolhida ? "✓ escolhido" : "✓ menor preço"}</span>}
                 {!t.completo && t.soma > 0 && <span className="block text-right text-[10px] font-normal text-red-700">faltam itens</span>}
@@ -198,16 +182,16 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
             ))}
           </tr>
           <tr>
-            <td colSpan={3} className={rot}>Prazo de entrega</td>
-            {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`${cel} text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, "ex.: 5 dias")}</td>)}
+            <td colSpan={3}>Prazo de entrega</td>
+            {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, "ex.: 5 dias")}</td>)}
           </tr>
-          <tr className="border-t-2 border-stone-800 bg-stone-100">
-            <td colSpan={3} className={`${rot} align-top font-bold uppercase`}>Observações</td>
+          <tr>
+            <td colSpan={3} className="align-top">Observações</td>
             {propostas.map((p, n) => (
-              <td key={p.id} colSpan={2} className={`${cel} align-top text-xs ${cor(n)}`}>
+              <td key={p.id} colSpan={2} className={`align-top text-xs print:text-[10px] ${cor(n)}`}>
                 {editavel ? (
                   <>
-                    <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
+                    <textarea className="w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
                     <span className="hidden whitespace-pre-line print:block">{valores[`obs_${p.id}`] ?? p.obs}</span>
                   </>
                 ) : (
@@ -218,6 +202,11 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
           </tr>
         </tbody>
       </table>
+      </div>
+      <div className="hidden grid-cols-2 gap-12 pt-10 text-center text-xs print:grid">
+        <div />
+        <div className="border-t border-stone-500 pt-1">{cabecalho.empresa}<br />Responsável pela compra</div>
+      </div>
 
       {editavel && (
         <div className="flex flex-wrap items-end gap-3 print:hidden">
