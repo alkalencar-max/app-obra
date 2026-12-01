@@ -6,6 +6,8 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { cancelarCotacao, excluirItemCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
 import { BotaoImprimir } from "./imprimir";
 import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
+import { EditarOrdem } from "../editar-ordem";
+import { vinculosOrdem } from "../vinculos-ordem";
 
 export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
   const { id, cot } = await params;
@@ -13,7 +15,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
 
   const { data: cotacao } = await supabase
     .from("cotacoes")
-    .select("id, numero, titulo, data, obs, status, apropriacao_id, grupo_id, obras(nome), pedidos(id)")
+    .select("id, numero, titulo, data, obs, status, apropriacao_id, grupo_id, obras(nome), pedidos(id, status)")
     .eq("id", cot)
     .eq("obra_id", id)
     .maybeSingle();
@@ -47,12 +49,14 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   const opcoes = propostas
     .map((p) => ({ id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, total: Number(totais?.find((t) => t.proposta_id === p.id)?.total ?? 0) }))
     .filter((o) => o.total > 0);
-  const pedido = cotacao.pedidos as unknown as { id: string } | { id: string }[] | null;
-  const temPedido = Array.isArray(pedido) ? pedido.length > 0 : !!pedido;
+  type PedidoRef = { id: string; status: string };
+  const pedidoRel = cotacao.pedidos as unknown as PedidoRef | PedidoRef[] | null;
+  const pedido = (Array.isArray(pedidoRel) ? pedidoRel[0] : pedidoRel) ?? null;
+  const temPedido = !!pedido;
   const aberta = cotacao.status === "aberta";
   const obra = (cotacao.obras as unknown as { nome: string } | null)?.nome;
 
-  const logos = await carregarLogos(supabase, empresaId, id);
+  const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
 
   return (
     <div className="space-y-4">
@@ -74,6 +78,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
           )}
         </div>
       </div>
+
+      <EditarOrdem obraId={id} cotacaoId={cot} numero={cotacao.numero} titulo={cotacao.titulo} vinculos={vinculos} />
 
       {aberta && (
         <details className="cartao print:hidden">

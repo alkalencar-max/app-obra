@@ -7,6 +7,8 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../../../acoes";
 import { atualizarPedido, registrarRecebimento } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
+import { EditarOrdem } from "../../editar-ordem";
+import { vinculosOrdem } from "../../vinculos-ordem";
 
 type Pedido = {
   id: string;
@@ -54,7 +56,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const desconto = Number(proposta?.desconto ?? 0);
   const f = pedido.fornecedores;
 
-  const logos = await carregarLogos(supabase, empresaId, id);
+  const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
 
   return (
     <div className="space-y-4">
@@ -198,6 +200,8 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
           </tbody>
         </table>
       </section>
+
+      <EditarOrdem obraId={id} cotacaoId={cot} numero={pedido.numero} titulo={pedido.cotacoes?.titulo ?? ""} vinculos={vinculos} />
     </div>
   );
 }
