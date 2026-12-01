@@ -69,3 +69,19 @@ export async function novaEtapa(obraId: string, _antes: unknown, form: FormData)
   revalidatePath(`/obras/${obraId}`, "layout");
   return { id: etapa.id, nome };
 }
+
+// Troca o nome da etapa. A apropriação criada junto com ela (mesmo nome) acompanha a troca.
+export async function renomearEtapa(obraId: string, _antes: unknown, form: FormData): Promise<{ erro?: string; nome?: string }> {
+  const { supabase } = await exigirEmpresa();
+  const id = String(form.get("id"));
+  const nome = txt(form, "nome")?.toUpperCase();
+  if (!nome) return { erro: "Informe o nome da etapa." };
+  const { data: atual } = await supabase.from("etapas").select("nome").eq("id", id).eq("obra_id", obraId).single();
+  if (!atual) return { erro: "Etapa não encontrada." };
+  if (atual.nome === nome) return { nome };
+  const { error } = await supabase.from("etapas").update({ nome }).eq("id", id).eq("obra_id", obraId);
+  if (error) return { erro: error.code === "23505" ? `Já existe a etapa ${nome} nesta obra.` : error.message };
+  await supabase.from("apropriacoes").update({ nome }).eq("obra_id", obraId).eq("etapa_id", id).eq("nome", atual.nome);
+  revalidatePath(`/obras/${obraId}`, "layout");
+  return { nome };
+}
