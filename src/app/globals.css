@@ -133,4 +133,7 @@ html {
     text-transform: none;
     letter-spacing: 0;
   }
+  .kpi > p:nth-child(2) {
+    font-size: 13px;
+  }
 }

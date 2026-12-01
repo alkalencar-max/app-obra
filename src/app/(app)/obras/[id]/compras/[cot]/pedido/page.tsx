@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hojeBr } from "@/lib/campos";
 import { dataBr, reais } from "@/lib/formato";
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../../../acoes";
 import { atualizarPedido, registrarRecebimento } from "../../acoes";
@@ -24,7 +25,7 @@ type Pedido = {
 export default async function PedidoPage({ params, searchParams }: PageProps<"/obras/[id]/compras/[cot]/pedido">) {
   const { id, cot } = await params;
   const { novo } = await searchParams;
-  const { supabase, empresaNome } = await exigirEmpresa();
+  const { supabase, empresaNome, empresaId } = await exigirEmpresa();
 
   const { data } = await supabase
     .from("pedidos")
@@ -53,8 +54,11 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const desconto = Number(proposta?.desconto ?? 0);
   const f = pedido.fornecedores;
 
+  const logos = await carregarLogos(supabase, empresaId, id);
+
   return (
     <div className="space-y-4">
+      <CabecalhoLogos logos={logos} />
       {novo && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">Pedido gerado. As parcelas já estão no financeiro como a pagar.</p>}
 
       <div className="flex flex-wrap justify-end gap-2 print:hidden">

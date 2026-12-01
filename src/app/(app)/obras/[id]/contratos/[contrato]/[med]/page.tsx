@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hojeBr } from "@/lib/campos";
 import { dataBr } from "@/lib/formato";
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../../../compras/[cot]/imprimir";
 import { excluirMedicao } from "../../acoes";
@@ -11,14 +12,15 @@ import { Pagamento } from "./pagamento";
 
 export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/contratos/[contrato]/[med]">) {
   const { id, contrato: contratoId, med } = await params;
-  const { supabase, empresaNome } = await exigirEmpresa();
+  const { supabase, empresaNome, empresaId } = await exigirEmpresa();
 
-  const [r, { data: obra }, { data: apropriacoes }, { data: grupos }, { data: ultimoBm }] = await Promise.all([
+  const [r, { data: obra }, { data: apropriacoes }, { data: grupos }, { data: ultimoBm }, logos] = await Promise.all([
     calcularMedicao(supabase, contratoId, med),
     supabase.from("obras").select("nome, endereco").eq("id", id).single(),
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
     supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
     supabase.from("medicoes").select("numero").eq("obra_id", id).order("numero", { ascending: false }).limit(1).maybeSingle(),
+    carregarLogos(supabase, empresaId, id),
   ]);
   if (!r) notFound();
   const { contrato, medicao } = r;
@@ -35,6 +37,7 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
         <BotaoImprimir rotulo="Imprimir boletim / PDF" />
       </div>
 
+      <CabecalhoLogos logos={logos} />
       <section className="cartao space-y-3">
         <div className="cartao-cab flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-bold">Boletim de medição nº {n}</h2>

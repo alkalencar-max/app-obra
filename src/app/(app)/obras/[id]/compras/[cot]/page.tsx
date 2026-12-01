@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr } from "@/lib/formato";
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { cancelarCotacao, excluirItemCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
 import { BotaoImprimir } from "./imprimir";
@@ -8,7 +9,7 @@ import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
 
 export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
   const { id, cot } = await params;
-  const { supabase, empresaNome } = await exigirEmpresa();
+  const { supabase, empresaNome, empresaId } = await exigirEmpresa();
 
   const { data: cotacao } = await supabase
     .from("cotacoes")
@@ -51,8 +52,11 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   const aberta = cotacao.status === "aberta";
   const obra = (cotacao.obras as unknown as { nome: string } | null)?.nome;
 
+  const logos = await carregarLogos(supabase, empresaId, id);
+
   return (
     <div className="space-y-4">
+      <CabecalhoLogos logos={logos} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-stone-500 print:block">{empresaNome} · Mapa de cotações</p>
