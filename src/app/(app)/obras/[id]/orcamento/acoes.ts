@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { txt, valorBr } from "@/lib/campos";
+import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { normalizar, type EtapaOrcamento } from "@/lib/orcamento";
 import { exigirEmpresa } from "@/lib/sessao";
 
 const TIPOS = ["material", "servico", "equipamento"];
 
 export async function importarOrcamento(obraId: string, etapas: EtapaOrcamento[]): Promise<{ erro?: string; itens?: number }> {
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
   // Casa o nome da planilha com a etapa que já existe, mesmo com acento ou espaço diferente.
   const { data: existentes } = await supabase.from("etapas").select("nome").eq("obra_id", obraId);
   const porNome = new Map((existentes ?? []).map((e) => [normalizar(e.nome), e.nome as string]));
@@ -16,6 +17,7 @@ export async function importarOrcamento(obraId: string, etapas: EtapaOrcamento[]
 
   const { data, error } = await supabase.rpc("importar_orcamento", { p_obra_id: obraId, p_etapas: payload });
   if (error) return { erro: error.message };
+  await garantirApropriacoes(supabase, empresaId, obraId);
   revalidatePath(`/obras/${obraId}`, "layout");
   return { itens: data as number };
 }
@@ -84,4 +86,14 @@ export async function renomearEtapa(obraId: string, _antes: unknown, form: FormD
   await supabase.from("apropriacoes").update({ nome }).eq("obra_id", obraId).eq("etapa_id", id).eq("nome", atual.nome);
   revalidatePath(`/obras/${obraId}`, "layout");
   return { nome };
+}
+
+// Grava a nova ordem das etapas (a primeira da lista fica com ordem 1).
+export async function reordenarEtapas(obraId: string, ids: string[]): Promise<{ erro?: string }> {
+  const { supabase } = await exigirEmpresa();
+  const resultados = await Promise.all(ids.map((id, n) => supabase.from("etapas").update({ ordem: n + 1 }).eq("id", id).eq("obra_id", obraId)));
+  const falha = resultados.find((r) => r.error);
+  if (falha?.error) return { erro: falha.error.message };
+  revalidatePath(`/obras/${obraId}`, "layout");
+  return {};
 }

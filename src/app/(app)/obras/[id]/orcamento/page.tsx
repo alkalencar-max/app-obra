@@ -7,6 +7,7 @@ import { excluirItem, salvarItem } from "./acoes";
 import { ImportarOrcamento } from "./importar-orcamento";
 import { NomeEtapa } from "./nome-etapa";
 import { NovaEtapa } from "./nova-etapa";
+import { OrdenarEtapas } from "./ordenar-etapas";
 
 type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number };
 
@@ -61,6 +62,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
       <div className="space-y-4 print:hidden">
       <ImportarOrcamento obraId={id} aberto={lista.length === 0} />
 
+      <OrdenarEtapas key={(etapas ?? []).map((e) => e.id).join()} obraId={id} ids={(etapas ?? []).map((e) => e.id as string)} nomes={(etapas ?? []).map((e) => e.nome as string)}>
       {(etapas ?? []).map((e) => {
         const doEtapa = lista.filter((i) => i.etapa_id === e.id);
         return (
@@ -132,6 +134,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
           </details>
         );
       })}
+      </OrdenarEtapas>
       <NovaEtapa obraId={id} />
       {(etapas ?? []).length === 0 && <p className="cartao text-sm text-stone-600">Esta obra ainda não tem etapas. Crie a primeira acima ou importe a planilha de orçamento.</p>}
       </div>

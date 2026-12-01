@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
+import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 
 export type EstadoLancamento = { erro?: string; ok?: number };
@@ -160,6 +161,7 @@ export async function salvarEtapa(obraId: string, form: FormData) {
     ? await supabase.from("etapas").update(linha).eq("id", id).eq("obra_id", obraId)
     : await supabase.from("etapas").insert({ ...linha, empresa_id: empresaId, obra_id: obraId, ordem: Number(form.get("ordem")) || 999 });
   if (error) throw new Error(error.message);
+  if (!id) await garantirApropriacoes(supabase, empresaId, obraId);
   revalidatePath(`/obras/${obraId}`, "layout");
 }
 

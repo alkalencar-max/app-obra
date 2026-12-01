@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr, nomeSituacaoObra } from "@/lib/formato";
+import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 import { Abas } from "./abas";
 
 export default async function LayoutObra({ children, params }: LayoutProps<"/obras/[id]">) {
   const { id } = await params;
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
   const { data: obra } = await supabase.from("obras").select("nome, endereco, cliente, area_m2, inicio_planejado, fim_planejado, fim_atualizado, status").eq("id", id).maybeSingle();
   if (!obra) notFound();
+  await garantirApropriacoes(supabase, empresaId, id);
 
   return (
     <div className="space-y-4">
