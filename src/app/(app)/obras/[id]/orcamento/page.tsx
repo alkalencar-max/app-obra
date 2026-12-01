@@ -29,18 +29,18 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
   return (
     <div className="space-y-4">
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div className="cartao border-amber-400 bg-amber-50">
-          <p className="text-xs text-stone-500">Orçamento total</p>
-          <p className="text-lg font-bold tabular-nums">{reais(total)}</p>
+        <div className="kpi kpi-forte">
+          <p>Orçamento total</p>
+          <p>{reais(total)}</p>
         </div>
-        <div className="cartao">
-          <p className="text-xs text-stone-500">R$ / m²</p>
-          <p className="text-lg font-bold tabular-nums">{area ? reais(total / area) : "informe a área"}</p>
+        <div className="kpi border-l-[#257de0]">
+          <p>R$ / m²</p>
+          <p>{area ? reais(total / area) : "informe a área"}</p>
         </div>
         {porTipo.map((t) => (
-          <div key={t.valor} className="cartao">
-            <p className="text-xs text-stone-500">{t.nome}s</p>
-            <p className="text-lg font-bold tabular-nums">{reais(t.soma)}</p>
+          <div key={t.valor} className="kpi">
+            <p>{t.valor === "material" ? "Materiais" : `${t.nome}s`}</p>
+            <p>{reais(t.soma)}</p>
             <p className="text-xs text-stone-500">{total ? porcento(t.soma / total) : ""}</p>
           </div>
         ))}
@@ -55,7 +55,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
             <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
               <span className="font-semibold"><span className="mr-1 inline-block text-stone-400 transition group-open:rotate-90">▸</span>{e.nome}</span>
               <span className="text-sm tabular-nums">
-                {reais(e.valor_orcado)}
+                <span className="font-bold">{reais(e.valor_orcado)}</span>
                 <span className="ml-2 text-xs text-stone-500">{doEtapa.length} itens{total ? ` · ${porcento(Number(e.valor_orcado) / total)}` : ""}</span>
               </span>
             </summary>

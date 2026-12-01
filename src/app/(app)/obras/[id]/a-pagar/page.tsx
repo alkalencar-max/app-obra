@@ -32,9 +32,9 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
   const semana = new Date(Date.UTC(a, m - 1, d + 7)).toISOString().slice(0, 10);
   const venc = (c: Conta) => c.vencimento ?? c.data;
   const grupos = [
-    { nome: "Vencidas", cor: "text-red-600", lista: contas.filter((c) => venc(c) < hoje) },
-    { nome: "Próximos 7 dias", cor: "text-amber-700", lista: contas.filter((c) => venc(c) >= hoje && venc(c) <= semana) },
-    { nome: "Depois", cor: "text-stone-700", lista: contas.filter((c) => venc(c) > semana) },
+    { nome: "Vencidas", cor: "text-red-600", borda: "border-l-red-600", faixa: "border-b-red-500", lista: contas.filter((c) => venc(c) < hoje) },
+    { nome: "Próximos 7 dias", cor: "text-amber-700", borda: "border-l-amber-500", faixa: "border-b-amber-500", lista: contas.filter((c) => venc(c) >= hoje && venc(c) <= semana) },
+    { nome: "Depois", cor: "text-stone-700", borda: "border-l-stone-400", faixa: "border-b-stone-400", lista: contas.filter((c) => venc(c) > semana) },
   ];
   const total = contas.reduce((s, c) => s + Number(c.valor), 0);
 
@@ -45,20 +45,20 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {grupos.map((g) => (
-          <div key={g.nome} className="cartao">
-            <p className="text-xs text-stone-500">{g.nome}</p>
-            <p className={`text-lg font-bold tabular-nums ${g.lista.length ? g.cor : "text-stone-400"}`}>{reais(g.lista.reduce((s, c) => s + Number(c.valor), 0))}</p>
+          <div key={g.nome} className={`kpi ${g.borda}`}>
+            <p>{g.nome}</p>
+            <p className={g.lista.length ? g.cor : "text-stone-400"}>{reais(g.lista.reduce((s, c) => s + Number(c.valor), 0))}</p>
           </div>
         ))}
-        <div className="cartao border-amber-400 bg-amber-50">
-          <p className="text-xs text-stone-500">Total a pagar</p>
-          <p className="text-lg font-bold tabular-nums">{reais(total)}</p>
+        <div className="kpi kpi-forte">
+          <p>Total a pagar</p>
+          <p>{reais(total)}</p>
         </div>
       </div>
 
       {grupos.filter((g) => g.lista.length).map((g) => (
         <section key={g.nome} className="cartao overflow-x-auto">
-          <h2 className={`mb-2 font-semibold ${g.cor}`}>{g.nome}</h2>
+          <h2 className={g.faixa}>{g.nome}</h2>
           <table className="tabela">
             <thead>
               <tr>

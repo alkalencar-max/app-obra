@@ -142,7 +142,7 @@ export function Boletim({
         <Linha rotulo={`Retenção técnica (${retencaoPct.toLocaleString("pt-BR")}%)`} valor={`- ${reais(v.retencao)}`} />
         {nfPct < 100 && <Linha rotulo={`Valor da NF desta medição (${nfPct.toLocaleString("pt-BR")}%)`} valor={reais(v.nf)} />}
         <Linha rotulo={`Retenção de impostos (${impostoPct.toLocaleString("pt-BR")}%${nfPct < 100 ? " sobre a NF" : ""})`} valor={`- ${reais(v.imposto)}`} />
-        <label className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px]">
+        <label className="flex items-center justify-between gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px]">
           <span>Outros descontos / adiantamentos</span>
           <input
             name="desconto"
@@ -156,7 +156,7 @@ export function Boletim({
           <span className="hidden tabular-nums print:inline">- {reais(v.desconto)}</span>
         </label>
         <Linha rotulo="" valor="" vazio />
-        <Linha rotulo="Valor líquido da medição" valor={reais(v.liquido)} forte />
+        <Linha rotulo="Valor líquido da medição" valor={reais(v.liquido)} principal />
       </div>
 
       {!travada && (
@@ -170,10 +170,10 @@ export function Boletim({
   );
 }
 
-function Linha({ rotulo, valor, forte, vazio }: { rotulo: string; valor: string; forte?: boolean; vazio?: boolean }) {
+function Linha({ rotulo, valor, forte, principal, vazio }: { rotulo: string; valor: string; forte?: boolean; principal?: boolean; vazio?: boolean }) {
   if (vazio) return <div className="hidden sm:block print:block" />;
   return (
-    <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px] ${forte ? "border-amber-400 bg-amber-50 font-bold" : "border-stone-200"}`}>
+    <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px] ${principal ? "border-stone-900 bg-stone-900 text-base font-bold text-amber-300 print:border-amber-500 print:bg-amber-100 print:text-stone-900" : forte ? "border-amber-400 bg-amber-100 font-bold" : "border-stone-300 bg-white"}`}>
       <span>{rotulo}</span>
       <span className="tabular-nums">{valor}</span>
     </div>

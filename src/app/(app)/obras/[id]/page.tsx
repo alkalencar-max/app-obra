@@ -219,9 +219,9 @@ const TONS = {
 
 function Indicador({ rotulo, valor, destaque, cor, tom }: { rotulo: string; valor: string; destaque?: boolean; cor?: string; tom: keyof typeof TONS }) {
   return (
-    <div className={`rounded-lg border border-l-4 border-stone-200 px-3 py-2 ${TONS[tom]} ${destaque ? "bg-blue-50" : "bg-stone-50"}`}>
-      <p className="text-xs text-stone-600">{rotulo}</p>
-      <p className={`text-lg font-bold tabular-nums ${cor ?? ""}`}>{valor}</p>
+    <div className={`kpi ${destaque ? "kpi-forte" : TONS[tom]}`}>
+      <p>{rotulo}</p>
+      <p className={destaque ? "" : cor}>{valor}</p>
     </div>
   );
 }

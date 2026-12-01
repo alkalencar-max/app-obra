@@ -33,7 +33,7 @@ export default async function Cadastros() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Cadastros</h1>
+      <h1 className="titulo-pagina">Cadastros</h1>
 
       <form action={salvarEmpresa} className="cartao grid gap-3 sm:grid-cols-3">
         <h2 className="sm:col-span-3">Empresa</h2>

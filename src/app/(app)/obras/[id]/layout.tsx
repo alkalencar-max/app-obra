@@ -12,27 +12,29 @@ export default async function LayoutObra({ children, params }: LayoutProps<"/obr
 
   return (
     <div className="space-y-4">
-      <div className="print:hidden">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-bold">{obra.nome}</h1>
-          <Link href={`/obras/${id}/dados`} className="text-sm text-stone-500 underline hover:text-stone-900">
-            Editar dados
-          </Link>
+      <div className="overflow-hidden rounded-xl bg-stone-800 text-white shadow-md print:hidden">
+        <div className="px-4 pt-3 pb-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-2xl font-bold">{obra.nome}</h1>
+            <Link href={`/obras/${id}/dados`} className="text-sm text-amber-300 underline hover:text-amber-200">
+              Editar dados
+            </Link>
+          </div>
+          <p className="text-sm text-stone-300">
+            {[
+              obra.cliente ? `Cliente: ${obra.cliente}` : null,
+              obra.endereco,
+              obra.area_m2 ? `${Number(obra.area_m2).toLocaleString("pt-BR")} m²` : null,
+              obra.inicio_planejado ? `início ${dataBr(obra.inicio_planejado)}` : null,
+              obra.fim_atualizado || obra.fim_planejado ? `término ${dataBr(obra.fim_atualizado || obra.fim_planejado)}` : null,
+              obra.status !== "em_andamento" ? nomeSituacaoObra(obra.status) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
-        <p className="text-sm text-stone-500">
-          {[
-            obra.cliente ? `Cliente: ${obra.cliente}` : null,
-            obra.endereco,
-            obra.area_m2 ? `${Number(obra.area_m2).toLocaleString("pt-BR")} m²` : null,
-            obra.inicio_planejado ? `início ${dataBr(obra.inicio_planejado)}` : null,
-            obra.fim_atualizado || obra.fim_planejado ? `término ${dataBr(obra.fim_atualizado || obra.fim_planejado)}` : null,
-            obra.status !== "em_andamento" ? nomeSituacaoObra(obra.status) : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+        <Abas id={id} />
       </div>
-      <Abas id={id} />
       {children}
     </div>
   );

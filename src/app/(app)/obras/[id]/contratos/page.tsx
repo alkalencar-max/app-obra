@@ -49,7 +49,7 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
             <Cartao rotulo="Total contratado" valor={reais(total)} tom="border-l-stone-400" />
             <Cartao rotulo="Total medido (bruto)" valor={`${reais(soma("medido"))} · ${porcento(total ? soma("medido") / total : 0)}`} tom="border-l-[#257de0]" />
             <Cartao rotulo="Saldo a medir" valor={reais(soma("saldo"))} tom="border-l-[#f47230]" />
-            <Cartao rotulo="Líquido das medições" valor={reais(soma("liquido"))} tom="border-l-[#00b894]" />
+            <Cartao rotulo="Líquido das medições" valor={reais(soma("liquido"))} tom="kpi-forte" />
             <Cartao rotulo="Retenção técnica acumulada" valor={reais(soma("retencao"))} tom="border-l-[#f2a600]" />
             <Cartao rotulo="Impostos retidos" valor={reais(soma("imposto"))} tom="border-l-[#f2a600]" />
             <Cartao rotulo="Contratos ativos" valor={String(ativos.length)} tom="border-l-stone-400" />
@@ -106,9 +106,9 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
 
 function Cartao({ rotulo, valor, tom }: { rotulo: string; valor: string; tom: string }) {
   return (
-    <div className={`rounded-lg border border-l-4 border-stone-200 bg-stone-50 px-3 py-2 ${tom}`}>
-      <p className="text-xs text-stone-600">{rotulo}</p>
-      <p className="text-base font-bold tabular-nums">{valor}</p>
+    <div className={`kpi ${tom}`}>
+      <p>{rotulo}</p>
+      <p>{valor}</p>
     </div>
   );
 }

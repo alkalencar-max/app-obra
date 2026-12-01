@@ -40,7 +40,7 @@ export default async function Obras() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-bold">Obras</h1>
+        <h1 className="titulo-pagina">Obras</h1>
         <Link href="/importar" className="botao">Importar planilha de obra</Link>
       </div>
 

@@ -53,7 +53,7 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
           <Numero rotulo={`Retenção técnica (${num(ret, 2)}%)`} valor={reais(painel.retencao)} tom="border-l-[#f2a600]" />
           <Numero rotulo={`Impostos retidos (${num(Number(contrato.imposto_pct), 2)}%${Number(contrato.nf_pct ?? 100) < 100 ? ` sobre ${num(Number(contrato.nf_pct), 2)}% de NF` : ""})`} valor={reais(painel.imposto)} tom="border-l-[#f2a600]" />
           <Numero rotulo="Outros descontos" valor={reais(painel.desconto)} tom="border-l-stone-400" />
-          <Numero rotulo="Total líquido das medições" valor={reais(painel.liquido)} tom="border-l-[#00b894]" />
+          <Numero rotulo="Total líquido das medições" valor={reais(painel.liquido)} tom="kpi-forte" />
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100" title={`${porcento(painel.pct)} executado`}>
           <div className="h-2 rounded-full bg-[#257de0]" style={{ width: `${Math.min(100, painel.pct * 100)}%` }} />
@@ -235,9 +235,9 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
 function Numero({ rotulo, valor, tom }: { rotulo: string; valor: string; tom: string }) {
   return (
-    <div className={`rounded-lg border border-l-4 border-stone-200 bg-stone-50 px-3 py-2 ${tom}`}>
-      <p className="text-xs text-stone-600">{rotulo}</p>
-      <p className="text-base font-bold tabular-nums sm:text-lg">{valor}</p>
+    <div className={`kpi ${tom}`}>
+      <p>{rotulo}</p>
+      <p>{valor}</p>
     </div>
   );
 }
