@@ -41,7 +41,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const pedido = data as unknown as Pedido;
 
   const [{ data: proposta }, { data: itens }, { data: precos }, { data: parcelas }] = await Promise.all([
-    supabase.from("cotacao_propostas").select("frete, desconto_inicial, desconto, prazo_entrega, obs").eq("id", pedido.proposta_id).single(),
+    supabase.from("cotacao_propostas").select("*").eq("id", pedido.proposta_id).single(),
     supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
     supabase.from("cotacao_precos").select("item_id, valor_unitario").eq("proposta_id", pedido.proposta_id),
     supabase.from("lancamentos").select("id, vencimento, data, valor, status, descricao").eq("pedido_id", pedido.id).order("vencimento"),
@@ -53,7 +53,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   });
   const soma = linhas.reduce((s, l) => s + l.total, 0);
   const frete = Number(proposta?.frete ?? 0);
-  const descontoInicial = Number(proposta?.desconto_inicial ?? 0);
+  const descontoInicial = Number((proposta as { desconto_inicial?: number } | null)?.desconto_inicial ?? 0);
   const subtotal = Math.round((soma + frete - descontoInicial) * 100) / 100;
   // O pedido sai pelo total à vista/PIX ou pelo subtotal (condição normal); só mostra o desconto à vista se ele entrou.
   const desconto = Math.round((subtotal - Number(pedido.total)) * 100) / 100;

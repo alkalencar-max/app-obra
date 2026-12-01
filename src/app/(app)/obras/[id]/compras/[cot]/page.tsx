@@ -26,11 +26,11 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
       supabase
         .from("cotacao_propostas")
-        .select("id, frete, desconto_inicial, desconto, condicao_pagamento, prazo_entrega, fornecedores(nome)")
+        .select("*, fornecedores(nome)") // "*" para não quebrar se faltar alguma coluna nova no banco
         .eq("cotacao_id", cot)
         .order("ordem"),
       supabase.from("cotacao_precos").select("proposta_id, item_id, valor_unitario").eq("cotacao_id", cot),
-      supabase.from("v_proposta_total").select("proposta_id, total, subtotal, itens_cotados").eq("cotacao_id", cot),
+      supabase.from("v_proposta_total").select("*").eq("cotacao_id", cot),
       supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
       supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
       supabase.from("fornecedores").select("nome").order("nome"),
@@ -40,7 +40,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
     id: p.id,
     fornecedor: (p.fornecedores as unknown as { nome: string } | null)?.nome ?? "",
     frete: Number(p.frete),
-    descontoInicial: Number(p.desconto_inicial),
+    descontoInicial: Number((p as { desconto_inicial?: number }).desconto_inicial ?? 0),
     desconto: Number(p.desconto),
     condicao: p.condicao_pagamento,
     prazo: p.prazo_entrega,
@@ -50,7 +50,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   const opcoes = propostas
     .map((p) => {
       const t = totais?.find((x) => x.proposta_id === p.id);
-      return { id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, total: Number(t?.total ?? 0), subtotal: Number(t?.subtotal ?? 0) };
+      return { id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, total: Number(t?.total ?? 0), subtotal: Number((t as { subtotal?: number } | undefined)?.subtotal ?? t?.total ?? 0) };
     })
     .filter((o) => o.total > 0);
   type PedidoRef = { id: string; status: string };
@@ -66,8 +66,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
     <div className="space-y-4">
       <CabecalhoLogos logos={logos} />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500 print:block">{empresaNome} · Mapa de cotações</p>
+        <div className="print:hidden">
+          <p className="text-xs uppercase tracking-wide text-stone-500">{empresaNome} · Mapa de cotações</p>
           <h2 className="text-xl font-bold">COT{cotacao.numero} - {cotacao.titulo}</h2>
           <p className="text-sm text-stone-500">Data {dataBr(cotacao.data)} · Obra {obra}</p>
         </div>
@@ -142,7 +142,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={listaItens.map((i) => `${i.id}:${i.quantidade}`).join(",")} obraId={id} cotacaoId={cot} itens={listaItens} propostas={propostas} obs={cotacao.obs} editavel={aberta} />
+      <Mapa key={listaItens.map((i) => `${i.id}:${i.quantidade}`).join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}` }} itens={listaItens} propostas={propostas} obs={cotacao.obs} editavel={aberta} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>

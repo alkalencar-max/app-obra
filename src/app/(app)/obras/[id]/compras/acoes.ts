@@ -92,16 +92,18 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
       if (Number.isFinite(v)) precos.push({ empresa_id: empresaId, cotacao_id: cotacaoId, proposta_id: p.id, item_id: i.id, valor_unitario: v });
       else apagar.push({ proposta_id: p.id, item_id: i.id });
     }
-    const { error } = await supabase
+    const dados = {
+      frete: valorBr(txt(form, `frete_${p.id}`)) || 0,
+      desconto: valorBr(txt(form, `desconto_${p.id}`)) || 0,
+      condicao_pagamento: txt(form, `condicao_${p.id}`),
+      prazo_entrega: txt(form, `prazo_${p.id}`),
+    };
+    let { error } = await supabase
       .from("cotacao_propostas")
-      .update({
-        frete: valorBr(txt(form, `frete_${p.id}`)) || 0,
-        desconto_inicial: valorBr(txt(form, `descini_${p.id}`)) || 0,
-        desconto: valorBr(txt(form, `desconto_${p.id}`)) || 0,
-        condicao_pagamento: txt(form, `condicao_${p.id}`),
-        prazo_entrega: txt(form, `prazo_${p.id}`),
-      })
+      .update({ ...dados, desconto_inicial: valorBr(txt(form, `descini_${p.id}`)) || 0 })
       .eq("id", p.id);
+    // Banco ainda sem o campo "desconto inicial" (SQL não rodado): salva o resto em vez de travar.
+    if (error && error.message.includes("desconto_inicial")) ({ error } = await supabase.from("cotacao_propostas").update(dados).eq("id", p.id));
     if (error) return { erro: error.message };
   }
 
@@ -195,16 +197,14 @@ export async function gerarPedido(obraId: string, cotacaoId: string, _: Estado, 
   if (!primeiro) return { erro: "Informe o vencimento da 1ª parcela." };
 
   const avista = txt(form, "avista") !== "0";
-  const { data: tot } = await supabase.from("v_proposta_total").select("total, subtotal").eq("proposta_id", propostaId).single();
-  const total = Number((avista ? tot?.total : tot?.subtotal) ?? 0);
+  const { data: tot } = await supabase.from("v_proposta_total").select("*").eq("proposta_id", propostaId).single();
+  const total = Number((avista ? tot?.total : ((tot as { subtotal?: number } | null)?.subtotal ?? tot?.total)) ?? 0);
   if (!(total > 0)) return { erro: "O fornecedor escolhido ainda não tem preços." };
 
-  const { data: pedidoId, error } = await supabase.rpc("gerar_pedido", {
-    p_proposta_id: propostaId,
-    p_parcelas: dividirParcelas(total, n, primeiro, intervalo),
-    p_condicao: txt(form, "condicao"),
-    p_avista: avista,
-  });
+  const args = { p_proposta_id: propostaId, p_parcelas: dividirParcelas(total, n, primeiro, intervalo), p_condicao: txt(form, "condicao") };
+  let { data: pedidoId, error } = await supabase.rpc("gerar_pedido", { ...args, p_avista: avista });
+  // Banco com a função antiga (SQL novo não rodado): ela sempre usa o total com desconto.
+  if (error?.code === "PGRST202") ({ data: pedidoId, error } = await supabase.rpc("gerar_pedido", args));
   if (error) return { erro: error.message };
 
   revalidatePath(`/obras/${obraId}`, "layout");
