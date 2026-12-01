@@ -14,6 +14,7 @@ export type PropostaMapa = {
   desconto: number;
   condicao: string | null;
   prazo: string | null;
+  obs: string | null;
   precos: Record<string, number>;
 };
 
@@ -26,7 +27,7 @@ const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString(
 // Mapa de cotações: uma coluna por fornecedor, totais ao vivo e o menor total destacado.
 export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string };
 
-export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, editavel, escolhida = null }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; obs: string | null; editavel: boolean; escolhida?: string | null }) {
+export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(salvarMapa.bind(null, obraId, cotacaoId), {});
   const [valores, setValores] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = {};
@@ -202,16 +203,18 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, edit
           </tr>
           <tr className="border-t-2 border-stone-800 bg-stone-100">
             <td colSpan={3} className={`${rot} align-top font-bold uppercase`}>Observações</td>
-            <td colSpan={propostas.length * 2} className={cel}>
-              {editavel ? (
-                <>
-                  <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs print:hidden" name="obs" rows={2} defaultValue={obs ?? ""} onChange={(e) => muda("obs", e.target.value)} />
-                  <span className="hidden whitespace-pre-line print:block">{valores.obs ?? obs}</span>
-                </>
-              ) : (
-                <span className="whitespace-pre-line">{obs}</span>
-              )}
-            </td>
+            {propostas.map((p, n) => (
+              <td key={p.id} colSpan={2} className={`${cel} align-top text-xs ${cor(n)}`}>
+                {editavel ? (
+                  <>
+                    <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
+                    <span className="hidden whitespace-pre-line print:block">{valores[`obs_${p.id}`] ?? p.obs}</span>
+                  </>
+                ) : (
+                  <span className="whitespace-pre-line">{p.obs}</span>
+                )}
+              </td>
+            ))}
           </tr>
         </tbody>
       </table>

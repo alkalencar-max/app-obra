@@ -77,7 +77,7 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
   redirect(`/obras/${obraId}/compras/${cot.id}`);
 }
 
-// Salva o mapa de cotações inteiro: preços, frete, desconto inicial, condição, desconto à vista, prazo e a observação.
+// Salva o mapa de cotações inteiro: preços, frete, desconto inicial, condição, desconto à vista, prazo e a observação de cada fornecedor.
 export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, form: FormData): Promise<Estado> {
   const { supabase, empresaId } = await exigirEmpresa();
 
@@ -101,6 +101,7 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
       desconto: valorBr(txt(form, `desconto_${p.id}`)) || 0,
       condicao_pagamento: txt(form, `condicao_${p.id}`),
       prazo_entrega: txt(form, `prazo_${p.id}`),
+      ...(form.has(`obs_${p.id}`) ? { obs: txt(form, `obs_${p.id}`) } : {}),
     };
     let { error } = await supabase
       .from("cotacao_propostas")
@@ -108,11 +109,6 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
       .eq("id", p.id);
     // Banco ainda sem o campo "desconto inicial" (SQL não rodado): salva o resto em vez de travar.
     if (error && error.message.includes("desconto_inicial")) ({ error } = await supabase.from("cotacao_propostas").update(dados).eq("id", p.id));
-    if (error) return { erro: error.message };
-  }
-
-  if (form.has("obs")) {
-    const { error } = await supabase.from("cotacoes").update({ obs: txt(form, "obs") }).eq("id", cotacaoId);
     if (error) return { erro: error.message };
   }
 
