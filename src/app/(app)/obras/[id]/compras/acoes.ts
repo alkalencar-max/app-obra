@@ -247,3 +247,12 @@ export async function atualizarPedido(obraId: string, cotacaoId: string, pedidoI
   revalidatePath(`/obras/${obraId}/compras`);
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}/pedido`);
 }
+
+// Chave PIX do fornecedor, digitada no pedido: fica salva no cadastro e vale para os próximos pedidos.
+export async function salvarPixFornecedor(obraId: string, cotacaoId: string, fornecedorId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const { error } = await supabase.from("fornecedores").update({ chave_pix: txt(form, "chave_pix") }).eq("id", fornecedorId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}/pedido`);
+  revalidatePath(`/obras/${obraId}/a-pagar`);
+}

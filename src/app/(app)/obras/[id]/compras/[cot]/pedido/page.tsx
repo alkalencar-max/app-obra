@@ -5,7 +5,7 @@ import { dataBr, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../../../acoes";
-import { atualizarPedido, registrarRecebimento } from "../../acoes";
+import { atualizarPedido, registrarRecebimento, salvarPixFornecedor } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
 import { EditarOrdem } from "../../editar-ordem";
 import { vinculosOrdem } from "../../vinculos-ordem";
@@ -20,6 +20,7 @@ type Pedido = {
   recebido_em: string | null;
   nota_fiscal: string | null;
   proposta_id: string;
+  fornecedor_id: string;
   fornecedores: { nome: string; cnpj: string | null; telefone: string | null; chave_pix: string | null } | null;
   cotacoes: { titulo: string; obras: { nome: string; endereco: string | null } | null; apropriacoes: { nome: string } | null } | null;
 };
@@ -32,7 +33,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const { data } = await supabase
     .from("pedidos")
     .select(
-      "id, numero, data, total, status, condicao_pagamento, recebido_em, nota_fiscal, proposta_id, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome))",
+      "id, numero, data, total, status, condicao_pagamento, recebido_em, nota_fiscal, proposta_id, fornecedor_id, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome))",
     )
     .eq("cotacao_id", cot)
     .eq("obra_id", id)
@@ -127,6 +128,18 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
           <span className="inline-block w-64 border-t border-stone-400 pt-1">{empresaNome}</span>
         </p>
       </article>
+
+      <section className="cartao print:hidden">
+        <h3 className="mb-2 font-semibold">PIX do fornecedor</h3>
+        <form action={salvarPixFornecedor.bind(null, id, cot, pedido.fornecedor_id)} className="flex flex-wrap items-end gap-2">
+          <div className="min-w-64 flex-1 sm:max-w-md">
+            <label className="rotulo" htmlFor="chave_pix">Chave PIX de {f?.nome}</label>
+            <input className="campo" id="chave_pix" name="chave_pix" defaultValue={f?.chave_pix ?? ""} placeholder="CNPJ, celular, e-mail ou chave aleatória" />
+          </div>
+          <button className="botao-secundario">Salvar PIX</button>
+        </form>
+        <p className="mt-1 text-xs text-stone-500">Fica salva no cadastro do fornecedor e aparece no pedido impresso, em A pagar e nos próximos pedidos.</p>
+      </section>
 
       <section className="cartao print:hidden">
         <h3 className="mb-2 font-semibold">Recebimento na obra</h3>
