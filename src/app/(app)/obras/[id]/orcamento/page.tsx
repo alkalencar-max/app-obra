@@ -5,6 +5,7 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { excluirItem, salvarItem } from "./acoes";
 import { ImportarOrcamento } from "./importar-orcamento";
+import { NomeEtapa } from "./nome-etapa";
 import { NovaEtapa } from "./nova-etapa";
 
 type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number };
@@ -71,6 +72,9 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
                 <span className="ml-2 text-xs text-stone-500">{doEtapa.length} itens{total ? ` · ${porcento(Number(e.valor_orcado) / total)}` : ""}</span>
               </span>
             </summary>
+            <div className="mt-2">
+              <NomeEtapa obraId={id} id={e.id} nome={e.nome} />
+            </div>
             <div className="mt-3 overflow-x-auto">
               <table className="tabela min-w-[720px]">
                 <thead>
