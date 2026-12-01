@@ -33,6 +33,23 @@ export function NovaCotacao({
   const [apropriacao, setApropriacao] = useState("");
   const etapaSel = orcamento.find((e) => e.id === etapaOrc);
 
+  // Ao escolher a apropriação, já abre a etapa do orçamento ligada a ela para puxar os itens.
+  function escolherApropriacao(id: string) {
+    setApropriacao(id);
+    const etapa = apropriacoes.find((a) => a.id === id)?.etapa_id;
+    if (etapa && orcamento.some((e) => e.id === etapa) && !marcados.length) setEtapaOrc(etapa);
+  }
+
+  // Ao escolher a etapa, sugere a apropriação ligada a ela (se ainda não tem uma escolhida).
+  function escolherEtapa(id: string) {
+    setEtapaOrc(id);
+    setMarcados([]);
+    if (!apropriacao) {
+      const sugestao = apropriacoes.find((a) => a.etapa_id === id);
+      if (sugestao) setApropriacao(sugestao.id);
+    }
+  }
+
   // Puxa os itens marcados do orçamento para a cotação e sugere a apropriação ligada à mesma etapa.
   function puxar() {
     if (!etapaSel) return;
@@ -61,7 +78,7 @@ export function NovaCotacao({
         </div>
         <div className="sm:col-span-3">
           <label className="rotulo" htmlFor="apropriacao_id">Apropriação (onde o gasto vai entrar)</label>
-          <select className="campo" id="apropriacao_id" name="apropriacao_id" value={apropriacao} onChange={(e) => setApropriacao(e.target.value)}>
+          <select className="campo" id="apropriacao_id" name="apropriacao_id" value={apropriacao} onChange={(e) => escolherApropriacao(e.target.value)}>
             <option value="">escolher depois</option>
             {apropriacoes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
           </select>
@@ -75,14 +92,25 @@ export function NovaCotacao({
         </div>
       </div>
 
-      {orcamento.some((e) => e.itens.length) && (
+      {orcamento.length > 0 && (
         <div className="rounded-md border border-dashed border-stone-300 p-3">
           <p className="rotulo">Puxar itens do orçamento</p>
-          <select className="campo" value={etapaOrc} onChange={(e) => { setEtapaOrc(e.target.value); setMarcados([]); }} aria-label="Etapa do orçamento">
+          <select className="campo" value={etapaOrc} onChange={(e) => escolherEtapa(e.target.value)} aria-label="Etapa do orçamento">
             <option value="">escolha a etapa</option>
-            {orcamento.filter((e) => e.itens.length).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            {orcamento.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nome}
+                {e.itens.length ? ` (${e.itens.length} ${e.itens.length === 1 ? "item" : "itens"})` : " (sem itens)"}
+              </option>
+            ))}
           </select>
-          {etapaSel && (
+          {etapaSel && !etapaSel.itens.length && (
+            <p className="mt-2 text-sm text-stone-600">
+              Esta etapa ainda não tem itens no orçamento.{" "}
+              <a href={`/obras/${obraId}/orcamento#etapa-${etapaSel.id}`} className="text-amber-700 underline">Incluir itens no Orçamento</a>
+            </p>
+          )}
+          {etapaSel && etapaSel.itens.length > 0 && (
             <div className="mt-2 space-y-1">
               {etapaSel.itens.map((i) => (
                 <label key={i.id} className="flex items-center gap-2 text-sm">
