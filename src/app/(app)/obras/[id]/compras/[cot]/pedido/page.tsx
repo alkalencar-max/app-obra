@@ -7,6 +7,7 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../../../acoes";
 import { atualizarPedido, registrarRecebimento, salvarPixFornecedor } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
+import { FolhaPedido } from "./folha";
 import { EditarOrdem } from "../../editar-ordem";
 import { vinculosOrdem } from "../../vinculos-ordem";
 
@@ -72,62 +73,27 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
         <BotaoImprimir rotulo="Imprimir / salvar PDF" />
       </div>
 
-      <article className="cartao space-y-4 print:border-0 print:p-0">
-        <header className="border-b border-stone-200 pb-3 text-center">
-          <p className="text-lg font-bold uppercase">{empresaNome} - Pedido de compra</p>
-          <p className="text-sm">PED{pedido.numero} - {pedido.cotacoes?.titulo}</p>
-        </header>
-        <div className="grid gap-1 text-sm sm:grid-cols-2">
-          <p><span className="text-stone-500">Data:</span> {dataBr(pedido.data)}</p>
-          <p><span className="text-stone-500">Obra:</span> {pedido.cotacoes?.obras?.nome}</p>
-          <p className="sm:col-span-2"><span className="text-stone-500">Endereço de entrega:</span> {pedido.cotacoes?.obras?.endereco}</p>
-          <p><span className="text-stone-500">Fornecedor:</span> <b>{f?.nome}</b>{f?.cnpj ? ` · CNPJ ${f.cnpj}` : ""}</p>
-          <p>{f?.telefone ? <><span className="text-stone-500">Telefone:</span> {f.telefone}</> : null}</p>
-        </div>
-
-        <table className="tabela">
-          <thead>
-            <tr>
-              <th>Descrição</th>
-              <th className="text-right">Qtde</th>
-              <th>Un</th>
-              <th className="text-right">R$ unit</th>
-              <th className="text-right">R$ total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {linhas.map((l) => (
-              <tr key={l.id}>
-                <td>{l.descricao}</td>
-                <td className="text-right tabular-nums">{l.quantidade.toLocaleString("pt-BR")}</td>
-                <td>{l.unidade}</td>
-                <td className="text-right tabular-nums">{reais(l.unit)}</td>
-                <td className="text-right tabular-nums">{reais(l.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <dl className="ml-auto grid max-w-xs grid-cols-2 gap-x-4 gap-y-1 text-sm">
-          <dt className="text-stone-500">Soma</dt><dd className="text-right tabular-nums">{reais(soma)}</dd>
-          {frete > 0 && <><dt className="text-stone-500">Adicional de frete</dt><dd className="text-right tabular-nums">{reais(frete)}</dd></>}
-          {descontoInicial > 0 && <><dt className="text-stone-500">Desconto inicial</dt><dd className="text-right tabular-nums">- {reais(descontoInicial)}</dd></>}
-          {(frete > 0 || descontoInicial > 0) && desconto > 0 && <><dt className="text-stone-500">Subtotal</dt><dd className="text-right tabular-nums">{reais(subtotal)}</dd></>}
-          {desconto > 0 && <><dt className="text-stone-500">Desconto à vista/PIX</dt><dd className="text-right tabular-nums">- {reais(desconto)}</dd></>}
-          <dt className="font-semibold">Total</dt><dd className="text-right font-semibold tabular-nums">{reais(pedido.total)}</dd>
-        </dl>
-
-        <div className="grid gap-1 text-sm">
-          <p><span className="text-stone-500">Condição de pagamento:</span> {pedido.condicao_pagamento ?? "—"}</p>
-          <p><span className="text-stone-500">Prazo de entrega:</span> {proposta?.prazo_entrega ?? "—"}</p>
-          {f?.chave_pix && <p><span className="text-stone-500">Chave PIX:</span> {f.chave_pix}</p>}
-          {proposta?.obs && <p><span className="text-stone-500">Obs.:</span> {proposta.obs}</p>}
-        </div>
-
-        <p className="pt-10 text-center text-sm">
-          <span className="inline-block w-64 border-t border-stone-400 pt-1">{empresaNome}</span>
-        </p>
-      </article>
+      <FolhaPedido
+        d={{
+          empresa: empresaNome,
+          numero: pedido.numero,
+          titulo: pedido.cotacoes?.titulo ?? "",
+          data: dataBr(pedido.data),
+          obra: pedido.cotacoes?.obras?.nome ?? "",
+          endereco: pedido.cotacoes?.obras?.endereco ?? null,
+          fornecedor: f,
+          linhas,
+          soma,
+          frete,
+          descontoInicial,
+          subtotal,
+          desconto,
+          total: Number(pedido.total),
+          condicao: pedido.condicao_pagamento,
+          prazo: proposta?.prazo_entrega ?? null,
+          obs: proposta?.obs ?? null,
+        }}
+      />
 
       <section className="cartao print:hidden">
         <h3 className="mb-2 font-semibold">PIX do fornecedor</h3>

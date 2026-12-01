@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { reais } from "@/lib/formato";
 import { dividirParcelas, valorBr } from "@/lib/campos";
 import { gerarPedido, salvarMapa, type Estado } from "../acoes";
+import { ASSINATURA } from "./pedido/folha";
 
 export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null };
 export type PropostaMapa = {
@@ -110,7 +111,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     </tr>
   );
   // Cabeçalho do fornecedor: escuro como o resto; o destacado fica verde claro.
-  const thForn = (n: number) => (vence(n) ? "!bg-emerald-100 !text-emerald-900" : "");
+  const thForn = (n: number) => (vence(n) ? "!border-emerald-200 !bg-emerald-100 !text-emerald-900" : "");
 
   return (
     <form action={acao} className="cartao space-y-3 print:shadow-none" onSubmit={() => setAlterado(false)}>
@@ -203,9 +204,8 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         </tbody>
       </table>
       </div>
-      <div className="hidden grid-cols-2 gap-12 pt-10 text-center text-xs print:grid">
-        <div />
-        <div className="border-t border-stone-500 pt-1">{cabecalho.empresa}<br />Responsável pela compra</div>
+      <div className="hidden justify-center pt-10 text-center text-sm print:flex">
+        <div className="w-72 border-t border-stone-500 pt-1">{ASSINATURA}</div>
       </div>
 
       {editavel && (
