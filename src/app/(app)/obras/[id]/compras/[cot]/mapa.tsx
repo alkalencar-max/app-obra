@@ -82,7 +82,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     return (
       <>
         <input
-          className="w-full min-w-[5.5rem] rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-right tabular-nums outline-none focus:border-amber-500 print:hidden"
+          className="w-full min-w-[5.5rem] rounded border border-stone-300 bg-white px-1.5 py-0.5 text-right tabular-nums outline-none focus:border-amber-500 print:hidden"
           name={k}
           value={valores[k] ?? ""}
           onChange={(e) => muda(k, e.target.value)}
@@ -96,7 +96,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   const texto = (k: string, inicial: string | null, placeholder: string) =>
     editavel ? (
       <>
-        <input className="w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-center text-xs uppercase print:hidden" name={k} defaultValue={inicial ?? ""} placeholder={placeholder} onChange={(e) => muda(k, e.target.value)} />
+        <input className="w-full rounded border border-stone-300 bg-white px-1.5 py-0.5 text-center text-xs uppercase print:hidden" name={k} defaultValue={inicial ?? ""} placeholder={placeholder} onChange={(e) => muda(k, e.target.value)} />
         <span className="hidden print:block">{(valores[k] ?? inicial ?? "").toUpperCase()}</span>
       </>
     ) : (
@@ -162,7 +162,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
           </tr>
           {linhaValor("Adicional de frete", "frete")}
           {linhaValor("Desconto inicial", "descini")}
-          <tr className="!bg-amber-50 font-bold text-stone-900">
+          <tr className="!bg-stone-200 font-bold text-stone-900">
             <td colSpan={3}>Subtotal <span className="text-xs font-medium text-stone-500 print:text-[8px]">(valor normal)</span></td>
             {totais.map((t, n) => <td key={n} colSpan={2} className={corFinal(n)}>{moeda(t.subtotal, true)}</td>)}
           </tr>
@@ -171,7 +171,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
             {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
           </tr>
           {linhaValor("Desconto à vista ou PIX", "desconto")}
-          <tr className="!bg-amber-100 text-base font-bold text-stone-900 print:text-[11px]">
+          <tr className="!bg-stone-300 text-base font-bold text-stone-900 print:text-[11px]">
             <td colSpan={3}>Total à vista ou PIX</td>
             {totais.map((t, n) => (
               <td key={n} colSpan={2} className={corFinal(n)}>
@@ -191,7 +191,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
               <td key={p.id} colSpan={2} className={`align-top text-xs print:text-[10px] ${cor(n)}`}>
                 {editavel ? (
                   <>
-                    <textarea className="w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
+                    <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
                     <span className="hidden whitespace-pre-line print:block">{valores[`obs_${p.id}`] ?? p.obs}</span>
                   </>
                 ) : (
