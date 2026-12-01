@@ -66,8 +66,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
     <div className="space-y-4">
       <CabecalhoLogos logos={logos} />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500 print:block">{empresaNome} · Mapa de cotações</p>
+        <div className="print:hidden">
+          <p className="text-xs uppercase tracking-wide text-stone-500">{empresaNome} · Mapa de cotações</p>
           <h2 className="text-xl font-bold">COT{cotacao.numero} - {cotacao.titulo}</h2>
           <p className="text-sm text-stone-500">Data {dataBr(cotacao.data)} · Obra {obra}</p>
         </div>
@@ -142,7 +142,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={listaItens.map((i) => `${i.id}:${i.quantidade}`).join(",")} obraId={id} cotacaoId={cot} itens={listaItens} propostas={propostas} obs={cotacao.obs} editavel={aberta} />
+      <Mapa key={listaItens.map((i) => `${i.id}:${i.quantidade}`).join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}` }} itens={listaItens} propostas={propostas} obs={cotacao.obs} editavel={aberta} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
