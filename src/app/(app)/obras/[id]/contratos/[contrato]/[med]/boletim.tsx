@@ -94,22 +94,22 @@ export function Boletim({
               <th className="text-right">Quant.</th>
               <th className="text-right">Valor do item</th>
               <th className="text-right">Acum. anterior</th>
-              <th className="text-right">Nesta medição (%)</th>
+              <th className="text-right !bg-amber-500 !text-stone-950">Nesta medição (%)</th>
               <th className="text-right">Acum. atual</th>
               <th className="text-right">Saldo</th>
-              <th className="text-right">Valor medição</th>
+              <th className="text-right !bg-amber-500 !text-stone-950">Valor medição</th>
             </tr>
           </thead>
           <tbody>
             {calc.map((l, n) => (
-              <tr key={l.id} className={l.saldo < -0.00005 ? "bg-red-50" : ""}>
+              <tr key={l.id} className={l.saldo < -0.00005 ? "!bg-red-50" : l.periodo ? "!bg-amber-50 font-semibold" : "text-stone-500"}>
                 <td>{n + 1}</td>
                 <td>{l.descricao}</td>
                 <td>{l.unidade}</td>
                 <td className="text-right tabular-nums">{num(l.quantidade)}</td>
                 <td className="text-right tabular-nums">{reais(l.total)}</td>
                 <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.anterior / l.quantidade) : "—"}</td>
-                <td className="text-right">
+                <td className={`text-right ${l.periodo ? "bg-amber-100" : ""}`}>
                   <input type="hidden" name={`q_${l.id}`} value={l.periodo ? l.periodo.toFixed(8).replace(".", ",") : ""} />
                   <span className="inline-flex items-center gap-1">
                     <input
@@ -126,7 +126,7 @@ export function Boletim({
                 </td>
                 <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.acumulado / l.quantidade) : "—"}</td>
                 <td className={`text-right tabular-nums ${l.saldo < -0.00005 ? "font-semibold text-red-600" : ""}`}>{reais(r2(l.total - l.valorAcumulado))}</td>
-                <td className="text-right tabular-nums">{reais(l.valorPeriodo)}</td>
+                <td className={`text-right tabular-nums ${l.periodo ? "bg-amber-100 font-bold text-stone-900" : ""}`}>{l.periodo ? reais(l.valorPeriodo) : "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -173,7 +173,7 @@ export function Boletim({
 function Linha({ rotulo, valor, forte, principal, vazio }: { rotulo: string; valor: string; forte?: boolean; principal?: boolean; vazio?: boolean }) {
   if (vazio) return <div className="hidden sm:block print:block" />;
   return (
-    <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm print:px-2 print:py-1 print:text-[9px] ${principal ? "border-stone-900 bg-stone-900 text-base font-bold text-amber-300" : forte ? "border-amber-400 bg-amber-100 font-bold" : "border-stone-300 bg-white"}`}>
+    <div className={`flex justify-between gap-2 rounded-lg border px-3 py-2 print:px-2 print:py-1 ${principal ? "border-2 border-amber-500 bg-amber-50 text-base font-bold text-stone-900 print:whitespace-nowrap print:text-[10px]" : forte ? "border-amber-300 bg-amber-50 text-sm font-semibold print:text-[9px]" : "border-stone-300 bg-white text-sm print:text-[9px]"}`}>
       <span>{rotulo}</span>
       <span className="tabular-nums">{valor}</span>
     </div>
