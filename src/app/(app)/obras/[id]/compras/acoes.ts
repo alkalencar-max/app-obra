@@ -88,10 +88,14 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
   const apagar: { proposta_id: string; item_id: string }[] = [];
   for (const p of propostas ?? []) {
     for (const i of itens ?? []) {
-      const v = valorBr(txt(form, `preco_${p.id}_${i.id}`));
+      const k = `preco_${p.id}_${i.id}`;
+      // Só mexe no preço se o campo veio na tela: campo ausente nunca apaga preço salvo.
+      if (!form.has(k)) continue;
+      const v = valorBr(txt(form, k));
       if (Number.isFinite(v)) precos.push({ empresa_id: empresaId, cotacao_id: cotacaoId, proposta_id: p.id, item_id: i.id, valor_unitario: v });
       else apagar.push({ proposta_id: p.id, item_id: i.id });
     }
+    if (!form.has(`frete_${p.id}`)) continue; // fornecedor que não estava na tela: não zera nada
     const dados = {
       frete: valorBr(txt(form, `frete_${p.id}`)) || 0,
       desconto: valorBr(txt(form, `desconto_${p.id}`)) || 0,
