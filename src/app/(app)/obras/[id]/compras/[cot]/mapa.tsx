@@ -21,12 +21,12 @@ const num = (s: string) => {
   const v = valorBr(s);
   return s.trim() && Number.isFinite(v) ? v : null;
 };
-const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("pt-BR", { maximumFractionDigits: 4, useGrouping: false }));
+const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false }));
 
 // Mapa de cotações: uma coluna por fornecedor, totais ao vivo e o menor total destacado.
 export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string };
 
-export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, editavel }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; obs: string | null; editavel: boolean }) {
+export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, editavel, escolhida = null }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; obs: string | null; editavel: boolean; escolhida?: string | null }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(salvarMapa.bind(null, obraId, cotacaoId), {});
   const [valores, setValores] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = {};
@@ -63,9 +63,12 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, edit
   const completos = totais.filter((t) => t.completo && t.soma > 0).map((t) => t.total);
   const menor = completos.length ? Math.min(...completos) : null;
 
-  const vence = (n: number) => menor != null && totais[n].completo && totais[n].total === menor;
-  // Célula de um fornecedor: a coluna inteira do vencedor fica amarela, como na planilha.
-  const cor = (n: number) => (vence(n) ? "bg-amber-400" : "");
+  // Destaque: o fornecedor escolhido no pedido; sem pedido, o menor total à vista.
+  const vence = (n: number) => (escolhida ? propostas[n].id === escolhida : menor != null && totais[n].completo && totais[n].total === menor);
+  // A coluna inteira do destacado fica verde clara.
+  const cor = (n: number) => (vence(n) ? "bg-emerald-50" : "");
+  // Linhas de valor final (Subtotal e Total à vista/PIX): fundo leve e verde um pouco mais forte no destacado.
+  const corFinal = (n: number) => (vence(n) ? "bg-emerald-100 text-emerald-950" : "bg-amber-50");
 
   // Valor em reais no estilo da planilha: "R$" à esquerda e o número à direita.
   const moeda = (v: number | null, forte = false) =>
@@ -141,15 +144,15 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, edit
             <th rowSpan={2} className={`${th} text-right`}>Qtde</th>
             <th rowSpan={2} className={`${th} text-center`}>Un</th>
             {propostas.map((p, n) => (
-              <th key={p.id} colSpan={2} className={`${th} text-center ${vence(n) ? "!bg-amber-400 !text-stone-950" : "!text-amber-400"}`}>
+              <th key={p.id} colSpan={2} className={`${th} text-center ${vence(n) ? "!bg-emerald-100 !text-emerald-900" : "!text-amber-400"}`}>
                 {p.fornecedor}
               </th>
             ))}
           </tr>
           <tr>
             {propostas.map((p, n) => [
-              <th key={`${p.id}u`} className={`${th} text-center ${vence(n) ? "!bg-amber-400 !text-stone-950" : ""}`}>R$ unit</th>,
-              <th key={`${p.id}t`} className={`${th} text-center ${vence(n) ? "!bg-amber-400 !text-stone-950" : ""}`}>R$ total</th>,
+              <th key={`${p.id}u`} className={`${th} text-center ${vence(n) ? "!bg-emerald-100 !text-emerald-900" : ""}`}>R$ unit</th>,
+              <th key={`${p.id}t`} className={`${th} text-center ${vence(n) ? "!bg-emerald-100 !text-emerald-900" : ""}`}>R$ total</th>,
             ])}
           </tr>
         </thead>
@@ -174,21 +177,21 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, obs, edit
           </tr>
           {linhaValor("Adicional de frete", "frete")}
           {linhaValor("Desconto inicial", "descini", "bg-stone-100")}
-          <tr className="font-bold">
-            <td colSpan={3} className={rot}>Subtotal</td>
-            {totais.map((t, n) => <td key={n} colSpan={2} className={`${cel} ${cor(n)}`}>{moeda(t.subtotal)}</td>)}
+          <tr className="border-y-2 border-stone-800 text-base font-bold print:text-[13px]">
+            <td colSpan={3} className={`${rot} bg-amber-50 uppercase`}>Subtotal <span className="text-xs font-semibold normal-case text-stone-500">(valor normal)</span></td>
+            {totais.map((t, n) => <td key={n} colSpan={2} className={`${cel} ${corFinal(n)}`}>{moeda(t.subtotal)}</td>)}
           </tr>
           <tr className="bg-stone-100">
             <td colSpan={3} className={rot}>Condição de pagamento</td>
             {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`${cel} text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
           </tr>
           {linhaValor("Desconto à vista ou PIX", "desconto", "border-t-2 border-stone-800")}
-          <tr className="bg-stone-100 font-bold">
-            <td colSpan={3} className={rot}>Total à vista ou PIX</td>
+          <tr className="border-y-2 border-stone-800 text-base font-bold print:text-[13px]">
+            <td colSpan={3} className={`${rot} bg-amber-50 uppercase`}>Total à vista ou PIX</td>
             {totais.map((t, n) => (
-              <td key={n} colSpan={2} className={`${cel} ${cor(n)}`}>
+              <td key={n} colSpan={2} className={`${cel} ${corFinal(n)}`}>
                 {moeda(t.total, true)}
-                {vence(n) && <span className="block text-right text-[10px] font-semibold uppercase">✓ menor preço</span>}
+                {vence(n) && <span className="block text-right text-[10px] font-semibold uppercase text-emerald-800">{escolhida ? "✓ escolhido" : "✓ menor preço"}</span>}
                 {!t.completo && t.soma > 0 && <span className="block text-right text-[10px] font-normal text-red-700">faltam itens</span>}
               </td>
             ))}
