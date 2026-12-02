@@ -42,7 +42,8 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
     }))
     .filter((i) => i.descricao);
   if (validos.length === 0) return { erro: "Inclua pelo menos um item." };
-  if (validos.some((i) => !(i.quantidade > 0))) return { erro: "Todo item precisa de quantidade maior que zero." };
+  const semQtde = validos.filter((i) => !(i.quantidade > 0)).map((i) => i.descricao);
+  if (semQtde.length) return { erro: `Falta a quantidade (maior que zero) em: ${semQtde.join(", ")}.` };
 
   const nomes = [...new Set(form.getAll("fornecedor").map((f) => String(f).trim().toUpperCase()).filter(Boolean))];
 
@@ -63,14 +64,24 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
   const { error: erroItens } = await supabase
     .from("cotacao_itens")
     .insert(validos.map((i, n) => ({ ...i, empresa_id: empresaId, cotacao_id: cot.id, ordem: n + 1 })));
-  if (erroItens) return { erro: erroItens.message };
+  // Se algo der errado depois de criar a cotação, desfaz tudo: assim não sobra uma cotação pela metade
+  // travando o número ("Já existe a cotação COTxx") quando você tenta salvar de novo.
+  const desfazer = async (erro: string): Promise<Estado> => {
+    await supabase.from("cotacoes").delete().eq("id", cot.id);
+    return { erro: `Não consegui salvar a cotação: ${erro}` };
+  };
+  if (erroItens) return desfazer(erroItens.message);
 
-  for (const [n, nome] of nomes.entries()) {
-    const fornecedorId = await fornecedorPorNome(supabase, empresaId, nome);
-    const { error: e } = await supabase
-      .from("cotacao_propostas")
-      .insert({ empresa_id: empresaId, cotacao_id: cot.id, fornecedor_id: fornecedorId, ordem: n + 1 });
-    if (e) return { erro: e.message };
+  try {
+    for (const [n, nome] of nomes.entries()) {
+      const fornecedorId = await fornecedorPorNome(supabase, empresaId, nome);
+      const { error: e } = await supabase
+        .from("cotacao_propostas")
+        .insert({ empresa_id: empresaId, cotacao_id: cot.id, fornecedor_id: fornecedorId, ordem: n + 1 });
+      if (e) return desfazer(e.code === "23505" ? `o fornecedor ${nome} foi digitado duas vezes.` : e.message);
+    }
+  } catch (e) {
+    return desfazer(e instanceof Error ? e.message : String(e));
   }
 
   revalidatePath(`/obras/${obraId}/compras`);

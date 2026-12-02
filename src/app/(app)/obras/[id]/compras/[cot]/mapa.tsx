@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useState, useTransition, type FormEvent } from "react";
 import { reais } from "@/lib/formato";
 import { dividirParcelas, valorBr } from "@/lib/campos";
 import { gerarPedido, salvarMapa, type Estado } from "../acoes";
@@ -41,6 +41,14 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     return v;
   });
   const [alterado, setAlterado] = useState(false);
+  const [, iniciar] = useTransition();
+  // Salva sem deixar o React limpar o formulário: se der erro, condição, prazo, observação e fornecedor novo continuam na tela.
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const dados = new FormData(e.currentTarget);
+    setAlterado(false);
+    iniciar(() => acao(dados));
+  }
   const muda = (k: string, v: string) => {
     setValores((o) => ({ ...o, [k]: v }));
     setAlterado(true);
@@ -114,7 +122,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   const thForn = (n: number) => (vence(n) ? "!border-emerald-200 !bg-emerald-100 !text-emerald-900" : "");
 
   return (
-    <form action={acao} className="cartao space-y-3 print:shadow-none" onSubmit={() => setAlterado(false)}>
+    <form action={acao} className="cartao space-y-3 print:shadow-none" onSubmit={enviar}>
       <style>{"@media print { @page { size: A4 landscape; margin: 10mm; } }"}</style>
       <div className="cartao-cab flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">Mapa de cotações · {cabecalho.titulo}</h2>
