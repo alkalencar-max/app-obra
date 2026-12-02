@@ -9,13 +9,21 @@ import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
 import { EditarOrdem } from "../editar-ordem";
 import { vinculosOrdem } from "../vinculos-ordem";
 
+// Nome do arquivo ao salvar em PDF: "Cot1 - Descrição".
+export async function generateMetadata({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
+  const { cot } = await params;
+  const { supabase } = await exigirEmpresa();
+  const { data } = await supabase.from("cotacoes").select("numero, titulo").eq("id", cot).maybeSingle();
+  return { title: data ? `Cot${data.numero} - ${data.titulo}` : "Cotação" };
+}
+
 export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
   const { id, cot } = await params;
   const { supabase, empresaNome, empresaId } = await exigirEmpresa();
 
   const { data: cotacao } = await supabase
     .from("cotacoes")
-    .select("id, numero, titulo, data, obs, status, apropriacao_id, grupo_id, obras(nome), pedidos(id, status, proposta_id)")
+    .select("id, numero, titulo, data, obs, status, apropriacao_id, grupo_id, obras(nome), apropriacoes(nome, etapas(nome)), grupos(nome), pedidos(id, status, proposta_id)")
     .eq("id", cot)
     .eq("obra_id", id)
     .maybeSingle();
@@ -60,6 +68,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   const temPedido = !!pedido;
   const aberta = cotacao.status === "aberta";
   const obra = (cotacao.obras as unknown as { nome: string } | null)?.nome;
+  const apr = cotacao.apropriacoes as unknown as { nome: string; etapas: { nome: string } | null } | null;
+  const etapaTipo = { etapa: apr?.etapas?.nome ?? apr?.nome ?? null, tipo: (cotacao.grupos as unknown as { nome: string } | null)?.nome ?? null };
 
   const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
 
@@ -139,7 +149,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}` }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} />
+      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
