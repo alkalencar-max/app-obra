@@ -9,6 +9,8 @@ export type DadosFolhaPedido = {
   titulo: string;
   data: string;
   obra: string;
+  etapa: string | null;
+  tipo: string | null;
   endereco: string | null;
   fornecedor: { nome: string; cnpj: string | null; telefone: string | null; chave_pix: string | null } | null;
   linhas: { id: string; descricao: string; quantidade: number; unidade: string | null; unit: number; total: number }[];
@@ -42,6 +44,8 @@ export function FolhaPedido({ d }: { d: DadosFolhaPedido }) {
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 print:grid-cols-2">
         <div><dt className="inline text-stone-500">Empresa: </dt><dd className="inline font-medium">{d.empresa}</dd></div>
         <div><dt className="inline text-stone-500">Obra: </dt><dd className="inline font-medium">{d.obra}</dd></div>
+        <div><dt className="inline text-stone-500">Etapa: </dt><dd className="inline font-medium">{d.etapa ?? "—"}</dd></div>
+        <div><dt className="inline text-stone-500">Tipo: </dt><dd className="inline font-medium">{d.tipo ?? "—"}</dd></div>
         <div><dt className="inline text-stone-500">Fornecedor: </dt><dd className="inline font-medium">{f?.nome}{f?.cnpj ? ` · CNPJ ${f.cnpj}` : ""}</dd></div>
         <div><dt className="inline text-stone-500">Endereço de entrega: </dt><dd className="inline font-medium">{d.endereco ?? "—"}</dd></div>
         {f?.telefone && <div><dt className="inline text-stone-500">Telefone: </dt><dd className="inline font-medium">{f.telefone}</dd></div>}

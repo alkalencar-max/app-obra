@@ -23,8 +23,17 @@ type Pedido = {
   proposta_id: string;
   fornecedor_id: string;
   fornecedores: { nome: string; cnpj: string | null; telefone: string | null; chave_pix: string | null } | null;
-  cotacoes: { titulo: string; obras: { nome: string; endereco: string | null } | null; apropriacoes: { nome: string } | null } | null;
+  cotacoes: { titulo: string; obras: { nome: string; endereco: string | null } | null; apropriacoes: { nome: string; etapas: { nome: string } | null } | null; grupos: { nome: string } | null } | null;
 };
+
+// Nome do arquivo ao salvar em PDF: "Ped1 - Descrição".
+export async function generateMetadata({ params }: PageProps<"/obras/[id]/compras/[cot]/pedido">) {
+  const { cot } = await params;
+  const { supabase } = await exigirEmpresa();
+  const { data } = await supabase.from("pedidos").select("numero, cotacoes(titulo)").eq("cotacao_id", cot).maybeSingle();
+  const titulo = (data?.cotacoes as unknown as { titulo: string } | null)?.titulo ?? "";
+  return { title: data ? `Ped${data.numero} - ${titulo}` : "Pedido" };
+}
 
 export default async function PedidoPage({ params, searchParams }: PageProps<"/obras/[id]/compras/[cot]/pedido">) {
   const { id, cot } = await params;
@@ -34,7 +43,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const { data } = await supabase
     .from("pedidos")
     .select(
-      "id, numero, data, total, status, condicao_pagamento, recebido_em, nota_fiscal, proposta_id, fornecedor_id, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome))",
+      "id, numero, data, total, status, condicao_pagamento, recebido_em, nota_fiscal, proposta_id, fornecedor_id, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome, etapas(nome)), grupos(nome))",
     )
     .eq("cotacao_id", cot)
     .eq("obra_id", id)
@@ -81,6 +90,8 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
           titulo: pedido.cotacoes?.titulo ?? "",
           data: dataBr(pedido.data),
           obra: pedido.cotacoes?.obras?.nome ?? "",
+          etapa: pedido.cotacoes?.apropriacoes?.etapas?.nome ?? pedido.cotacoes?.apropriacoes?.nome ?? null,
+          tipo: pedido.cotacoes?.grupos?.nome ?? null,
           endereco: pedido.cotacoes?.obras?.endereco ?? null,
           fornecedor: f,
           linhas,

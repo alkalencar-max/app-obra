@@ -26,7 +26,7 @@ const num = (s: string) => {
 const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false }));
 
 // Mapa de cotações: uma coluna por fornecedor, totais ao vivo e o menor total destacado.
-export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string };
+export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string; etapa?: string | null; tipo?: string | null };
 
 export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(salvarMapa.bind(null, obraId, cotacaoId), {});
@@ -123,6 +123,8 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 print:grid-cols-2">
         <div><dt className="inline text-stone-500">Empresa: </dt><dd className="inline font-medium">{cabecalho.empresa}</dd></div>
         <div><dt className="inline text-stone-500">Obra: </dt><dd className="inline font-medium">{cabecalho.obra}</dd></div>
+        <div><dt className="inline text-stone-500">Etapa: </dt><dd className="inline font-medium">{cabecalho.etapa ?? "—"}</dd></div>
+        <div><dt className="inline text-stone-500">Tipo: </dt><dd className="inline font-medium">{cabecalho.tipo ?? "—"}</dd></div>
       </dl>
       <div className="overflow-x-auto print:overflow-visible">
       <table className="tabela min-w-[720px] print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
