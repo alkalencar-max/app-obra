@@ -25,7 +25,7 @@ const discreto = "w-full rounded border border-transparent px-1 py-0.5 hover:bor
 
 // Cadastros que valem para todas as obras: empresa, fornecedores e grupos de custo.
 export default async function Cadastros() {
-  const { supabase, empresaId } = await exigirEmpresa();
+  const { supabase, empresaId, admin } = await exigirEmpresa();
   const [{ data: empresa }, { data: logoEmpresa }, { data: fornecedores }, { data: grupos }] = await Promise.all([
     supabase.from("empresas").select("nome, cnpj").eq("id", empresaId).single(),
     // Separado: se a coluna da logo ainda não existir no banco, o resto da tela continua funcionando.
@@ -38,7 +38,7 @@ export default async function Cadastros() {
     <div className="space-y-6">
       <h1 className="titulo-pagina">Cadastros</h1>
 
-      <form action={salvarEmpresa} className="cartao grid gap-3 sm:grid-cols-3">
+      {admin && <form action={salvarEmpresa} className="cartao grid gap-3 sm:grid-cols-3">
         <h2 className="sm:col-span-3">Empresa</h2>
         <div>
           <label className="rotulo" htmlFor="empresa-nome">Nome</label>
@@ -54,7 +54,7 @@ export default async function Cadastros() {
         <div className="flex items-end">
           <button className="botao">Salvar empresa</button>
         </div>
-      </form>
+      </form>}
 
       <section className="cartao">
         <h2>Fornecedores</h2>
@@ -99,7 +99,7 @@ export default async function Cadastros() {
         </div>
       </section>
 
-      <section className="cartao max-w-xl">
+      {admin && <section className="cartao max-w-xl">
         <h2>Grupos de custo</h2>
         <p className="mb-2 text-xs text-stone-500">O &quot;Grupo&quot; que você escolhe no lançamento e na cotação. A ordem define a sequência no dashboard.</p>
         <div className="text-sm">
@@ -116,7 +116,7 @@ export default async function Cadastros() {
             <button className="botao-secundario !py-1">Adicionar</button>
           </form>
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

@@ -23,7 +23,7 @@ async function novaObra(form: FormData) {
 }
 
 export default async function Obras() {
-  const { supabase } = await exigirEmpresa();
+  const { supabase, admin } = await exigirEmpresa();
   const [{ data: obras }, { data: resumo }] = await Promise.all([
     supabase.from("obras").select("id, nome, endereco, cliente, area_m2, status").order("nome"),
     supabase.from("v_etapa_resumo").select("obra_id, orcado, pago"),
@@ -41,7 +41,7 @@ export default async function Obras() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="titulo-pagina">Obras</h1>
-        <Link href="/importar" className="botao">Importar planilha de obra</Link>
+        {admin && <Link href="/importar" className="botao">Importar planilha de obra</Link>}
       </div>
 
       {obras?.length ? (
@@ -77,7 +77,7 @@ export default async function Obras() {
         </p>
       )}
 
-      <details className="cartao">
+      {admin && <details className="cartao">
         <summary className="cursor-pointer text-sm font-semibold">Cadastrar obra do zero</summary>
         <form action={novaObra} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -100,7 +100,7 @@ export default async function Obras() {
             <button className="botao">Criar obra</button>
           </div>
         </form>
-      </details>
+      </details>}
     </div>
   );
 }

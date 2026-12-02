@@ -71,8 +71,9 @@ export async function renomearOrdem(obraId: string, cotacaoId: string, _: Estado
 // Pagamentos já feitos ficam no financeiro (só deixam de apontar para o pedido),
 // a não ser que a pessoa marque para apagá-los também.
 export async function excluirOrdem(obraId: string, cotacaoId: string, form: FormData) {
-  const { supabase } = await exigirEmpresa();
-  const apagarPagos = form.get("apagar_pagos") === "1";
+  const { supabase, pode } = await exigirEmpresa();
+  // Pagamento já feito só sai do financeiro por quem cuida dos lançamentos.
+  const apagarPagos = form.get("apagar_pagos") === "1" && pode("lancamentos");
 
   const { data: cot } = await supabase.from("cotacoes").select("numero, pedidos(id)").eq("id", cotacaoId).eq("obra_id", obraId).maybeSingle();
   if (!cot) redirect(`/obras/${obraId}/compras`);

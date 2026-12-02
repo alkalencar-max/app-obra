@@ -4,6 +4,7 @@ import { hojeBr } from "@/lib/campos";
 import { dataBr, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { FaixaAprovacao } from "@/components/aprovacao";
 import { marcarPago } from "../../../acoes";
 import { atualizarPedido, registrarRecebimento, salvarPixFornecedor } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
@@ -20,6 +21,7 @@ type Pedido = {
   condicao_pagamento: string | null;
   recebido_em: string | null;
   nota_fiscal: string | null;
+  aprovado_em?: string | null;
   proposta_id: string;
   fornecedor_id: string;
   fornecedores: { nome: string; cnpj: string | null; telefone: string | null; chave_pix: string | null } | null;
@@ -38,12 +40,13 @@ export async function generateMetadata({ params }: PageProps<"/obras/[id]/compra
 export default async function PedidoPage({ params, searchParams }: PageProps<"/obras/[id]/compras/[cot]/pedido">) {
   const { id, cot } = await params;
   const { novo } = await searchParams;
-  const { supabase, empresaNome, empresaId } = await exigirEmpresa();
+  const { supabase, empresaNome, empresaId, admin } = await exigirEmpresa();
 
+  // "*" traz aprovado_em quando o banco já tem a aprovação (sem quebrar antes do SQL novo).
   const { data } = await supabase
     .from("pedidos")
     .select(
-      "id, numero, data, total, status, condicao_pagamento, recebido_em, nota_fiscal, proposta_id, fornecedor_id, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome, etapas(nome)), grupos(nome))",
+      "*, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome, etapas(nome)), grupos(nome))",
     )
     .eq("cotacao_id", cot)
     .eq("obra_id", id)
@@ -83,6 +86,8 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
         <BotaoImprimir rotulo="Imprimir / salvar PDF" />
       </div>
 
+      <FaixaAprovacao tabela="pedidos" id={pedido.id} obraId={id} aprovadoEm={pedido.aprovado_em} admin={admin} />
+
       <FolhaPedido
         d={{
           empresa: empresaNome,
@@ -104,6 +109,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
           condicao: pedido.condicao_pagamento,
           prazo: proposta?.prazo_entrega ?? null,
           obs: proposta?.obs ?? null,
+          aprovado: pedido.aprovado_em !== null,
         }}
       />
 
