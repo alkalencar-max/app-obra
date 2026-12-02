@@ -60,6 +60,8 @@ export function Boletim({
     const acumulado = l.anterior + p;
     return { ...l, periodo: p, acumulado, saldo: l.quantidade - acumulado, valorPeriodo: r2(r2(acumulado * l.preco_unitario) - r2(l.anterior * l.preco_unitario)), valorAcumulado: r2(acumulado * l.preco_unitario) };
   });
+  // Só marca excesso no item medido nesta medição; excesso antigo não aparece nas seguintes.
+  const excede = (l: (typeof calc)[number]) => l.saldo < -0.00005 && l.periodo !== 0;
   const totalContrato = calc.reduce((s, l) => s + l.total, 0);
   const anterior = calc.reduce((s, l) => s + r2(l.anterior * l.preco_unitario), 0);
   const bruto = calc.reduce((s, l) => s + l.valorPeriodo, 0);
@@ -102,7 +104,7 @@ export function Boletim({
           </thead>
           <tbody>
             {calc.map((l, n) => (
-              <tr key={l.id} className={l.saldo < -0.00005 ? "!bg-red-50" : l.periodo ? "!bg-amber-50 font-semibold" : "text-stone-500"}>
+              <tr key={l.id} className={excede(l) ? "!bg-red-50" : l.periodo ? "!bg-amber-50 font-semibold" : "text-stone-500"}>
                 <td>{n + 1}</td>
                 <td>{l.descricao}</td>
                 <td>{l.unidade}</td>
@@ -125,14 +127,14 @@ export function Boletim({
                   </span>
                 </td>
                 <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.acumulado / l.quantidade) : "—"}</td>
-                <td className={`text-right tabular-nums ${l.saldo < -0.00005 ? "font-semibold text-red-600" : ""}`}>{reais(r2(l.total - l.valorAcumulado))}</td>
+                <td className={`text-right tabular-nums ${excede(l) ? "font-semibold text-red-600" : ""}`}>{reais(r2(l.total - l.valorAcumulado))}</td>
                 <td className={`text-right tabular-nums ${l.periodo ? "bg-amber-100 font-bold text-stone-900" : ""}`}>{l.periodo ? reais(l.valorPeriodo) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {calc.some((l) => l.saldo < -0.00005) && <p className="text-sm text-red-600 print:hidden">Atenção: há item medido acima da quantidade contratada (linha em vermelho).</p>}
+      {calc.some(excede) && <p className="text-sm text-red-600 print:hidden">Atenção: há item medido acima da quantidade contratada (linha em vermelho).</p>}
 
       <div className="grid gap-2 sm:grid-cols-3 print:grid-cols-3 print:gap-1">
         <Linha rotulo="Valor do contrato" valor={reais(totalContrato)} />
