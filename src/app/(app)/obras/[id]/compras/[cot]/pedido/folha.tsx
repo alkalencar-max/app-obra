@@ -51,6 +51,7 @@ export function FolhaPedido({ d }: { d: DadosFolhaPedido }) {
         {f?.telefone && <div><dt className="inline text-stone-500">Telefone: </dt><dd className="inline font-medium">{f.telefone}</dd></div>}
       </dl>
 
+      <div className="overflow-x-auto print:overflow-visible">
       <table className="tabela">
         <thead>
           <tr>
@@ -79,6 +80,7 @@ export function FolhaPedido({ d }: { d: DadosFolhaPedido }) {
           {linha("Total do pedido", reais(d.total), "!bg-stone-300 text-base font-bold text-stone-900")}
         </tbody>
       </table>
+      </div>
 
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 print:grid-cols-2">
         <div><dt className="inline text-stone-500">Condição de pagamento: </dt><dd className="inline font-medium">{d.condicao ?? "—"}</dd></div>
