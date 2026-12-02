@@ -11,6 +11,17 @@ import { calcularMedicao } from "../../calculo";
 import { Boletim } from "./boletim";
 import { Pagamento } from "./pagamento";
 
+// Nome do arquivo ao salvar em PDF: "BM13 - Empreiteiro".
+export async function generateMetadata({ params }: PageProps<"/obras/[id]/contratos/[contrato]/[med]">) {
+  const { contrato, med } = await params;
+  const { supabase } = await exigirEmpresa();
+  const [{ data: m }, { data: c }] = await Promise.all([
+    supabase.from("contrato_medicoes").select("numero").eq("id", med).maybeSingle(),
+    supabase.from("contratos").select("empreiteiro").eq("id", contrato).maybeSingle(),
+  ]);
+  return { title: m ? `BM${String(m.numero).padStart(2, "0")}${c?.empreiteiro ? ` - ${c.empreiteiro}` : ""}` : "Boletim de medição" };
+}
+
 export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/contratos/[contrato]/[med]">) {
   const { id, contrato: contratoId, med } = await params;
   const { supabase, empresaNome, empresaId } = await exigirEmpresa();
