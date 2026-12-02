@@ -3,6 +3,17 @@ import { reais } from "@/lib/formato";
 // Quem assina os impressos de compra.
 export const ASSINATURA = "Eng. Alencar Martins";
 
+// Linha de assinatura dos impressos de compra. Sem a aprovação do administrador, sai sem o nome de quem assina.
+export function Assinatura({ aprovado, className = "flex" }: { aprovado: boolean; className?: string }) {
+  return (
+    <div className={`${className} justify-center pt-14 text-center text-sm`}>
+      <div className="w-72 border-t border-stone-500 pt-1">
+        {aprovado ? ASSINATURA : <span className="font-semibold uppercase tracking-wide text-red-700">Aguardando aprovação</span>}
+      </div>
+    </div>
+  );
+}
+
 export type DadosFolhaPedido = {
   empresa: string;
   numero: number;
@@ -23,6 +34,7 @@ export type DadosFolhaPedido = {
   condicao: string | null;
   prazo: string | null;
   obs: string | null;
+  aprovado: boolean;
 };
 
 // Pedido de compra no mesmo padrão do mapa de cotações e do boletim de medição:
@@ -89,9 +101,7 @@ export function FolhaPedido({ d }: { d: DadosFolhaPedido }) {
         {d.obs && <div><dt className="inline text-stone-500">Obs.: </dt><dd className="inline font-medium">{d.obs}</dd></div>}
       </dl>
 
-      <div className="flex justify-center pt-14 text-center text-sm">
-        <div className="w-72 border-t border-stone-500 pt-1">{ASSINATURA}</div>
-      </div>
+      <Assinatura aprovado={d.aprovado} />
     </article>
   );
 }

@@ -18,6 +18,9 @@ export default async function BemVindo() {
   if (!auth?.claims) redirect("/login");
   const { count } = await supabase.from("membros").select("*", { count: "exact", head: true });
   if (count) redirect("/");
+  // Colaborador convidado pelo administrador: entra direto na empresa que o convidou.
+  const { data: convite } = await supabase.rpc("aceitar_convite");
+  if (convite) redirect("/");
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
@@ -25,6 +28,7 @@ export default async function BemVindo() {
         <div>
           <h1 className="text-xl font-bold">Bem-vindo!</h1>
           <p className="text-sm text-stone-500">Para começar, qual é o nome da sua empresa?</p>
+          <p className="mt-1 text-xs text-stone-500">Foi convidado por alguém? Não crie empresa: peça para ele conferir se cadastrou exatamente este e-mail em Usuários.</p>
         </div>
         <div>
           <label className="rotulo" htmlFor="nome">Nome da empresa</label>

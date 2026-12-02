@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState, useTransition, type FormEvent } from
 import { reais } from "@/lib/formato";
 import { dividirParcelas, valorBr } from "@/lib/campos";
 import { gerarPedido, salvarMapa, type Estado } from "../acoes";
-import { ASSINATURA } from "./pedido/folha";
+import { Assinatura } from "./pedido/folha";
 
 export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null };
 export type PropostaMapa = {
@@ -28,7 +28,7 @@ const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString(
 // Mapa de cotações: uma coluna por fornecedor, totais ao vivo e o menor total destacado.
 export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string; etapa?: string | null; tipo?: string | null };
 
-export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null }) {
+export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null, aprovado = true }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null; aprovado?: boolean }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(salvarMapa.bind(null, obraId, cotacaoId), {});
   const [valores, setValores] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = {};
@@ -214,9 +214,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         </tbody>
       </table>
       </div>
-      <div className="hidden justify-center pt-10 text-center text-sm print:flex">
-        <div className="w-72 border-t border-stone-500 pt-1">{ASSINATURA}</div>
-      </div>
+      <Assinatura aprovado={aprovado} className="hidden print:flex" />
 
       {editavel && (
         <div className="flex flex-wrap items-end gap-3 print:hidden">

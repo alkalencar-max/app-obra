@@ -10,9 +10,11 @@ type Cotacao = {
   titulo: string;
   data: string;
   status: "aberta" | "pedido" | "cancelada";
+  aprovado_em?: string | null;
   cotacao_propostas: { id: string }[];
-  pedidos: { total: number; status: string; fornecedores: { nome: string } | null }[] | { total: number; status: string; fornecedores: { nome: string } | null } | null;
+  pedidos: Ped[] | Ped | null;
 };
+type Ped = { total: number; status: string; aprovado_em?: string | null; fornecedores: { nome: string } | null };
 
 const SITUACAO: Record<string, { nome: string; cor: string }> = {
   aberta: { nome: "Cotando", cor: "bg-amber-100 text-amber-800" },
@@ -25,13 +27,13 @@ const SITUACAO: Record<string, { nome: string; cor: string }> = {
 export default async function Compras({ params, searchParams }: PageProps<"/obras/[id]/compras">) {
   const { id } = await params;
   const { nova, excluida } = await searchParams;
-  const { supabase, empresaId } = await exigirEmpresa();
+  const { supabase, empresaId, pode } = await exigirEmpresa();
   await garantirApropriacoes(supabase, empresaId, id);
 
   const [{ data }, { data: ultima }, { data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: etapasOrc }] = await Promise.all([
     supabase
       .from("cotacoes")
-      .select("id, numero, titulo, data, status, cotacao_propostas(id), pedidos(total, status, fornecedores(nome))")
+      .select("*, cotacao_propostas(id), pedidos(*, fornecedores(nome))")
       .eq("obra_id", id)
       .order("numero", { ascending: false }),
     supabase.from("cotacoes").select("numero").order("numero", { ascending: false }).limit(1).maybeSingle(),
@@ -57,7 +59,7 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
   return (
     <div className="space-y-6">
       {excluida && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">Ordem de compra nº {String(excluida)} excluída.</p>}
-      {abrirForm ? (
+      {!pode("compras") ? null : abrirForm ? (
         <NovaCotacao
           obraId={id}
           proximoNumero={(ultima?.numero ?? 0) + 1}
@@ -88,6 +90,8 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
               {cotacoes.map((c) => {
                 const ped = Array.isArray(c.pedidos) ? c.pedidos[0] : c.pedidos;
                 const sit = SITUACAO[ped?.status ?? c.status];
+                // null = aguardando o administrador (undefined: banco ainda sem aprovação)
+                const aguardando = ped ? ped.aprovado_em === null && ped.status !== "cancelado" : c.aprovado_em === null && c.status !== "cancelada";
                 return (
                   <tr key={c.id}>
                     <td className="whitespace-nowrap font-medium">
@@ -97,7 +101,10 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
                     </td>
                     <td className="whitespace-nowrap">{dataBr(c.data)}</td>
                     <td>{c.titulo}</td>
-                    <td><span className={`rounded px-2 py-0.5 text-xs ${sit.cor}`}>{sit.nome}</span></td>
+                    <td className="whitespace-nowrap">
+                      <span className={`rounded px-2 py-0.5 text-xs ${sit.cor}`}>{sit.nome}</span>
+                      {aguardando && <span className="ml-1 rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">aguardando aprovação</span>}
+                    </td>
                     <td>{ped?.fornecedores?.nome ?? <span className="text-xs text-stone-500">{c.cotacao_propostas.length} cotando</span>}</td>
                     <td className="text-right tabular-nums">{ped ? reais(ped.total) : ""}</td>
                   </tr>

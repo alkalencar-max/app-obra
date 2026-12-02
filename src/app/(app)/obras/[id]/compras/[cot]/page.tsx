@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { FaixaAprovacao } from "@/components/aprovacao";
 import { cancelarCotacao, excluirItemCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
 import { BotaoImprimir } from "./imprimir";
 import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
@@ -19,11 +20,12 @@ export async function generateMetadata({ params }: PageProps<"/obras/[id]/compra
 
 export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
   const { id, cot } = await params;
-  const { supabase, empresaNome, empresaId } = await exigirEmpresa();
+  const { supabase, empresaNome, empresaId, admin } = await exigirEmpresa();
 
+  // "*" traz aprovado_em quando o banco já tem a aprovação (sem quebrar antes do SQL novo).
   const { data: cotacao } = await supabase
     .from("cotacoes")
-    .select("id, numero, titulo, data, obs, status, apropriacao_id, grupo_id, obras(nome), apropriacoes(nome, etapas(nome)), grupos(nome), pedidos(id, status, proposta_id)")
+    .select("*, obras(nome), apropriacoes(nome, etapas(nome)), grupos(nome), pedidos(id, status, proposta_id)")
     .eq("id", cot)
     .eq("obra_id", id)
     .maybeSingle();
@@ -72,6 +74,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   const etapaTipo = { etapa: apr?.etapas?.nome ?? apr?.nome ?? null, tipo: (cotacao.grupos as unknown as { nome: string } | null)?.nome ?? null };
 
   const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
+  const aprovadoEm = (cotacao as { aprovado_em?: string | null }).aprovado_em;
 
   return (
     <div className="space-y-4">
@@ -88,6 +91,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
           )}
         </div>
       </div>
+
+      <FaixaAprovacao tabela="cotacoes" id={cot} obraId={id} aprovadoEm={aprovadoEm} admin={admin} />
 
       <EditarOrdem obraId={id} cotacaoId={cot} numero={cotacao.numero} titulo={cotacao.titulo} vinculos={vinculos} />
 
@@ -149,7 +154,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} />
+      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} aprovado={aprovadoEm !== null} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
