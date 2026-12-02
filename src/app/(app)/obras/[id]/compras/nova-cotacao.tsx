@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { criarCotacao, type Estado } from "./acoes";
 
 type Opcao = { id: string; nome: string };
@@ -25,6 +25,7 @@ export function NovaCotacao({
   orcamento?: EtapaOrc[];
 }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(criarCotacao.bind(null, obraId), {});
+  const [, iniciar] = useTransition();
   const [itens, setItens] = useState<Item[]>([vazio(), vazio(), vazio()]);
   const muda = (i: number, campo: keyof Item, v: string) => setItens((l) => l.map((it, n) => (n === i ? { ...it, [campo]: v } : it)));
   const materiais = grupos.find((g) => g.nome === "MATERIAIS")?.id ?? "";
@@ -64,8 +65,15 @@ export function NovaCotacao({
     }
   }
 
+  // Envia sem deixar o React limpar o formulário: se der algum erro, nada do que foi digitado se perde.
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const dados = new FormData(e.currentTarget);
+    iniciar(() => acao(dados));
+  }
+
   return (
-    <form action={acao} className="cartao space-y-4">
+    <form action={acao} onSubmit={enviar} className="cartao space-y-4">
       <h2 className="font-semibold">Nova cotação</h2>
       <div className="grid gap-3 sm:grid-cols-6">
         <div>
@@ -158,7 +166,7 @@ export function NovaCotacao({
         <p className="mt-1 text-xs text-stone-500">Dá para incluir mais fornecedores depois, no mapa de cotações.</p>
       </div>
 
-      {estado.erro && <p className="text-sm text-red-600">{estado.erro}</p>}
+      {estado.erro && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">{estado.erro}</p>}
       <button className="botao" disabled={salvando}>{salvando ? "Criando..." : "Criar cotação"}</button>
     </form>
   );
