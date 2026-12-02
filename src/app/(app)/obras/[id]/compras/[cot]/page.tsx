@@ -66,7 +66,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
   return (
     <div className="space-y-4">
       <CabecalhoLogos logos={logos} />
-      <div className="flex flex-wrap items-start justify-end gap-3 print:hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+        <Link href={`/obras/${id}/compras`} className="botao-secundario">← Voltar para cotações e pedidos</Link>
         <div className="flex gap-2 print:hidden">
           {temPedido && <Link href={`/obras/${id}/compras/${cot}/pedido`} className="botao">Ver pedido PED{cotacao.numero}</Link>}
           <BotaoImprimir />

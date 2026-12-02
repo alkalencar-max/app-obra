@@ -69,6 +69,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
       {novo && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">Pedido gerado. As parcelas já estão no financeiro como a pagar.</p>}
 
       <div className="flex flex-wrap justify-end gap-2 print:hidden">
+        <Link href={`/obras/${id}/compras`} className="botao-secundario mr-auto">← Voltar para cotações e pedidos</Link>
         <Link href={`/obras/${id}/compras/${cot}`} className="botao-secundario">Ver mapa de cotações</Link>
         <BotaoImprimir rotulo="Imprimir / salvar PDF" />
       </div>
