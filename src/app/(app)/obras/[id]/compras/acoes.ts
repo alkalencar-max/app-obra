@@ -41,7 +41,7 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
       orcamento_item_id: i.orcamento_item_id || null,
     }))
     .filter((i) => i.descricao);
-  if (validos.length === 0) return { erro: "Inclua pelo menos um item." };
+  if (validos.length === 0) return { erro: "Inclua pelo menos um item: digite a descrição em Itens, ou marque os itens do orçamento." };
   const semQtde = validos.filter((i) => !(i.quantidade > 0)).map((i) => i.descricao);
   if (semQtde.length) return { erro: `Falta a quantidade (maior que zero) em: ${semQtde.join(", ")}.` };
 

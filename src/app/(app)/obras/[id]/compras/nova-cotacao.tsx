@@ -52,11 +52,14 @@ export function NovaCotacao({
   }
 
   // Puxa os itens marcados do orçamento para a cotação e sugere a apropriação ligada à mesma etapa.
-  function puxar() {
-    if (!etapaSel) return;
-    const novos = etapaSel.itens
+  const itensMarcados = (): Item[] =>
+    (etapaSel?.itens ?? [])
       .filter((i) => marcados.includes(i.id))
       .map((i) => ({ descricao: i.descricao.toUpperCase(), quantidade: i.quantidade.toLocaleString("pt-BR", { useGrouping: false }), unidade: (i.unidade ?? "").toUpperCase(), orcamento_item_id: i.id }));
+
+  function puxar() {
+    if (!etapaSel) return;
+    const novos = itensMarcados();
     setItens((l) => [...l.filter((x) => x.descricao.trim()), ...novos]);
     setMarcados([]);
     if (!apropriacao) {
@@ -69,6 +72,11 @@ export function NovaCotacao({
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const dados = new FormData(e.currentTarget);
+    // Itens marcados no "Puxar itens do orçamento" entram na cotação mesmo sem clicar em "Incluir".
+    if (marcados.length) {
+      dados.set("itens", JSON.stringify([...itens.filter((x) => x.descricao.trim()), ...itensMarcados()]));
+      puxar();
+    }
     iniciar(() => acao(dados));
   }
 
