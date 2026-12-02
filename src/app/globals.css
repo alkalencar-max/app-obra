@@ -38,7 +38,7 @@
     @apply text-[11px] font-semibold uppercase tracking-wide text-stone-500;
   }
   .kpi > p:nth-child(2) {
-    @apply text-lg font-bold tabular-nums text-stone-900 sm:text-xl;
+    @apply text-[15px] font-bold tabular-nums tracking-tight break-words text-stone-900 sm:text-xl sm:tracking-normal;
   }
   /* O número principal da tela: fundo escuro e valor em amarelo. */
   .kpi-forte {

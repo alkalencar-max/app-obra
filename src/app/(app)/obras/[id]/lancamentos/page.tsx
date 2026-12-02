@@ -55,6 +55,27 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
     : { data: [] };
   const linkComprovante = new Map((assinados ?? []).flatMap((a) => (a.path && a.signedUrl ? [[a.path, a.signedUrl] as const] : [])));
 
+  const acoes = (l: Linha) => (
+    <>
+      {l.comprovante_path && linkComprovante.get(l.comprovante_path) && (
+        <a href={linkComprovante.get(l.comprovante_path)} target="_blank" rel="noreferrer" className="mr-2 text-xs text-amber-700 underline" title="Ver comprovante">
+          📎 comprovante
+        </a>
+      )}
+      {l.status === "a_pagar" && (
+        <form action={marcarPago.bind(null, id)} className="inline">
+          <input type="hidden" name="id" value={l.id} />
+          <button className="mr-2 text-xs text-emerald-700 underline">marcar pago</button>
+        </form>
+      )}
+      <Link href={`/obras/${id}/lancamentos/${l.id}`} className="mr-2 text-xs text-amber-700 underline">editar</Link>
+      <form action={excluirLancamento.bind(null, id)} className="inline">
+        <input type="hidden" name="id" value={l.id} />
+        <button className="text-xs text-stone-400 hover:text-red-600" title="Excluir lançamento">excluir</button>
+      </form>
+    </>
+  );
+
   return (
     <div className="space-y-6">
       <FormLancamento
@@ -86,7 +107,25 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             {linhas.length} lançamentos · <span className="font-semibold">{reais(total)}</span>
           </p>
         </form>
-        <table className="tabela">
+        {/* No celular: um cartão por lançamento, sem rolar para o lado. No computador e no papel, a tabela de sempre. */}
+        <ul className="divide-y divide-stone-200 border-y border-stone-200 sm:hidden print:hidden">
+          {linhas.map((l) => (
+            <li key={l.id} className={`space-y-0.5 px-1 py-2 text-sm ${l.status === "a_pagar" ? "bg-amber-50" : ""}`}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-stone-500">{dataBr(l.data)}{l.medicoes ? ` · ${bm(l.medicoes.numero)}` : ""}{l.status === "a_pagar" ? " · a pagar" : ""}</span>
+                <span className="font-semibold tabular-nums">{reais(l.valor)}</span>
+              </div>
+              <p className="font-medium">{l.descricao}</p>
+              {l.fornecedores?.nome && <p className="text-stone-600">{l.fornecedores.nome}</p>}
+              <p className="text-xs text-stone-500">{[l.apropriacoes?.nome, l.grupos?.nome].filter(Boolean).join(" · ")}</p>
+              {l.obs && <p className="text-xs text-stone-500">{l.obs}</p>}
+              <div className="pt-1">
+                {acoes(l)}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="tabela hidden sm:table print:table">
           <thead>
             <tr>
               <th>Data</th>
@@ -113,22 +152,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
                 <td className="text-xs">{l.grupos?.nome}</td>
                 <td>{bm(l.medicoes?.numero)}</td>
                 <td className="whitespace-nowrap text-right">
-                  {l.comprovante_path && linkComprovante.get(l.comprovante_path) && (
-                    <a href={linkComprovante.get(l.comprovante_path)} target="_blank" rel="noreferrer" className="mr-2 text-xs text-amber-700 underline" title="Ver comprovante">
-                      📎 comprovante
-                    </a>
-                  )}
-                  {l.status === "a_pagar" && (
-                    <form action={marcarPago.bind(null, id)} className="inline">
-                      <input type="hidden" name="id" value={l.id} />
-                      <button className="mr-2 text-xs text-emerald-700 underline">marcar pago</button>
-                    </form>
-                  )}
-                  <Link href={`/obras/${id}/lancamentos/${l.id}`} className="mr-2 text-xs text-amber-700 underline">editar</Link>
-                  <form action={excluirLancamento.bind(null, id)} className="inline">
-                    <input type="hidden" name="id" value={l.id} />
-                    <button className="text-xs text-stone-400 hover:text-red-600" title="Excluir lançamento">excluir</button>
-                  </form>
+                  {acoes(l)}
                 </td>
               </tr>
             ))}

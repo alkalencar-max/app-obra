@@ -2,9 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 export function Abas({ id }: { id: string }) {
   const caminho = usePathname();
+  const barra = useRef<HTMLElement>(null);
+  // No celular as abas rolam para o lado: deixa a aba aberta sempre à vista.
+  useEffect(() => {
+    const ativa = barra.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (ativa && barra.current && barra.current.scrollWidth > barra.current.clientWidth) {
+      barra.current.scrollLeft = ativa.offsetLeft - (barra.current.clientWidth - ativa.offsetWidth) / 2;
+    }
+  }, [caminho]);
   const abas = [
     { href: `/obras/${id}`, nome: "Dashboard" },
     { href: `/obras/${id}/orcamento`, nome: "Orçamento" },
@@ -16,13 +25,15 @@ export function Abas({ id }: { id: string }) {
     { href: `/obras/${id}/relatorio`, nome: "Relatório" },
     { href: `/obras/${id}/apropriacoes`, nome: "Etapas e apropriações" },
   ];
+  const ativa = (href: string) => (href === `/obras/${id}` ? caminho === href : caminho.startsWith(href));
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b-4 border-amber-500 bg-stone-900 px-2 pt-2 text-sm print:hidden">
+    <nav ref={barra} className="relative flex gap-1 overflow-x-auto border-b-4 border-amber-500 bg-stone-900 px-2 pt-2 text-sm print:hidden">
       {abas.map((a) => (
         <Link
           key={a.href}
           href={a.href}
-          className={`whitespace-nowrap rounded-t-lg px-3 py-2 ${(a.href === `/obras/${id}` ? caminho === a.href : caminho.startsWith(a.href)) ? "bg-amber-500 font-semibold text-stone-950" : "text-stone-300 hover:bg-stone-700 hover:text-white"}`}
+          aria-current={ativa(a.href) ? "page" : undefined}
+          className={`whitespace-nowrap rounded-t-lg px-3 py-2 ${ativa(a.href) ? "bg-amber-500 font-semibold text-stone-950" : "text-stone-300 hover:bg-stone-700 hover:text-white"}`}
         >
           {a.nome}
         </Link>

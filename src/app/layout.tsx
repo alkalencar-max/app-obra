@@ -7,7 +7,7 @@ const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "App Obra",
   description: "Gestão de custos de obras: orçamento, cronograma, lançamentos e dashboard.",
-  appleWebApp: { title: "App Obra", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "App Obra", statusBarStyle: "black-translucent" },
 };
 
 // viewportFit "cover" + safe-area no CSS: no iPhone a barra escura vai até o topo, sem faixa branca.
