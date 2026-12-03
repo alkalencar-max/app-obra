@@ -1,13 +1,17 @@
 "use client";
 
 import { useActionState, useState, useTransition, type FormEvent } from "react";
+import { itemParecido } from "@/lib/extrair-itens";
+import type { TipoItem } from "@/lib/orcamento";
 import { criarCotacao, type Estado } from "./acoes";
+import { ImportarItens, TIPOS_ITEM, type LoteImportado } from "./importar-itens";
 
 type Opcao = { id: string; nome: string };
-type Item = { descricao: string; quantidade: string; unidade: string; orcamento_item_id?: string };
+type PrecoImportado = { valor: string; descricao: string; quantidade: string };
+type Item = { descricao: string; quantidade: string; unidade: string; tipo: TipoItem; orcamento_item_id?: string; precos?: Record<string, PrecoImportado> };
 export type EtapaOrc = { id: string; nome: string; itens: { id: string; descricao: string; quantidade: number; unidade: string | null; tipo: string }[] };
 
-const vazio = (): Item => ({ descricao: "", quantidade: "", unidade: "" });
+const vazio = (): Item => ({ descricao: "", quantidade: "", unidade: "", tipo: "material" });
 
 export function NovaCotacao({
   obraId,
@@ -55,7 +59,7 @@ export function NovaCotacao({
   const itensMarcados = (): Item[] =>
     (etapaSel?.itens ?? [])
       .filter((i) => marcados.includes(i.id))
-      .map((i) => ({ descricao: i.descricao.toUpperCase(), quantidade: i.quantidade.toLocaleString("pt-BR", { useGrouping: false }), unidade: (i.unidade ?? "").toUpperCase(), orcamento_item_id: i.id }));
+      .map((i) => ({ descricao: i.descricao.toUpperCase(), quantidade: i.quantidade.toLocaleString("pt-BR", { useGrouping: false }), unidade: (i.unidade ?? "").toUpperCase(), tipo: (TIPOS_ITEM.some((t) => t.id === i.tipo) ? i.tipo : "material") as TipoItem, orcamento_item_id: i.id }));
 
   function puxar() {
     if (!etapaSel) return;
@@ -67,6 +71,28 @@ export function NovaCotacao({
       if (sugestao) setApropriacao(sugestao.id);
     }
   }
+
+  // Itens lidos dos arquivos/prints. Preço de fornecedor de um item que já está na lista entra nele (não duplica).
+  function incluirImportados(lotes: LoteImportado[]) {
+    setItens((atual) => {
+      const lista = atual.filter((x) => x.descricao.trim()).map((x) => ({ ...x, precos: { ...x.precos } }));
+      for (const lote of lotes) {
+        for (const i of lote.itens) {
+          const preco = lote.fornecedor && i.preco.trim() ? { [lote.fornecedor]: { valor: i.preco, descricao: i.descricao, quantidade: i.quantidade } } : {};
+          const igual = lote.fornecedor ? itemParecido(i.descricao, lista.map((x, n) => ({ ...x, id: String(n) }))) : null;
+          if (igual && !lista[Number(igual.id)].precos?.[lote.fornecedor]) {
+            const alvo = lista[Number(igual.id)];
+            alvo.precos = { ...alvo.precos, ...preco };
+            if (!alvo.quantidade.trim()) alvo.quantidade = i.quantidade;
+          } else {
+            lista.push({ descricao: i.descricao.toUpperCase(), quantidade: i.quantidade, unidade: i.unidade.toUpperCase(), tipo: i.tipo, precos: preco });
+          }
+        }
+      }
+      return lista.length ? lista : [vazio()];
+    });
+  }
+  const comPreco = [...new Set(itens.flatMap((i) => Object.keys(i.precos ?? {})))];
 
   // Envia sem deixar o React limpar o formulário: se der algum erro, nada do que foi digitado se perde.
   function enviar(e: FormEvent<HTMLFormElement>) {
@@ -149,14 +175,19 @@ export function NovaCotacao({
         </div>
       )}
 
+      <ImportarItens onIncluir={incluirImportados} />
+
       <div>
         <p className="rotulo">Itens</p>
         <div className="space-y-2">
           {itens.map((it, i) => (
-            <div key={i} className="grid grid-cols-[1fr_5.5rem_4.5rem_2rem] gap-2">
+            <div key={i} className="grid grid-cols-[1fr_5.5rem_4.5rem_2rem] gap-2 sm:grid-cols-[1fr_5.5rem_4.5rem_8rem_2rem]">
               <input className="campo" placeholder="Descrição (ex.: CIMENTO VOTORAN 50KG)" value={it.descricao} onChange={(e) => muda(i, "descricao", e.target.value)} aria-label="Descrição" />
               <input className="campo" placeholder="Qtde" inputMode="decimal" value={it.quantidade} onChange={(e) => muda(i, "quantidade", e.target.value)} aria-label="Quantidade" />
               <input className="campo" placeholder="Un" value={it.unidade} onChange={(e) => muda(i, "unidade", e.target.value)} aria-label="Unidade" />
+              <select className="campo col-span-3 sm:col-span-1" value={it.tipo} onChange={(e) => muda(i, "tipo", e.target.value)} aria-label="Categoria">
+                {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </select>
               <button type="button" className="text-stone-400 hover:text-red-600" title="Remover item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((_, n) => n !== i) : l))}>
                 ×
               </button>
@@ -167,6 +198,7 @@ export function NovaCotacao({
           + item
         </button>
         <input type="hidden" name="itens" value={JSON.stringify(itens)} />
+        {comPreco.length > 0 && <p className="mt-1 text-xs text-emerald-700">Preços lidos de {comPreco.join(", ")} já entram no mapa de cotações.</p>}
       </div>
 
       <div>

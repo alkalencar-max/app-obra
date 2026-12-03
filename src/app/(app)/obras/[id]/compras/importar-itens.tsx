@@ -1,0 +1,213 @@
+"use client";
+
+import { useState } from "react";
+import { extrairItens, itemParecido, type ItemLido } from "@/lib/extrair-itens";
+import { lerTextoLocal, reduzirFoto } from "@/lib/ler-comprovante-local";
+import type { TipoItem } from "@/lib/orcamento";
+import { lerListaItens } from "./ler-lista";
+
+export const TIPOS_ITEM: { id: TipoItem; nome: string }[] = [
+  { id: "material", nome: "Material" },
+  { id: "servico", nome: "Serviço" },
+  { id: "equipamento", nome: "Equipamento" },
+];
+
+// Item lido do arquivo, já revisado pelo usuário. vinculo: id de um item que já está na cotação ("" = item novo).
+export type ItemRevisado = { descricao: string; quantidade: string; unidade: string; tipo: TipoItem; preco: string; vinculo: string };
+export type LoteImportado = { fornecedor: string; itens: ItemRevisado[] };
+
+type Linha = ItemRevisado & { incluir: boolean };
+type Lote = { arquivo: string; fornecedor: string; itens: Linha[] };
+
+const br = (v: number | null) => (v == null ? "" : v.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }));
+
+async function lerArquivo(arquivo: File): Promise<{ fornecedor: string | null; itens: ItemLido[]; erro?: string }> {
+  const dados = new FormData();
+  dados.append("arquivo", await reduzirFoto(arquivo));
+  const r = await lerListaItens(dados);
+  if (r.erro) return { fornecedor: null, itens: [], erro: r.erro };
+  if (!r.semIA) return { fornecedor: r.fornecedor ?? null, itens: r.itens ?? [] };
+  // Sem IA: lê o texto no navegador (PDF direto, foto/print com OCR) e monta os itens.
+  return { fornecedor: null, itens: extrairItens(await lerTextoLocal(arquivo, 10)) };
+}
+
+// Upload de cotação de fornecedor (PDF/foto) ou print do WhatsApp com a lista da obra: lê os itens,
+// o usuário revisa, escolhe a categoria de cada um e inclui. existentes: itens que já estão na cotação
+// (os lidos são encaixados neles para lançar o preço do fornecedor na coluna certa).
+export function ImportarItens({
+  existentes,
+  onIncluir,
+  aberto = false,
+}: {
+  existentes?: { id: string; descricao: string }[];
+  onIncluir: (lotes: LoteImportado[]) => Promise<string | void> | string | void;
+  aberto?: boolean;
+}) {
+  const [lotes, setLotes] = useState<Lote[]>([]);
+  const [lendo, setLendo] = useState("");
+  const [colado, setColado] = useState("");
+  const [erro, setErro] = useState("");
+  const [incluindo, setIncluindo] = useState(false);
+
+  const paraLinhas = (itens: ItemLido[]): Linha[] =>
+    itens.map((i) => ({
+      descricao: i.descricao,
+      quantidade: br(i.quantidade),
+      unidade: i.unidade ?? "",
+      tipo: i.tipo,
+      preco: br(i.valor_unitario),
+      vinculo: existentes ? (itemParecido(i.descricao, existentes)?.id ?? "") : "",
+      incluir: true,
+    }));
+
+  async function escolher(arquivos: FileList | null) {
+    if (!arquivos?.length) return;
+    setErro("");
+    const novos: Lote[] = [];
+    const falhas: string[] = [];
+    for (const [n, arquivo] of [...arquivos].entries()) {
+      setLendo(arquivos.length > 1 ? `Lendo ${n + 1} de ${arquivos.length}: ${arquivo.name}...` : `Lendo ${arquivo.name}...`);
+      try {
+        const r = await lerArquivo(arquivo);
+        if (r.erro) falhas.push(`${arquivo.name}: ${r.erro}`);
+        else if (!r.itens.length) falhas.push(`${arquivo.name}: não achei itens.`);
+        else novos.push({ arquivo: arquivo.name, fornecedor: r.fornecedor ?? "", itens: paraLinhas(r.itens) });
+      } catch (e) {
+        console.error("importar itens", e);
+        falhas.push(`${arquivo.name}: a leitura falhou.`);
+      }
+    }
+    setLendo("");
+    setLotes((l) => [...l, ...novos]);
+    if (falhas.length) setErro(falhas.join(" "));
+  }
+
+  function lerColado() {
+    const itens = extrairItens(colado);
+    if (!itens.length) return setErro("Não achei itens no texto colado.");
+    setErro("");
+    setLotes((l) => [...l, { arquivo: "texto colado", fornecedor: "", itens: paraLinhas(itens) }]);
+    setColado("");
+  }
+
+  const muda = (lote: number, item: number, campo: keyof Linha, v: string | boolean) =>
+    setLotes((ls) => ls.map((l, a) => (a !== lote ? l : { ...l, itens: l.itens.map((it, b) => (b === item ? { ...it, [campo]: v } : it)) })));
+  const mudaLote = (lote: number, campo: "fornecedor", v: string) => setLotes((ls) => ls.map((l, a) => (a === lote ? { ...l, [campo]: v } : l)));
+  const todosTipo = (lote: number, tipo: TipoItem) =>
+    setLotes((ls) => ls.map((l, a) => (a !== lote ? l : { ...l, itens: l.itens.map((it) => (it.incluir ? { ...it, tipo } : it)) })));
+
+  const marcados = lotes.reduce((s, l) => s + l.itens.filter((i) => i.incluir && i.descricao.trim()).length, 0);
+
+  async function incluir() {
+    setIncluindo(true);
+    setErro("");
+    try {
+      const r = await onIncluir(
+        lotes
+          .map((l) => ({ fornecedor: l.fornecedor.trim().toUpperCase(), itens: l.itens.filter((i) => i.incluir && i.descricao.trim()).map(({ incluir: _, ...i }) => i) }))
+          .filter((l) => l.itens.length),
+      );
+      if (r) setErro(r);
+      else setLotes([]);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+    } finally {
+      setIncluindo(false);
+    }
+  }
+
+  return (
+    <details className="rounded-md border border-dashed border-amber-400 bg-amber-50/40 p-3 print:hidden" open={aberto || lotes.length > 0 || undefined}>
+      <summary className="cursor-pointer text-sm font-semibold">Importar itens de arquivo ou print (cotação do fornecedor, lista do WhatsApp)</summary>
+      <div className="mt-2 space-y-3">
+        <p className="text-xs text-stone-600">
+          Envie o PDF ou a foto da cotação do fornecedor, ou prints da conversa do WhatsApp com a lista de materiais. Os itens são lidos sozinhos; você só confere e escolhe a categoria de cada um.
+          {existentes ? " Se a cotação tiver preços, informe o fornecedor e os preços já entram na coluna dele no mapa." : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="botao-secundario cursor-pointer">
+            Escolher arquivos ou prints
+            <input type="file" accept="application/pdf,image/*" multiple className="hidden" disabled={!!lendo} onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
+          </label>
+          {lendo && <span className="text-sm text-amber-700">{lendo}</span>}
+        </div>
+        <details>
+          <summary className="cursor-pointer text-xs text-amber-700 underline">ou cole o texto da conversa / lista</summary>
+          <textarea className="campo mt-1 text-sm" rows={4} value={colado} onChange={(e) => setColado(e.target.value)} placeholder={"10 sacos de cimento\n20 m tubo esgoto 100mm\nlocação betoneira 2 dias"} />
+          <button type="button" className="botao-secundario mt-1 py-1 text-xs" disabled={!colado.trim()} onClick={lerColado}>Ler itens do texto</button>
+        </details>
+
+        {lotes.map((lote, a) => {
+          const temPreco = lote.itens.some((i) => i.preco.trim());
+          return (
+            <div key={a} className="space-y-2 rounded-md border border-stone-200 bg-white p-2">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <p className="text-xs text-stone-500">{lote.arquivo} · {lote.itens.length} {lote.itens.length === 1 ? "item" : "itens"}</p>
+                <button type="button" className="text-xs text-stone-400 hover:text-red-600" onClick={() => setLotes((ls) => ls.filter((_, n) => n !== a))}>descartar</button>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="rotulo">Fornecedor {temPreco ? "(para lançar os preços)" : "(se for cotação de fornecedor)"}</label>
+                  <input className="campo w-64 !py-1 uppercase" list="fornecedores-cot" autoComplete="off" value={lote.fornecedor} onChange={(e) => mudaLote(a, "fornecedor", e.target.value)} placeholder="deixe vazio se for lista da obra" />
+                </div>
+                <div className="flex flex-wrap items-center gap-1 text-xs text-stone-600">
+                  Marcar todos como:
+                  {TIPOS_ITEM.map((t) => (
+                    <button key={t.id} type="button" className="rounded border border-stone-300 px-2 py-0.5 hover:border-amber-500" onClick={() => todosTipo(a, t.id)}>{t.nome}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-stone-500">
+                      <th className="w-6"></th>
+                      <th>Descrição</th>
+                      <th className="w-20">Qtde</th>
+                      <th className="w-16">Un</th>
+                      <th className="w-32">Categoria</th>
+                      <th className="w-24">R$ unit</th>
+                      {existentes && existentes.length > 0 && <th className="w-48">Item da cotação</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lote.itens.map((it, b) => (
+                      <tr key={b} className={it.incluir ? "" : "opacity-40"}>
+                        <td><input type="checkbox" checked={it.incluir} onChange={(e) => muda(a, b, "incluir", e.target.checked)} aria-label="Incluir item" /></td>
+                        <td><input className="campo !py-0.5" value={it.descricao} onChange={(e) => muda(a, b, "descricao", e.target.value)} aria-label="Descrição" /></td>
+                        <td><input className={`campo !py-0.5 text-right ${it.incluir && !it.vinculo && !it.quantidade.trim() ? "!border-red-400" : ""}`} inputMode="decimal" value={it.quantidade} onChange={(e) => muda(a, b, "quantidade", e.target.value)} aria-label="Quantidade" placeholder="qtd" /></td>
+                        <td><input className="campo !py-0.5 uppercase" value={it.unidade} onChange={(e) => muda(a, b, "unidade", e.target.value)} aria-label="Unidade" /></td>
+                        <td>
+                          <select className="campo !py-0.5" value={it.tipo} onChange={(e) => muda(a, b, "tipo", e.target.value)} aria-label="Categoria">
+                            {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                          </select>
+                        </td>
+                        <td><input className="campo !py-0.5 text-right" inputMode="decimal" value={it.preco} onChange={(e) => muda(a, b, "preco", e.target.value)} aria-label="Preço unitário" placeholder="—" /></td>
+                        {existentes && existentes.length > 0 && (
+                          <td>
+                            <select className="campo !py-0.5 text-xs" value={it.vinculo} onChange={(e) => muda(a, b, "vinculo", e.target.value)} aria-label="Item da cotação">
+                              <option value="">+ item novo</option>
+                              {existentes.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}
+                            </select>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {temPreco && !lote.fornecedor.trim() && <p className="text-xs text-amber-700">Há preços nesta lista: informe o fornecedor para lançá-los no mapa (sem fornecedor, só os itens entram).</p>}
+            </div>
+          );
+        })}
+
+        {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
+        {lotes.length > 0 && (
+          <button type="button" className="botao" disabled={!marcados || incluindo} onClick={incluir}>
+            {incluindo ? "Incluindo..." : `Incluir ${marcados} ${marcados === 1 ? "item" : "itens"} na cotação`}
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}

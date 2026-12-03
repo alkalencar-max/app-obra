@@ -1,0 +1,95 @@
+"use server";
+
+import Anthropic from "@anthropic-ai/sdk";
+import { exigirEmpresa } from "@/lib/sessao";
+import type { ItemLido } from "@/lib/extrair-itens";
+
+export type LeituraLista = {
+  erro?: string;
+  // true quando não há chave da IA: o navegador lê o arquivo de graça (texto do PDF ou OCR).
+  semIA?: boolean;
+  fornecedor?: string | null;
+  itens?: ItemLido[];
+};
+
+const TIPOS: Record<string, "image/jpeg" | "image/png" | "image/webp"> = {
+  "image/jpeg": "image/jpeg",
+  "image/png": "image/png",
+  "image/webp": "image/webp",
+};
+
+const ESQUEMA = {
+  type: "object",
+  properties: {
+    fornecedor: { type: ["string", "null"], description: "Nome da empresa que fez a cotação/orçamento, se for uma cotação de fornecedor. null em lista de pedido da obra (WhatsApp)." },
+    itens: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          descricao: { type: "string", description: "Descrição do item, como aparece, sem quantidade nem preço" },
+          quantidade: { type: ["number", "null"], description: "Quantidade pedida/cotada" },
+          unidade: { type: ["string", "null"], description: "Unidade abreviada em maiúsculas: UN, SC, M, M², M³, KG, L, CX, BR, RL, PC, VB, DIA, MES, H..." },
+          valor_unitario: { type: ["number", "null"], description: "Preço unitário em reais, se houver" },
+          tipo: { type: "string", enum: ["material", "servico", "equipamento"], description: "material, servico (mão de obra, empreitada, frete de serviço) ou equipamento (locação/aluguel de máquina, andaime, caçamba)" },
+        },
+        required: ["descricao", "quantidade", "unidade", "valor_unitario", "tipo"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["fornecedor", "itens"],
+  additionalProperties: false,
+} as const;
+
+// Lê a lista de itens de uma cotação de fornecedor (PDF/foto) ou de um print do WhatsApp com o Claude.
+// Sem chave da IA, devolve semIA e a leitura é feita no navegador.
+export async function lerListaItens(form: FormData): Promise<LeituraLista> {
+  await exigirEmpresa();
+  const arquivo = form.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0) return { erro: "Escolha o PDF, a foto ou o print." };
+  const ehPdf = arquivo.type === "application/pdf";
+  if (!ehPdf && !TIPOS[arquivo.type]) return { erro: "Envie um PDF ou uma imagem (JPG/PNG)." };
+  if (!process.env.ANTHROPIC_API_KEY) return { semIA: true };
+
+  const bytes = Buffer.from(await arquivo.arrayBuffer()).toString("base64");
+  const anexo: Anthropic.Beta.BetaContentBlockParam = ehPdf
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: bytes } }
+    : { type: "image", source: { type: "base64", media_type: TIPOS[arquivo.type], data: bytes } };
+
+  try {
+    const client = new Anthropic();
+    const resposta = await client.beta.messages.create({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } },
+      messages: [
+        {
+          role: "user",
+          content: [
+            anexo,
+            {
+              type: "text",
+              text:
+                "Este arquivo é de uma obra no Brasil: ou a cotação/orçamento de um fornecedor, ou o print de uma conversa de WhatsApp com a lista de materiais/serviços que a obra pediu. " +
+                "Liste todos os itens pedidos ou cotados, na ordem. Ignore totais, frete, impostos, saudações e mensagens que não são itens. " +
+                "Classifique cada item como material, servico ou equipamento. Use null no que não aparecer.",
+            },
+          ],
+        },
+      ],
+    });
+    if (resposta.stop_reason === "refusal") return { erro: "Não consegui ler este arquivo. Digite os itens à mão." };
+    const texto = resposta.content.find((b) => b.type === "text");
+    const lido = JSON.parse(texto && texto.type === "text" ? texto.text : "{}") as { fornecedor: string | null; itens: ItemLido[] };
+    return {
+      fornecedor: lido.fornecedor?.trim().toUpperCase() || null,
+      itens: (lido.itens ?? []).map((i) => ({ ...i, descricao: i.descricao.trim().toUpperCase(), unidade: i.unidade?.trim().toUpperCase() || null })),
+    };
+  } catch (e) {
+    console.error("lerListaItens", e);
+    return { semIA: true };
+  }
+}

@@ -7,7 +7,12 @@ import { exigirEmpresa } from "@/lib/sessao";
 
 export type Estado = { erro?: string };
 
-type ItemNovo = { descricao: string; quantidade: string; unidade: string; orcamento_item_id?: string };
+// precos: preço lido da cotação de um fornecedor (importada de arquivo), pelo nome do fornecedor.
+type PrecoImportado = { valor: string; descricao?: string; quantidade?: string };
+type ItemNovo = { descricao: string; quantidade: string; unidade: string; tipo?: string; orcamento_item_id?: string; precos?: Record<string, PrecoImportado> };
+
+const TIPOS_ITEM = ["material", "servico", "equipamento"];
+const tipoItem = (t: string | null | undefined) => (t && TIPOS_ITEM.includes(t) ? t : "material");
 
 async function fornecedorPorNome(supabase: Awaited<ReturnType<typeof exigirEmpresa>>["supabase"], empresaId: string, nome: string) {
   const { data, error } = await supabase
@@ -17,6 +22,29 @@ async function fornecedorPorNome(supabase: Awaited<ReturnType<typeof exigirEmpre
     .single();
   if (error) throw new Error(error.message);
   return data.id as string;
+}
+
+// Preço do fornecedor; guarda a descrição/marca e a quantidade como ele cotou, se forem diferentes do item.
+function linhaPreco(
+  empresaId: string,
+  cotacaoId: string,
+  propostaId: string,
+  itemId: string,
+  valor: number,
+  p: PrecoImportado,
+  item: { descricao: string; quantidade: number },
+) {
+  const desc = p.descricao?.trim().toUpperCase() || null;
+  const qtd = p.quantidade ? valorBr(p.quantidade) : NaN;
+  return {
+    empresa_id: empresaId,
+    cotacao_id: cotacaoId,
+    proposta_id: propostaId,
+    item_id: itemId,
+    valor_unitario: valor,
+    descricao_fornecedor: desc && desc !== item.descricao ? desc : null,
+    quantidade_fornecedor: Number.isFinite(qtd) && qtd > 0 && qtd !== item.quantidade ? qtd : null,
+  };
 }
 
 export async function criarCotacao(obraId: string, _: Estado, form: FormData): Promise<Estado> {
@@ -37,15 +65,21 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
     .map((i) => ({
       descricao: i.descricao.trim().toUpperCase(),
       quantidade: valorBr(i.quantidade),
-      unidade: i.unidade.trim().toUpperCase() || null,
+      unidade: (i.unidade ?? "").trim().toUpperCase() || null,
+      tipo: tipoItem(i.tipo),
       orcamento_item_id: i.orcamento_item_id || null,
+      precos: i.precos ?? {},
     }))
     .filter((i) => i.descricao);
   if (validos.length === 0) return { erro: "Inclua pelo menos um item: digite a descrição em Itens, ou marque os itens do orçamento." };
   const semQtde = validos.filter((i) => !(i.quantidade > 0)).map((i) => i.descricao);
   if (semQtde.length) return { erro: `Falta a quantidade (maior que zero) em: ${semQtde.join(", ")}.` };
 
-  const nomes = [...new Set(form.getAll("fornecedor").map((f) => String(f).trim().toUpperCase()).filter(Boolean))];
+  const nomes = [
+    ...new Set(
+      [...form.getAll("fornecedor").map(String), ...validos.flatMap((i) => Object.keys(i.precos))].map((f) => f.trim().toUpperCase()).filter(Boolean),
+    ),
+  ];
 
   const { data: cot, error } = await supabase
     .from("cotacoes")
@@ -61,9 +95,10 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
     .single();
   if (error) return { erro: error.code === "23505" ? `Já existe a cotação COT${numero}. Use outro número.` : error.message };
 
-  const { error: erroItens } = await supabase
+  const { data: criados, error: erroItens } = await supabase
     .from("cotacao_itens")
-    .insert(validos.map((i, n) => ({ ...i, empresa_id: empresaId, cotacao_id: cot.id, ordem: n + 1 })));
+    .insert(validos.map(({ precos: _, ...i }, n) => ({ ...i, empresa_id: empresaId, cotacao_id: cot.id, ordem: n + 1 })))
+    .select("id, ordem");
   // Se algo der errado depois de criar a cotação, desfaz tudo: assim não sobra uma cotação pela metade
   // travando o número ("Já existe a cotação COTxx") quando você tenta salvar de novo.
   const desfazer = async (erro: string): Promise<Estado> => {
@@ -79,6 +114,22 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
         .from("cotacao_propostas")
         .insert({ empresa_id: empresaId, cotacao_id: cot.id, fornecedor_id: fornecedorId, ordem: n + 1 });
       if (e) return desfazer(e.code === "23505" ? `o fornecedor ${nome} foi digitado duas vezes.` : e.message);
+    }
+    // Preços lidos das cotações importadas entram direto na coluna do fornecedor.
+    const { data: props } = await supabase.from("cotacao_propostas").select("id, fornecedores(nome)").eq("cotacao_id", cot.id);
+    const propostaDe = new Map((props ?? []).map((p) => [(p.fornecedores as unknown as { nome: string } | null)?.nome ?? "", p.id as string]));
+    const precos = validos.flatMap((i, n) => {
+      const itemId = criados?.find((c) => c.ordem === n + 1)?.id;
+      return Object.entries(i.precos).flatMap(([nome, p]) => {
+        const propostaId = propostaDe.get(nome.trim().toUpperCase());
+        const valor = valorBr(p.valor);
+        if (!itemId || !propostaId || !Number.isFinite(valor)) return [];
+        return [linhaPreco(empresaId, cot.id, propostaId, itemId, valor, p, i)];
+      });
+    });
+    if (precos.length) {
+      const { error: e } = await supabase.from("cotacao_precos").insert(precos);
+      if (e) return desfazer(e.message);
     }
   } catch (e) {
     return desfazer(e instanceof Error ? e.message : String(e));
@@ -178,6 +229,7 @@ export async function salvarItemCotacao(obraId: string, cotacaoId: string, form:
     descricao: txt(form, "descricao")?.toUpperCase() ?? "",
     quantidade: valorBr(txt(form, "quantidade")),
     unidade: txt(form, "unidade")?.toUpperCase() ?? null,
+    ...(form.has("tipo") ? { tipo: tipoItem(txt(form, "tipo")) } : {}),
   };
   if (!linha.descricao) throw new Error("Informe a descrição do item.");
   if (!(linha.quantidade > 0)) throw new Error("A quantidade precisa ser maior que zero.");
@@ -195,6 +247,76 @@ export async function excluirItemCotacao(obraId: string, cotacaoId: string, form
   const { supabase } = await exigirEmpresa();
   const { error } = await supabase.from("cotacao_itens").delete().eq("id", String(form.get("id"))).eq("cotacao_id", cotacaoId);
   if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+}
+
+// Itens lidos de arquivos/prints, já revisados, entrando numa cotação aberta.
+// Item com vinculo = já existe na cotação (só lança o preço); sem vinculo = item novo.
+// Com fornecedor, os preços vão para a coluna dele (cria a coluna se ainda não existir).
+export type LoteParaCotacao = {
+  fornecedor: string;
+  itens: { descricao: string; quantidade: string; unidade: string; tipo: string; preco: string; vinculo: string }[];
+};
+export async function importarNaCotacao(obraId: string, cotacaoId: string, lotes: LoteParaCotacao[]): Promise<string | void> {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const { data: atuais, error: erroAtuais } = await supabase.from("cotacao_itens").select("id, descricao, quantidade, ordem").eq("cotacao_id", cotacaoId);
+  if (erroAtuais) return erroAtuais.message;
+  const itens = (atuais ?? []).map((i) => ({ ...i, quantidade: Number(i.quantidade) }));
+  let ordem = Math.max(0, ...itens.map((i) => i.ordem));
+
+  const semQtde = lotes.flatMap((l) => l.itens.filter((i) => !i.vinculo && !(valorBr(i.quantidade) > 0)).map((i) => i.descricao.toUpperCase()));
+  if (semQtde.length) return `Falta a quantidade (maior que zero) em: ${semQtde.join(", ")}.`;
+
+  const { data: props } = await supabase.from("cotacao_propostas").select("id, fornecedores(nome)").eq("cotacao_id", cotacaoId);
+  let nProps = props?.length ?? 0;
+  const propostaDe = new Map((props ?? []).map((p) => [(p.fornecedores as unknown as { nome: string } | null)?.nome ?? "", p.id as string]));
+
+  for (const lote of lotes) {
+    const nome = lote.fornecedor.trim().toUpperCase();
+    let propostaId = nome ? propostaDe.get(nome) : undefined;
+    if (nome && !propostaId) {
+      const fornecedorId = await fornecedorPorNome(supabase, empresaId, nome);
+      const { data, error } = await supabase
+        .from("cotacao_propostas")
+        .insert({ empresa_id: empresaId, cotacao_id: cotacaoId, fornecedor_id: fornecedorId, ordem: ++nProps })
+        .select("id")
+        .single();
+      if (error) return error.message;
+      propostaId = data.id as string;
+      propostaDe.set(nome, propostaId);
+    }
+
+    const precos: ReturnType<typeof linhaPreco>[] = [];
+    for (const i of lote.itens) {
+      let item = itens.find((x) => x.id === i.vinculo);
+      if (!item) {
+        const novo = {
+          descricao: i.descricao.trim().toUpperCase(),
+          quantidade: valorBr(i.quantidade),
+          unidade: i.unidade.trim().toUpperCase() || null,
+          tipo: tipoItem(i.tipo),
+        };
+        const { data, error } = await supabase
+          .from("cotacao_itens")
+          .insert({ ...novo, empresa_id: empresaId, cotacao_id: cotacaoId, ordem: ++ordem })
+          .select("id, descricao, quantidade, ordem")
+          .single();
+        if (error) return error.message;
+        item = { ...data, quantidade: Number(data.quantidade) };
+        itens.push(item);
+      } else if (i.tipo) {
+        await supabase.from("cotacao_itens").update({ tipo: tipoItem(i.tipo) }).eq("id", item.id);
+      }
+      const valor = valorBr(i.preco);
+      if (propostaId && Number.isFinite(valor)) {
+        precos.push(linhaPreco(empresaId, cotacaoId, propostaId, item.id, valor, { valor: i.preco, descricao: i.descricao, quantidade: i.quantidade }, item));
+      }
+    }
+    if (precos.length) {
+      const { error } = await supabase.from("cotacao_precos").upsert(precos, { onConflict: "proposta_id,item_id" });
+      if (error) return error.message;
+    }
+  }
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
 }
 

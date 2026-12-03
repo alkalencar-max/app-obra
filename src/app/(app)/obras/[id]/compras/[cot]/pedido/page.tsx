@@ -57,7 +57,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const [{ data: proposta }, { data: itens }, { data: precos }, { data: parcelas }] = await Promise.all([
     supabase.from("cotacao_propostas").select("*").eq("id", pedido.proposta_id).single(),
     supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
-    supabase.from("cotacao_precos").select("item_id, valor_unitario").eq("proposta_id", pedido.proposta_id),
+    supabase.from("cotacao_precos").select("*").eq("proposta_id", pedido.proposta_id),
     supabase.from("lancamentos").select("id, vencimento, data, valor, status, descricao").eq("pedido_id", pedido.id).order("vencimento"),
   ]);
 
@@ -75,6 +75,18 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
 
   const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
 
+  // Pontos de atenção do pedido (só na tela): item sem preço, quantidade ou marca diferente do pedido.
+  type PrecoLido = { item_id: string; descricao_fornecedor?: string | null; quantidade_fornecedor?: number | null };
+  const observacoes = linhas.flatMap((l) => {
+    const p = (precos ?? []).find((x) => x.item_id === l.id) as PrecoLido | undefined;
+    const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+    const o: string[] = [];
+    if (!p) o.push(`${l.descricao}: o fornecedor não cotou este item (sai sem preço).`);
+    if (p?.quantidade_fornecedor) o.push(`${l.descricao}: o fornecedor cotou ${qtd(Number(p.quantidade_fornecedor))} ${l.unidade ?? ""} (pedido: ${qtd(l.quantidade)}).`);
+    if (p?.descricao_fornecedor) o.push(`${l.descricao}: o fornecedor cotou como "${p.descricao_fornecedor}". Confira marca/especificação.`);
+    return o;
+  });
+
   return (
     <div className="space-y-4">
       <CabecalhoLogos logos={logos} />
@@ -87,6 +99,15 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
       </div>
 
       <FaixaAprovacao tabela="pedidos" id={pedido.id} obraId={id} aprovadoEm={pedido.aprovado_em} admin={admin} />
+
+      {observacoes.length > 0 && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm print:hidden">
+          <p className="mb-1 font-semibold text-amber-900">Observações para conferir <span className="text-xs font-normal text-amber-800">(só na tela, não saem no PDF)</span></p>
+          <ul className="list-disc space-y-0.5 pl-5 text-amber-900">
+            {observacoes.map((o, n) => <li key={n}>{o}</li>)}
+          </ul>
+        </div>
+      )}
 
       <FolhaPedido
         d={{

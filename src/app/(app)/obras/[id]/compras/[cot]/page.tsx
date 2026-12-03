@@ -4,7 +4,8 @@ import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
-import { cancelarCotacao, excluirItemCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
+import { cancelarCotacao, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
+import { ImportarItens, TIPOS_ITEM } from "../importar-itens";
 import { BotaoImprimir } from "./imprimir";
 import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
 import { EditarOrdem } from "../editar-ordem";
@@ -33,13 +34,13 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
 
   const [{ data: itens }, { data: props }, { data: precos }, { data: totais }, { data: apropriacoes }, { data: grupos }, { data: fornecedores }] =
     await Promise.all([
-      supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
+      supabase.from("cotacao_itens").select("*").eq("cotacao_id", cot).order("ordem"),
       supabase
         .from("cotacao_propostas")
         .select("*, fornecedores(nome)") // "*" para não quebrar se faltar alguma coluna nova no banco
         .eq("cotacao_id", cot)
         .order("ordem"),
-      supabase.from("cotacao_precos").select("proposta_id, item_id, valor_unitario").eq("cotacao_id", cot),
+      supabase.from("cotacao_precos").select("*").eq("cotacao_id", cot),
       supabase.from("v_proposta_total").select("*").eq("cotacao_id", cot),
       supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
       supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
@@ -56,12 +57,24 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
     prazo: p.prazo_entrega,
     obs: p.obs,
     precos: Object.fromEntries((precos ?? []).filter((x) => x.proposta_id === p.id).map((x) => [x.item_id, Number(x.valor_unitario)])),
+    cotou: Object.fromEntries(
+      (precos ?? [])
+        .filter((x) => x.proposta_id === p.id && (x.descricao_fornecedor || x.quantidade_fornecedor))
+        .map((x) => [x.item_id, { descricao: x.descricao_fornecedor ?? null, quantidade: x.quantidade_fornecedor != null ? Number(x.quantidade_fornecedor) : null }]),
+    ),
   }));
-  const listaItens = (itens ?? []).map((i) => ({ ...i, quantidade: Number(i.quantidade) }));
+  const listaItens = (itens ?? []).map((i) => ({
+    id: i.id as string,
+    descricao: i.descricao as string,
+    quantidade: Number(i.quantidade),
+    unidade: i.unidade as string | null,
+    tipo: ((i as { tipo?: string }).tipo ?? "material") as string,
+  }));
   const opcoes = propostas
     .map((p) => {
       const t = totais?.find((x) => x.proposta_id === p.id);
-      return { id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, total: Number(t?.total ?? 0), subtotal: Number((t as { subtotal?: number } | undefined)?.subtotal ?? t?.total ?? 0) };
+      const faltam = listaItens.filter((i) => p.precos[i.id] == null).length;
+      return { id: p.id, fornecedor: p.fornecedor, condicao: p.condicao, faltam, total: Number(t?.total ?? 0), subtotal: Number((t as { subtotal?: number } | undefined)?.subtotal ?? t?.total ?? 0) };
     })
     .filter((o) => o.total > 0);
   type PedidoRef = { id: string; status: string; proposta_id: string };
@@ -130,31 +143,41 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
           <h3 className="mb-1 mt-4 text-sm font-semibold">Itens</h3>
           <div className="text-sm">
             {listaItens.map((i) => (
-              <form key={i.id} action={salvarItemCotacao.bind(null, id, cot)} className="grid grid-cols-[1fr_5rem_4rem_6rem] items-center gap-1 border-b border-stone-100 py-1">
+              <form key={i.id} action={salvarItemCotacao.bind(null, id, cot)} className="grid grid-cols-[1fr_5rem_4rem_7rem_6rem] items-center gap-1 border-b border-stone-100 py-1">
                 <input type="hidden" name="id" value={i.id} />
                 <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500" name="descricao" defaultValue={i.descricao} aria-label="Descrição" required />
                 <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
                 <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
+                <select className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs hover:border-stone-200" name="tipo" defaultValue={i.tipo} aria-label="Categoria">
+                  {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                </select>
                 <span className="flex justify-end gap-2 text-xs">
                   <button className="text-amber-700 underline">salvar</button>
                   <button formAction={excluirItemCotacao.bind(null, id, cot)} className="text-stone-400 hover:text-red-600" title="Excluir item">×</button>
                 </span>
               </form>
             ))}
-            <form action={salvarItemCotacao.bind(null, id, cot)} className="mt-2 grid grid-cols-[1fr_5rem_4rem_6rem] items-center gap-1">
+            <form action={salvarItemCotacao.bind(null, id, cot)} className="mt-2 grid grid-cols-[1fr_5rem_4rem_7rem_6rem] items-center gap-1">
               <input className="campo !py-1" name="descricao" placeholder="Novo item: descrição" aria-label="Descrição do novo item" required />
               <input className="campo !py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
               <input className="campo !py-1" name="unidade" placeholder="un" aria-label="Unidade" />
+              <select className="campo !py-1 text-xs" name="tipo" defaultValue="material" aria-label="Categoria">
+                {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </select>
               <button className="botao !px-2 !py-1 text-xs">+ incluir</button>
             </form>
           </div>
         </details>
       )}
 
+      {aberta && (
+        <ImportarItens existentes={listaItens.map((i) => ({ id: i.id, descricao: i.descricao }))} onIncluir={importarNaCotacao.bind(null, id, cot)} />
+      )}
+
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} aprovado={aprovadoEm !== null} assinatura={logos.assinatura} />
+      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}:${i.tipo}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} aprovado={aprovadoEm !== null} assinatura={logos.assinatura} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
