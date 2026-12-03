@@ -157,7 +157,7 @@ export function NovaCotacao({
           {etapaSel && !etapaSel.itens.length && (
             <p className="mt-2 text-sm text-stone-600">
               Esta etapa ainda não tem itens no orçamento.{" "}
-              <a href={`/obras/${obraId}/orcamento#etapa-${etapaSel.id}`} className="text-amber-700 underline">Incluir itens no Orçamento</a>
+              <a href={`/obras/${obraId}/orcamento#etapa-${etapaSel.id}`} className="botao-mini">Incluir itens no Orçamento</a>
             </p>
           )}
           {etapaSel && etapaSel.itens.length > 0 && (
@@ -196,13 +196,13 @@ export function NovaCotacao({
               <select className="campo col-span-3 sm:col-span-1" value={it.tipo} onChange={(e) => muda(i, "tipo", e.target.value)} aria-label="Categoria">
                 {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </select>
-              <button type="button" className="text-stone-400 hover:text-red-600" title="Remover item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((_, n) => n !== i) : l))}>
+              <button type="button" className="botao-mini-perigo !px-2 !py-0.5" title="Remover item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((_, n) => n !== i) : l))}>
                 ×
               </button>
             </div>
           ))}
         </div>
-        <button type="button" className="mt-2 text-sm text-amber-700 underline" onClick={() => setItens((l) => [...l, vazio()])}>
+        <button type="button" className="botao-mini mt-2" onClick={() => setItens((l) => [...l, vazio()])}>
           + item
         </button>
         <input type="hidden" name="itens" value={JSON.stringify(itens)} />

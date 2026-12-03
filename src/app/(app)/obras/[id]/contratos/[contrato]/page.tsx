@@ -40,7 +40,7 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
   return (
     <div className="space-y-6">
-      <Link href={`/obras/${id}/contratos`} className="text-sm underline">← Contratos</Link>
+      <Link href={`/obras/${id}/contratos`} className="botao-mini-neutro">← Contratos</Link>
 
       <section className="cartao space-y-3">
         <h2>Contrato {String(contrato.numero).padStart(2, "0")} · {contrato.empreiteiro}</h2>
@@ -143,8 +143,8 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
                 <BarraInline valor={pctItem.get(i.id) ?? 0} max={1} />
               </span>
               <span className="flex justify-end gap-2 text-xs">
-                <button className="text-amber-700 underline">salvar</button>
-                <button formAction={excluirItemContrato.bind(null, id, contratoId)} className="text-stone-400 hover:text-red-600" title="Excluir item">×</button>
+                <button className="botao-mini">salvar</button>
+                <button formAction={excluirItemContrato.bind(null, id, contratoId)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>
               </span>
             </form>
           ))}

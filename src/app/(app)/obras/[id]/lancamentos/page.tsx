@@ -58,20 +58,20 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
   const acoes = (l: Linha) => (
     <>
       {l.comprovante_path && linkComprovante.get(l.comprovante_path) && (
-        <a href={linkComprovante.get(l.comprovante_path)} target="_blank" rel="noreferrer" className="mr-2 text-xs text-amber-700 underline" title="Ver comprovante">
+        <a href={linkComprovante.get(l.comprovante_path)} target="_blank" rel="noreferrer" className="botao-mini-neutro mr-1" title="Ver comprovante">
           📎 comprovante
         </a>
       )}
       {l.status === "a_pagar" && (
         <form action={marcarPago.bind(null, id)} className="inline">
           <input type="hidden" name="id" value={l.id} />
-          <button className="mr-2 text-xs text-emerald-700 underline">marcar pago</button>
+          <button className="botao-mini-ok mr-1">marcar pago</button>
         </form>
       )}
-      <Link href={`/obras/${id}/lancamentos/${l.id}`} className="mr-2 text-xs text-amber-700 underline">editar</Link>
+      <Link href={`/obras/${id}/lancamentos/${l.id}`} className="botao-mini-neutro mr-1">editar</Link>
       <form action={excluirLancamento.bind(null, id)} className="inline">
         <input type="hidden" name="id" value={l.id} />
-        <button className="text-xs text-stone-400 hover:text-red-600" title="Excluir lançamento">excluir</button>
+        <button className="botao-mini-perigo" title="Excluir lançamento">excluir</button>
       </form>
     </>
   );
@@ -102,7 +102,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             <input id="q" name="q" defaultValue={typeof q === "string" ? q : ""} className="campo" placeholder="ex.: PED86" />
           </div>
           <button className="botao-secundario">Filtrar</button>
-          {(filtroBm || q) && <Link href={`/obras/${id}/lancamentos`} className="text-sm underline">limpar</Link>}
+          {(filtroBm || q) && <Link href={`/obras/${id}/lancamentos`} className="botao-mini-neutro">limpar</Link>}
           <p className="ml-auto text-sm">
             {linhas.length} lançamentos · <span className="font-semibold">{reais(total)}</span>
           </p>

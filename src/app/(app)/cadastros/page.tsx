@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { CampoLogo } from "@/components/campo-logo";
 import { ExcluirObra } from "@/components/excluir-obra";
-import { SITUACOES_OBRA } from "@/lib/formato";
+import { SituacaoObra } from "@/components/situacao-obra";
 import { exigirEmpresa } from "@/lib/sessao";
 import { vinculosObra } from "@/lib/vinculos-obra";
-import { salvarEmpresa, salvarFornecedor, salvarGrupo, salvarSituacaoObra } from "./acoes";
+import { salvarEmpresa, salvarFornecedor, salvarGrupo } from "./acoes";
 
 type Fornecedor = {
   id: string;
@@ -50,7 +50,7 @@ export default async function Cadastros() {
       {admin && <section className="cartao">
         <h2>Obras</h2>
         <p className="mb-2 text-xs text-stone-500">
-          Edite os dados de cada obra, mude a situação ou exclua. Obra que já tem lançamentos, compras, contratos ou orçamento
+          Edite os dados de cada obra, mude a situação (salva ao escolher) ou exclua. Obra que já tem lançamentos, compras, contratos ou orçamento
           não é apagada: marque como &quot;Concluída&quot; para arquivá-la.
         </p>
         {obras?.length ? (
@@ -62,16 +62,12 @@ export default async function Cadastros() {
                     <Link href={`/obras/${o.id}`} className="font-semibold hover:text-amber-700">{o.nome}</Link>
                     <p className="truncate text-xs text-stone-500">{[o.cliente, o.endereco].filter(Boolean).join(" · ") || "sem cliente/endereço"}</p>
                   </div>
-                  <form action={salvarSituacaoObra} className="flex items-center gap-2">
-                    <input type="hidden" name="id" value={o.id} />
-                    <select name="status" defaultValue={o.status} aria-label={`Situação de ${o.nome}`} className="campo !w-auto !py-1">
-                      {SITUACOES_OBRA.map((s) => <option key={s.valor} value={s.valor}>{s.nome}</option>)}
-                    </select>
-                    <button className="text-xs text-amber-700 underline">salvar</button>
-                  </form>
-                  <Link href={`/obras/${o.id}/dados`} className="text-sm text-amber-700 underline">Editar dados</Link>
+                  <SituacaoObra obraId={o.id} nome={o.nome} atual={o.status} />
+                  <div className="flex flex-wrap items-start gap-2">
+                    <Link href={`/obras/${o.id}/dados`} className="botao-mini">Editar dados</Link>
+                    <ExcluirObra obraId={o.id} nome={o.nome} vinculos={vinculos[i] ?? []} voltar="cadastros" />
+                  </div>
                 </div>
-                <ExcluirObra obraId={o.id} nome={o.nome} vinculos={vinculos[i] ?? []} voltar="cadastros" />
               </div>
             ))}
           </div>
@@ -132,7 +128,7 @@ export default async function Cadastros() {
                   className={`${discreto} ${c.nome === "nome" ? "col-span-2 font-medium md:col-span-1" : ""}`}
                 />
               ))}
-              <button className="justify-self-end text-xs text-amber-700 underline">salvar</button>
+              <button className="botao-mini justify-self-end">salvar</button>
             </form>
           ))}
           <form action={salvarFornecedor} className={`${linhaFornecedor} mt-2 rounded bg-stone-50`}>
@@ -160,7 +156,7 @@ export default async function Cadastros() {
               <input type="hidden" name="id" value={g.id} />
               <input name="ordem" defaultValue={g.ordem} inputMode="numeric" aria-label="Ordem" className={`${discreto} !w-12 text-right`} />
               <input name="nome" defaultValue={g.nome} aria-label="Nome do grupo" required className={discreto} />
-              <button className="text-xs text-amber-700 underline">salvar</button>
+              <button className="botao-mini">salvar</button>
             </form>
           ))}
           <form action={salvarGrupo} className="mt-2 flex gap-2">

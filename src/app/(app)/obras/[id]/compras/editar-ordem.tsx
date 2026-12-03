@@ -57,7 +57,7 @@ export function EditarOrdem({
 
       <div className="mt-4 border-t border-stone-200 pt-3 text-sm">
         {!confirmando ? (
-          <button type="button" onClick={() => setConfirmando(true)} className="text-red-700 underline">
+          <button type="button" onClick={() => setConfirmando(true)} className="botao-mini-perigo">
             Excluir {sigla}{numero}
           </button>
         ) : (

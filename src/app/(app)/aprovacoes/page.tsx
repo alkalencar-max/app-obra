@@ -46,7 +46,7 @@ export default async function Aprovacoes() {
                   <td data-label="Obra">{c.obras?.nome}</td>
                   <td data-label="Descrição">{c.titulo}</td>
                   <td data-label="" className="whitespace-nowrap text-right">
-                    <Link href={`/obras/${c.obra_id}/compras/${c.id}`} className="mr-3 text-xs text-amber-700 underline">conferir</Link>
+                    <Link href={`/obras/${c.obra_id}/compras/${c.id}`} className="botao-mini-neutro mr-2">conferir</Link>
                     <form action={aprovar.bind(null, "cotacoes", c.id, c.obra_id)} className="inline">
                       <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
                     </form>
@@ -77,7 +77,7 @@ export default async function Aprovacoes() {
                   <td data-label="Fornecedor">{p.fornecedores?.nome}</td>
                   <td data-label="Total" className="text-right tabular-nums">{reais(p.total)}</td>
                   <td data-label="" className="whitespace-nowrap text-right">
-                    <Link href={`/obras/${p.obra_id}/compras/${p.cotacao_id}/pedido`} className="mr-3 text-xs text-amber-700 underline">conferir</Link>
+                    <Link href={`/obras/${p.obra_id}/compras/${p.cotacao_id}/pedido`} className="botao-mini-neutro mr-2">conferir</Link>
                     <form action={aprovar.bind(null, "pedidos", p.id, p.obra_id)} className="inline">
                       <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
                     </form>

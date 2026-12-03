@@ -120,7 +120,7 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
                 <tr key={e.id} className="border-t border-stone-200 even:bg-stone-50">
                   <td className="sticky left-0 z-10 bg-white px-2 py-1">
                     <span className="block truncate font-medium">{e.nome}</span>
-                    {!ok && <button type="button" className="text-[11px] text-amber-700 underline" onClick={() => repartir(e)}>repartir o que falta</button>}
+                    {!ok && <button type="button" className="botao-mini !px-1.5 !py-0.5 !text-[11px]" onClick={() => repartir(e)}>repartir o que falta</button>}
                   </td>
                   <td data-label="Orçado" className="whitespace-nowrap px-2 text-right tabular-nums">{reais(e.orcado)}</td>
                   <td data-label="Total %" className={`px-2 text-right font-semibold tabular-nums ${ok ? "text-emerald-700" : soma > 100 ? "text-red-600" : "text-amber-700"}`}>{fmt(soma) || "0"}%</td>
