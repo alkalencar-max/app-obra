@@ -6,11 +6,7 @@ import { lerTextoLocal, reduzirFoto } from "@/lib/ler-comprovante-local";
 import type { TipoItem } from "@/lib/orcamento";
 import { lerListaItens } from "./ler-lista";
 
-export const TIPOS_ITEM: { id: TipoItem; nome: string }[] = [
-  { id: "material", nome: "Material" },
-  { id: "servico", nome: "Serviço" },
-  { id: "equipamento", nome: "Equipamento" },
-];
+import { TIPOS_ITEM } from "@/lib/tipos-item";
 
 // Item lido do arquivo, já revisado pelo usuário. vinculo: id de um item que já está na cotação ("" = item novo).
 export type ItemRevisado = { descricao: string; quantidade: string; unidade: string; tipo: TipoItem; preco: string; vinculo: string };
