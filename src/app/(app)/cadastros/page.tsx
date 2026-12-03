@@ -1,6 +1,10 @@
+import Link from "next/link";
 import { CampoLogo } from "@/components/campo-logo";
+import { ExcluirObra } from "@/components/excluir-obra";
+import { SITUACOES_OBRA } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
-import { salvarEmpresa, salvarFornecedor, salvarGrupo } from "./acoes";
+import { vinculosObra } from "@/lib/vinculos-obra";
+import { salvarEmpresa, salvarFornecedor, salvarGrupo, salvarSituacaoObra } from "./acoes";
 
 type Fornecedor = {
   id: string;
@@ -23,10 +27,10 @@ const CAMPOS: { nome: keyof Omit<Fornecedor, "id">; rotulo: string }[] = [
 const linhaFornecedor = "grid grid-cols-2 items-center gap-1 px-2 py-1 md:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_1.2fr_4rem]";
 const discreto = "w-full rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500";
 
-// Cadastros que valem para todas as obras: empresa, fornecedores e grupos de custo.
+// Cadastros: obras, empresa, fornecedores e grupos de custo.
 export default async function Cadastros() {
   const { supabase, empresaId, admin } = await exigirEmpresa();
-  const [{ data: empresa }, { data: logoEmpresa }, { data: assinatura }, { data: fornecedores }, { data: grupos }] = await Promise.all([
+  const [{ data: empresa }, { data: logoEmpresa }, { data: assinatura }, { data: fornecedores }, { data: grupos }, { data: obras }] = await Promise.all([
     supabase.from("empresas").select("nome, cnpj").eq("id", empresaId).single(),
     // Separado: se a coluna da logo ainda não existir no banco, o resto da tela continua funcionando.
     supabase.from("empresas").select("logo").eq("id", empresaId).maybeSingle(),
@@ -34,11 +38,47 @@ export default async function Cadastros() {
     supabase.from("empresas").select("assinatura, assinatura_nome").eq("id", empresaId).maybeSingle(),
     supabase.from("fornecedores").select("id, nome, categoria, cnpj, contato, telefone, chave_pix").order("nome"),
     supabase.from("grupos").select("id, nome, ordem").order("ordem").order("nome"),
+    supabase.from("obras").select("id, nome, cliente, endereco, status").order("nome"),
   ]);
+  // O que cada obra já tem lançado (decide se pode excluir ou só arquivar). Só o administrador mexe em obras.
+  const vinculos = admin ? await Promise.all((obras ?? []).map((o) => vinculosObra(supabase, o.id))) : [];
 
   return (
     <div className="space-y-6">
       <h1 className="titulo-pagina">Cadastros</h1>
+
+      {admin && <section className="cartao">
+        <h2>Obras</h2>
+        <p className="mb-2 text-xs text-stone-500">
+          Edite os dados de cada obra, mude a situação ou exclua. Obra que já tem lançamentos, compras, contratos ou orçamento
+          não é apagada: marque como &quot;Concluída&quot; para arquivá-la.
+        </p>
+        {obras?.length ? (
+          <div className="divide-y divide-stone-100 text-sm">
+            {obras.map((o, i) => (
+              <div key={o.id} className="space-y-2 py-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <Link href={`/obras/${o.id}`} className="font-semibold hover:text-amber-700">{o.nome}</Link>
+                    <p className="truncate text-xs text-stone-500">{[o.cliente, o.endereco].filter(Boolean).join(" · ") || "sem cliente/endereço"}</p>
+                  </div>
+                  <form action={salvarSituacaoObra} className="flex items-center gap-2">
+                    <input type="hidden" name="id" value={o.id} />
+                    <select name="status" defaultValue={o.status} aria-label={`Situação de ${o.nome}`} className="campo !w-auto !py-1">
+                      {SITUACOES_OBRA.map((s) => <option key={s.valor} value={s.valor}>{s.nome}</option>)}
+                    </select>
+                    <button className="text-xs text-amber-700 underline">salvar</button>
+                  </form>
+                  <Link href={`/obras/${o.id}/dados`} className="text-sm text-amber-700 underline">Editar dados</Link>
+                </div>
+                <ExcluirObra obraId={o.id} nome={o.nome} vinculos={vinculos[i] ?? []} voltar="cadastros" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-stone-600">Nenhuma obra cadastrada. Crie uma na tela <Link href="/" className="underline">Obras</Link>.</p>
+        )}
+      </section>}
 
       {admin && <form action={salvarEmpresa} className="cartao grid gap-3 sm:grid-cols-3">
         <h2 className="sm:col-span-3">Empresa</h2>
