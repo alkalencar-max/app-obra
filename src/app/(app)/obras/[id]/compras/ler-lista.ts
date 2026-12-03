@@ -2,7 +2,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { exigirEmpresa } from "@/lib/sessao";
-import type { ItemLido } from "@/lib/extrair-itens";
+import { extrairFornecedor, extrairItens, type ItemLido } from "@/lib/extrair-itens";
+import { textoPdfServidor } from "@/lib/texto-pdf-servidor";
 
 export type LeituraLista = {
   erro?: string;
@@ -50,9 +51,24 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
   if (!(arquivo instanceof File) || arquivo.size === 0) return { erro: "Escolha o PDF, a foto ou o print." };
   const ehPdf = arquivo.type === "application/pdf" || (!arquivo.type && /\.pdf$/i.test(arquivo.name));
   if (!ehPdf && !TIPOS[arquivo.type]) return { erro: "Envie um PDF ou uma imagem (JPG/PNG)." };
-  if (!process.env.ANTHROPIC_API_KEY) return { semIA: true };
+  const bruto = new Uint8Array(await arquivo.arrayBuffer());
 
-  const bytes = Buffer.from(await arquivo.arrayBuffer()).toString("base64");
+  // PDF com texto: lê no servidor, sem IA (o navegador do celular nem sempre consegue abrir PDF).
+  // Com chave da IA, só usa este resultado se a IA falhar.
+  const lerPdfAqui = async (): Promise<LeituraLista> => {
+    try {
+      const texto = await textoPdfServidor(bruto.slice());
+      if (texto.replace(/\s/g, "").length < 20) return { semIA: true }; // PDF escaneado: OCR no navegador
+      const itens = extrairItens(texto);
+      return { fornecedor: itens.some((i) => i.valor_unitario != null) ? extrairFornecedor(texto) : null, itens };
+    } catch (e) {
+      console.error("textoPdfServidor", e);
+      return { semIA: true };
+    }
+  };
+  if (!process.env.ANTHROPIC_API_KEY) return ehPdf ? lerPdfAqui() : { semIA: true };
+
+  const bytes = Buffer.from(bruto).toString("base64");
   const anexo: Anthropic.Beta.BetaContentBlockParam = ehPdf
     ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: bytes } }
     : { type: "image", source: { type: "base64", media_type: TIPOS[arquivo.type], data: bytes } };
@@ -81,7 +97,7 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
         },
       ],
     });
-    if (resposta.stop_reason === "refusal") return { erro: "Não consegui ler este arquivo. Digite os itens à mão." };
+    if (resposta.stop_reason === "refusal") return ehPdf ? lerPdfAqui() : { erro: "Não consegui ler este arquivo. Digite os itens à mão." };
     const texto = resposta.content.find((b) => b.type === "text");
     const lido = JSON.parse(texto && texto.type === "text" ? texto.text : "{}") as { fornecedor: string | null; itens: ItemLido[] };
     return {
@@ -90,6 +106,6 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
     };
   } catch (e) {
     console.error("lerListaItens", e);
-    return { semIA: true };
+    return ehPdf ? lerPdfAqui() : { semIA: true };
   }
 }

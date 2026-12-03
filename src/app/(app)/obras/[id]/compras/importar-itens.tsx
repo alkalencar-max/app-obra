@@ -38,16 +38,28 @@ async function lerNoNavegador(arquivo: File) {
 
 async function lerArquivo(original: File): Promise<{ fornecedor: string | null; itens: ItemLido[]; erro?: string }> {
   const arquivo = comTipo(original);
+  let erroServidor = "";
   try {
     const dados = new FormData();
     dados.append("arquivo", await reduzirFoto(arquivo));
     const r = await lerListaItens(dados);
-    if (!r.semIA && !r.erro && r.itens?.length) return { fornecedor: r.fornecedor ?? null, itens: r.itens };
-    if (r.erro && !(arquivo.type === "application/pdf" || arquivo.type.startsWith("image/"))) return { fornecedor: null, itens: [], erro: r.erro };
+    if (r.erro) return { fornecedor: null, itens: [], erro: r.erro };
+    if (!r.semIA) return { fornecedor: r.fornecedor ?? null, itens: r.itens ?? [] };
   } catch (e) {
     console.error("lerListaItens", e);
+    erroServidor = e instanceof Error ? e.message : String(e);
   }
-  return lerNoNavegador(arquivo);
+  try {
+    return await lerNoNavegador(arquivo);
+  } catch (e) {
+    console.error("lerNoNavegador", e);
+    const motivo = erroServidor || (e instanceof Error ? e.message : String(e));
+    return {
+      fornecedor: null,
+      itens: [],
+      erro: `a leitura falhou (${motivo.slice(0, 120)}). Tente pelo computador, mande uma foto/print do arquivo, ou cole o texto abaixo.`,
+    };
+  }
 }
 
 // Upload de cotação de fornecedor (PDF/foto) ou print do WhatsApp com a lista da obra: lê os itens,
@@ -94,7 +106,7 @@ export function ImportarItens({
         else novos.push({ arquivo: arquivo.name, fornecedor: r.fornecedor ?? "", itens: paraLinhas(r.itens) });
       } catch (e) {
         console.error("importar itens", e);
-        falhas.push(`${arquivo.name}: a leitura falhou.`);
+        falhas.push(`${arquivo.name}: a leitura falhou (${e instanceof Error ? e.message : String(e)}).`);
       }
     }
     setLendo("");
