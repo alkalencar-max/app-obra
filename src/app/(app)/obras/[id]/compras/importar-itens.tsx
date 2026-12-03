@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { extrairFornecedor, extrairItens, itemParecido, type ItemLido } from "@/lib/extrair-itens";
+import { extrairFornecedor, extrairItens, extrairTotais, itemParecido, type ItemLido } from "@/lib/extrair-itens";
 import { lerTextoLocal, reduzirFoto } from "@/lib/ler-comprovante-local";
 import type { TipoItem } from "@/lib/orcamento";
 import { lerListaItens } from "./ler-lista";
@@ -10,10 +10,12 @@ import { TIPOS_ITEM } from "@/lib/tipos-item";
 
 // Item lido do arquivo, já revisado pelo usuário. vinculo: id de um item que já está na cotação ("" = item novo).
 export type ItemRevisado = { descricao: string; quantidade: string; unidade: string; tipo: TipoItem; preco: string; vinculo: string };
-export type LoteImportado = { fornecedor: string; itens: ItemRevisado[] };
+// frete e desconto: da cotação do fornecedor (entram na coluna dele no mapa).
+export type LoteImportado = { fornecedor: string; frete: string; desconto: string; itens: ItemRevisado[] };
 
 type Linha = ItemRevisado & { incluir: boolean };
-type Lote = { arquivo: string; fornecedor: string; itens: Linha[] };
+type Lote = { arquivo: string; fornecedor: string; frete: string; desconto: string; itens: Linha[] };
+type Lido = { fornecedor: string | null; itens: ItemLido[]; frete?: number; desconto?: number; erro?: string };
 
 const br = (v: number | null) => (v == null ? "" : v.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }));
 
@@ -28,11 +30,11 @@ function comTipo(arquivo: File): File {
 // Sem IA (ou se ela falhar): lê o texto no navegador (PDF direto, foto/print com OCR) e monta os itens.
 async function lerNoNavegador(arquivo: File) {
   const texto = await lerTextoLocal(arquivo, 10);
-  const itens = extrairItens(texto);
-  return { fornecedor: itens.some((i) => i.valor_unitario != null) ? extrairFornecedor(texto) : null, itens };
+  const { itens, totais } = extrairTotais(texto, extrairItens(texto));
+  return { fornecedor: itens.some((i) => i.valor_unitario != null) ? extrairFornecedor(texto) : null, itens, ...totais };
 }
 
-async function lerArquivo(original: File): Promise<{ fornecedor: string | null; itens: ItemLido[]; erro?: string }> {
+async function lerArquivo(original: File): Promise<Lido> {
   const arquivo = comTipo(original);
   let erroServidor = "";
   try {
@@ -40,7 +42,7 @@ async function lerArquivo(original: File): Promise<{ fornecedor: string | null; 
     dados.append("arquivo", await reduzirFoto(arquivo));
     const r = await lerListaItens(dados);
     if (r.erro) return { fornecedor: null, itens: [], erro: r.erro };
-    if (!r.semIA) return { fornecedor: r.fornecedor ?? null, itens: r.itens ?? [] };
+    if (!r.semIA) return { fornecedor: r.fornecedor ?? null, itens: r.itens ?? [], frete: r.frete, desconto: r.desconto };
   } catch (e) {
     console.error("lerListaItens", e);
     erroServidor = e instanceof Error ? e.message : String(e);
@@ -99,7 +101,7 @@ export function ImportarItens({
         const r = await lerArquivo(arquivo);
         if (r.erro) falhas.push(`${arquivo.name}: ${r.erro}`);
         else if (!r.itens.length) falhas.push(`${arquivo.name}: não achei itens. Se for uma foto escura ou torta, tente outra, ou cole o texto abaixo.`);
-        else novos.push({ arquivo: arquivo.name, fornecedor: r.fornecedor ?? "", itens: paraLinhas(r.itens) });
+        else novos.push({ arquivo: arquivo.name, fornecedor: r.fornecedor ?? "", frete: r.frete ? br(r.frete) : "", desconto: r.desconto ? br(r.desconto) : "", itens: paraLinhas(r.itens) });
       } catch (e) {
         console.error("importar itens", e);
         falhas.push(`${arquivo.name}: a leitura falhou (${e instanceof Error ? e.message : String(e)}).`);
@@ -114,17 +116,20 @@ export function ImportarItens({
     const itens = extrairItens(colado);
     if (!itens.length) return setErro("Não achei itens no texto colado.");
     setErro("");
-    setLotes((l) => [...l, { arquivo: "texto colado", fornecedor: "", itens: paraLinhas(itens) }]);
+    const lido = extrairTotais(colado, itens);
+    setLotes((l) => [...l, { arquivo: "texto colado", fornecedor: "", frete: lido.totais.frete ? br(lido.totais.frete) : "", desconto: lido.totais.desconto ? br(lido.totais.desconto) : "", itens: paraLinhas(lido.itens) }]);
     setColado("");
   }
 
   const muda = (lote: number, item: number, campo: keyof Linha, v: string | boolean) =>
     setLotes((ls) => ls.map((l, a) => (a !== lote ? l : { ...l, itens: l.itens.map((it, b) => (b === item ? { ...it, [campo]: v } : it)) })));
-  const mudaLote = (lote: number, campo: "fornecedor", v: string) => setLotes((ls) => ls.map((l, a) => (a === lote ? { ...l, [campo]: v } : l)));
+  const mudaLote = (lote: number, campo: "fornecedor" | "frete" | "desconto", v: string) => setLotes((ls) => ls.map((l, a) => (a === lote ? { ...l, [campo]: v } : l)));
   const todosTipo = (lote: number, tipo: TipoItem) =>
     setLotes((ls) => ls.map((l, a) => (a !== lote ? l : { ...l, itens: l.itens.map((it) => (it.incluir ? { ...it, tipo } : it)) })));
 
   const marcados = lotes.reduce((s, l) => s + l.itens.filter((i) => i.incluir && i.descricao.trim()).length, 0);
+  // Cotação com preços precisa do fornecedor, senão os preços não têm coluna no mapa.
+  const semFornecedor = lotes.some((l) => !l.fornecedor.trim() && l.itens.some((i) => i.incluir && i.preco.trim()));
 
   async function incluir() {
     setIncluindo(true);
@@ -132,7 +137,7 @@ export function ImportarItens({
     try {
       const r = await onIncluir(
         lotes
-          .map((l) => ({ fornecedor: l.fornecedor.trim().toUpperCase(), itens: l.itens.filter((i) => i.incluir && i.descricao.trim()).map(({ incluir: _, ...i }) => i) }))
+          .map((l) => ({ fornecedor: l.fornecedor.trim().toUpperCase(), frete: l.frete, desconto: l.desconto, itens: l.itens.filter((i) => i.incluir && i.descricao.trim()).map(({ incluir: _, ...i }) => i) }))
           .filter((l) => l.itens.length),
       );
       if (r) setErro(r);
@@ -176,8 +181,20 @@ export function ImportarItens({
               <div className="flex flex-wrap items-end gap-3">
                 <div>
                   <label className="rotulo">Fornecedor {temPreco ? "(para lançar os preços)" : "(se for cotação de fornecedor)"}</label>
-                  <input className="campo w-64 !py-1 uppercase" list="fornecedores-cot" autoComplete="off" value={lote.fornecedor} onChange={(e) => mudaLote(a, "fornecedor", e.target.value)} placeholder="deixe vazio se for lista da obra" />
+                  <input className={`campo w-64 !py-1 uppercase ${temPreco && !lote.fornecedor.trim() ? "!border-red-500 bg-red-50" : ""}`} list="fornecedores-cot" autoComplete="off" value={lote.fornecedor} onChange={(e) => mudaLote(a, "fornecedor", e.target.value)} placeholder={temPreco ? "qual fornecedor mandou esta cotação?" : "deixe vazio se for lista da obra"} />
                 </div>
+                {temPreco && (
+                  <>
+                    <div>
+                      <label className="rotulo">Frete (R$)</label>
+                      <input className="campo w-28 !py-1 text-right" inputMode="decimal" value={lote.frete} onChange={(e) => mudaLote(a, "frete", e.target.value)} placeholder="0,00" />
+                    </div>
+                    <div>
+                      <label className="rotulo">Desconto (R$)</label>
+                      <input className="campo w-28 !py-1 text-right" inputMode="decimal" value={lote.desconto} onChange={(e) => mudaLote(a, "desconto", e.target.value)} placeholder="0,00" />
+                    </div>
+                  </>
+                )}
                 <div className="flex flex-wrap items-center gap-1 text-xs text-stone-600">
                   Marcar todos como:
                   {TIPOS_ITEM.map((t) => (
@@ -224,14 +241,14 @@ export function ImportarItens({
                   </tbody>
                 </table>
               </div>
-              {temPreco && !lote.fornecedor.trim() && <p className="text-xs text-amber-700">Há preços nesta lista: informe o fornecedor para lançá-los no mapa (sem fornecedor, só os itens entram).</p>}
+              {temPreco && !lote.fornecedor.trim() && <p className="text-sm font-medium text-red-700">Não achei o nome do fornecedor nesta cotação. Digite acima qual fornecedor mandou.</p>}
             </div>
           );
         })}
 
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
         {lotes.length > 0 && (
-          <button type="button" className="botao" disabled={!marcados || incluindo} onClick={incluir}>
+          <button type="button" className="botao" disabled={!marcados || incluindo || semFornecedor} onClick={incluir}>
             {incluindo ? "Incluindo..." : `Incluir ${marcados} ${marcados === 1 ? "item" : "itens"} na cotação`}
           </button>
         )}

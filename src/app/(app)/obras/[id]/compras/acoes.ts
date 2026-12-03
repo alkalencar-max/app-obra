@@ -24,6 +24,17 @@ async function fornecedorPorNome(supabase: Awaited<ReturnType<typeof exigirEmpre
   return data.id as string;
 }
 
+// Frete e desconto da cotação do fornecedor (desconto vai em "desconto inicial" do mapa).
+async function aplicarFreteDesconto(supabase: Awaited<ReturnType<typeof exigirEmpresa>>["supabase"], propostaId: string, frete?: string, desconto?: string) {
+  const f = valorBr(frete);
+  const d = valorBr(desconto);
+  const dados = {
+    ...(Number.isFinite(f) && f > 0 ? { frete: f } : {}),
+    ...(Number.isFinite(d) && d > 0 ? { desconto_inicial: d } : {}),
+  };
+  if (Object.keys(dados).length) await supabase.from("cotacao_propostas").update(dados).eq("id", propostaId);
+}
+
 // Preço do fornecedor; guarda a descrição/marca e a quantidade como ele cotou, se forem diferentes do item.
 function linhaPreco(
   empresaId: string,
@@ -131,6 +142,15 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
       const { error: e } = await supabase.from("cotacao_precos").insert(precos);
       if (e) return desfazer(e.message);
     }
+    // Frete e desconto lidos das cotações importadas: vão para a coluna do fornecedor.
+    let extras: Record<string, { frete?: string; desconto?: string }> = {};
+    try {
+      extras = JSON.parse(String(form.get("extras") ?? "{}"));
+    } catch {}
+    for (const [nome, x] of Object.entries(extras)) {
+      const propostaId = propostaDe.get(nome.trim().toUpperCase());
+      if (propostaId) await aplicarFreteDesconto(supabase, propostaId, x.frete, x.desconto);
+    }
   } catch (e) {
     return desfazer(e instanceof Error ? e.message : String(e));
   }
@@ -195,6 +215,21 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
   return {};
 }
 
+// Troca o fornecedor de uma coluna do mapa (nome digitado errado, lido errado da cotação etc.). Preços ficam.
+export async function trocarFornecedor(obraId: string, cotacaoId: string, form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const nome = txt(form, "nome")?.toUpperCase();
+  if (!nome) throw new Error("Digite o nome do fornecedor.");
+  const fornecedorId = await fornecedorPorNome(supabase, empresaId, nome);
+  const { error } = await supabase
+    .from("cotacao_propostas")
+    .update({ fornecedor_id: fornecedorId })
+    .eq("id", String(form.get("proposta_id")))
+    .eq("cotacao_id", cotacaoId);
+  if (error) throw new Error(error.code === "23505" ? `${nome} já está nesta cotação.` : error.message);
+  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+}
+
 export async function removerFornecedor(obraId: string, cotacaoId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
   const { error } = await supabase.from("cotacao_propostas").delete().eq("id", String(form.get("proposta_id"))).eq("cotacao_id", cotacaoId);
@@ -255,6 +290,8 @@ export async function excluirItemCotacao(obraId: string, cotacaoId: string, form
 // Com fornecedor, os preços vão para a coluna dele (cria a coluna se ainda não existir).
 export type LoteParaCotacao = {
   fornecedor: string;
+  frete?: string;
+  desconto?: string;
   itens: { descricao: string; quantidade: string; unidade: string; tipo: string; preco: string; vinculo: string }[];
 };
 export async function importarNaCotacao(obraId: string, cotacaoId: string, lotes: LoteParaCotacao[]): Promise<string | void> {
@@ -316,6 +353,7 @@ export async function importarNaCotacao(obraId: string, cotacaoId: string, lotes
       const { error } = await supabase.from("cotacao_precos").upsert(precos, { onConflict: "proposta_id,item_id" });
       if (error) return error.message;
     }
+    if (propostaId) await aplicarFreteDesconto(supabase, propostaId, lote.frete, lote.desconto);
   }
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
 }
