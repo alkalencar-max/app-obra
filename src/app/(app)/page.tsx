@@ -70,7 +70,10 @@ export default async function Obras() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="titulo-pagina">Obras</h1>
-        {admin && <Link href="/importar" className="botao">Importar planilha de obra</Link>}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/painel" className="botao">Painel geral das obras</Link>
+          {admin && <Link href="/importar" className="botao-secundario">Importar planilha de obra</Link>}
+        </div>
       </div>
 
       {obras?.length ? (

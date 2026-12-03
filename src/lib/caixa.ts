@@ -72,3 +72,12 @@ export async function carregarCaixa(supabase: Supa, obraId: string): Promise<Cai
 }
 
 const redondo = (v: number) => Math.round(v * 100) / 100;
+
+// Comparação do último saldo do banco informado com o saldo do app na mesma data (banco − app).
+export function divergenciaCaixa(caixa: Caixa) {
+  const ultimo = caixa.saldos[0] ?? null;
+  const appNaData = ultimo ? caixa.saldoAppAte(ultimo.data) : null;
+  const divergencia = ultimo && appNaData != null ? redondo(ultimo.saldo - appNaData) : null;
+  const bate = divergencia != null && Math.abs(divergencia) < 0.01;
+  return { ultimo, appNaData, divergencia, bate };
+}

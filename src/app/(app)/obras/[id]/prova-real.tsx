@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Caixa } from "@/lib/caixa";
+import { divergenciaCaixa, type Caixa } from "@/lib/caixa";
 import { dataBr, reais } from "@/lib/formato";
 
 // Bloco "Prova real": saldo do app x último saldo do banco informado, e o custo da obra sem as transferências.
@@ -18,10 +18,7 @@ export function ProvaReal({
   linkPrint: string | null;
   comLink?: boolean;
 }) {
-  const ultimo = caixa.saldos[0];
-  const appNaData = ultimo ? caixa.saldoAppAte(ultimo.data) : null;
-  const divergencia = ultimo && appNaData != null ? Math.round((ultimo.saldo - appNaData) * 100) / 100 : null;
-  const bate = divergencia != null && Math.abs(divergencia) < 0.01;
+  const { ultimo, appNaData, divergencia, bate } = divergenciaCaixa(caixa);
 
   return (
     <section className="cartao print:hidden">
