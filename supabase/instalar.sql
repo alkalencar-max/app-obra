@@ -1359,3 +1359,10 @@ for each row execute function public.cotacao_alterada();
 drop trigger if exists cotacao_precos_aprovacao on public.cotacao_precos;
 create trigger cotacao_precos_aprovacao after insert or update or delete on public.cotacao_precos
 for each row execute function public.cotacao_alterada();
+
+-- ===== supabase/migrations/20261203000015_assinatura.sql =====
+-- Assinatura que sai nos pedidos e mapas de cotação aprovados (e nos boletins): imagem + nome de quem assina.
+-- Imagem guardada reduzida (data URL), como as logos. Só o administrador altera (regra empresas_update).
+
+alter table public.empresas add column if not exists assinatura text;
+alter table public.empresas add column if not exists assinatura_nome text;

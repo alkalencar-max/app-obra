@@ -5,7 +5,7 @@ import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../../../compras/[cot]/imprimir";
-import { ASSINATURA } from "../../../compras/[cot]/pedido/folha";
+import { Assinatura } from "../../../compras/[cot]/pedido/folha";
 import { excluirMedicao } from "../../acoes";
 import { calcularMedicao } from "../../calculo";
 import { Boletim } from "./boletim";
@@ -79,9 +79,7 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
         />
         {medicao.obs && <p className="hidden text-sm print:block">Obs.: {medicao.obs}</p>}
 
-        <div className="hidden justify-center pt-14 text-center text-sm print:flex">
-          <div className="w-72 border-t border-stone-500 pt-1">{ASSINATURA}</div>
-        </div>
+        <Assinatura assinatura={logos.assinatura} className="hidden print:flex" />
       </section>
 
       {!travada && (

@@ -110,6 +110,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
           prazo: proposta?.prazo_entrega ?? null,
           obs: proposta?.obs ?? null,
           aprovado: pedido.aprovado_em !== null,
+          assinatura: logos.assinatura,
         }}
       />
 

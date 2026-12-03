@@ -4,7 +4,7 @@ import { useState } from "react";
 
 // Escolhe uma imagem de logo, reduz no navegador (até 480×240) e manda como data URL num campo escondido.
 // Valor "" = sem logo (remove); campo ausente = não mexe.
-export function CampoLogo({ nome, rotulo, atual }: { nome: string; rotulo: string; atual: string | null }) {
+export function CampoLogo({ nome, rotulo, atual, vazio = "sem logo" }: { nome: string; rotulo: string; atual: string | null; vazio?: string }) {
   const [valor, setValor] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const mostrar = valor ?? atual ?? "";
@@ -41,7 +41,7 @@ export function CampoLogo({ nome, rotulo, atual }: { nome: string; rotulo: strin
             // eslint-disable-next-line @next/next/no-img-element
             <img src={mostrar} alt={rotulo} className="max-h-full max-w-full object-contain" />
           ) : (
-            <span className="text-xs text-stone-400">sem logo</span>
+            <span className="text-xs text-stone-400">{vazio}</span>
           )}
         </div>
         <div className="flex flex-col gap-1 text-sm">
@@ -56,7 +56,7 @@ export function CampoLogo({ nome, rotulo, atual }: { nome: string; rotulo: strin
           )}
         </div>
       </div>
-      {valor !== null && valor !== (atual ?? "") && <p className="mt-1 text-xs text-amber-700">Clique em salvar para gravar a logo.</p>}
+      {valor !== null && valor !== (atual ?? "") && <p className="mt-1 text-xs text-amber-700">Clique em salvar para gravar a imagem.</p>}
       {erro && <p className="mt-1 text-xs text-red-600">{erro}</p>}
     </div>
   );
