@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { extrairItens, itemParecido, type ItemLido } from "@/lib/extrair-itens";
+import { extrairFornecedor, extrairItens, itemParecido, type ItemLido } from "@/lib/extrair-itens";
 import { lerTextoLocal, reduzirFoto } from "@/lib/ler-comprovante-local";
 import type { TipoItem } from "@/lib/orcamento";
 import { lerListaItens } from "./ler-lista";
@@ -21,14 +21,33 @@ type Lote = { arquivo: string; fornecedor: string; itens: Linha[] };
 
 const br = (v: number | null) => (v == null ? "" : v.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 }));
 
-async function lerArquivo(arquivo: File): Promise<{ fornecedor: string | null; itens: ItemLido[]; erro?: string }> {
-  const dados = new FormData();
-  dados.append("arquivo", await reduzirFoto(arquivo));
-  const r = await lerListaItens(dados);
-  if (r.erro) return { fornecedor: null, itens: [], erro: r.erro };
-  if (!r.semIA) return { fornecedor: r.fornecedor ?? null, itens: r.itens ?? [] };
-  // Sem IA: lê o texto no navegador (PDF direto, foto/print com OCR) e monta os itens.
-  return { fornecedor: null, itens: extrairItens(await lerTextoLocal(arquivo, 10)) };
+// PDF às vezes chega sem tipo (celular, WhatsApp): reconhece pela extensão.
+function comTipo(arquivo: File): File {
+  if (arquivo.type) return arquivo;
+  const ext = arquivo.name.split(".").pop()?.toLowerCase();
+  const tipo = ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : "";
+  return tipo ? new File([arquivo], arquivo.name, { type: tipo }) : arquivo;
+}
+
+// Sem IA (ou se ela falhar): lê o texto no navegador (PDF direto, foto/print com OCR) e monta os itens.
+async function lerNoNavegador(arquivo: File) {
+  const texto = await lerTextoLocal(arquivo, 10);
+  const itens = extrairItens(texto);
+  return { fornecedor: itens.some((i) => i.valor_unitario != null) ? extrairFornecedor(texto) : null, itens };
+}
+
+async function lerArquivo(original: File): Promise<{ fornecedor: string | null; itens: ItemLido[]; erro?: string }> {
+  const arquivo = comTipo(original);
+  try {
+    const dados = new FormData();
+    dados.append("arquivo", await reduzirFoto(arquivo));
+    const r = await lerListaItens(dados);
+    if (!r.semIA && !r.erro && r.itens?.length) return { fornecedor: r.fornecedor ?? null, itens: r.itens };
+    if (r.erro && !(arquivo.type === "application/pdf" || arquivo.type.startsWith("image/"))) return { fornecedor: null, itens: [], erro: r.erro };
+  } catch (e) {
+    console.error("lerListaItens", e);
+  }
+  return lerNoNavegador(arquivo);
 }
 
 // Upload de cotação de fornecedor (PDF/foto) ou print do WhatsApp com a lista da obra: lê os itens,
@@ -65,12 +84,13 @@ export function ImportarItens({
     setErro("");
     const novos: Lote[] = [];
     const falhas: string[] = [];
-    for (const [n, arquivo] of [...arquivos].entries()) {
-      setLendo(arquivos.length > 1 ? `Lendo ${n + 1} de ${arquivos.length}: ${arquivo.name}...` : `Lendo ${arquivo.name}...`);
+    const lista = [...arquivos];
+    for (const [n, arquivo] of lista.entries()) {
+      setLendo(lista.length > 1 ? `Lendo ${n + 1} de ${lista.length}: ${arquivo.name}...` : `Lendo ${arquivo.name}...`);
       try {
         const r = await lerArquivo(arquivo);
         if (r.erro) falhas.push(`${arquivo.name}: ${r.erro}`);
-        else if (!r.itens.length) falhas.push(`${arquivo.name}: não achei itens.`);
+        else if (!r.itens.length) falhas.push(`${arquivo.name}: não achei itens. Se for uma foto escura ou torta, tente outra, ou cole o texto abaixo.`);
         else novos.push({ arquivo: arquivo.name, fornecedor: r.fornecedor ?? "", itens: paraLinhas(r.itens) });
       } catch (e) {
         console.error("importar itens", e);

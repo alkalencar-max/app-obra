@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extrairItens, itemParecido } from "../src/lib/extrair-itens.ts";
+import { extrairFornecedor, extrairItens, itemParecido } from "../src/lib/extrair-itens.ts";
 
 test("lista do WhatsApp", () => {
   const itens = extrairItens(
@@ -50,4 +50,56 @@ test("acha o item parecido já na cotação", () => {
   const lista = [{ id: "a", descricao: "CIMENTO CP II 50KG" }, { id: "b", descricao: "AREIA MEDIA" }];
   assert.equal(itemParecido("Cimento CP-II 50 kg", lista)?.id, "a");
   assert.equal(itemParecido("BRITA 1", lista), null);
+});
+
+test("tabela de fornecedor com código, quantidade com decimais e desconto", () => {
+  const itens = extrairItens(
+    [
+      "Código Descrição Un Qtde Vlr. Unit. Vlr. Total",
+      "001234 METALON 30X30 CH 18 6M PC 12,000 89,90 1.078,80",
+      "5567 BARRA CHATA 1 X 1/8 BR 10,00 R$ 35,00 R$ 350,00",
+      "778 CHAPA XADREZ 3MM KG 150,5 12,40 1.866,20",
+      "12 ELETRODO 6013 2,5MM 5 KG 42,00 210,00",
+      "PERFIL U ENRIJECIDO 100X40 UN 4 120,00 5% 456,00",
+      "TELHA TRAPEZOIDAL 40 R$ 55,00 R$ 2.200,00",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    itens.map((i) => [i.descricao, i.quantidade, i.unidade, i.valor_unitario]),
+    [
+      ["METALON 30X30 CH 18 6M", 12, "PC", 89.9],
+      ["BARRA CHATA 1 X 1/8", 10, "BR", 35],
+      ["CHAPA XADREZ 3MM", 150.5, "KG", 12.4],
+      ["ELETRODO 6013 2,5MM", 5, "KG", 42],
+      ["PERFIL U ENRIJECIDO 100X40", 4, "UN", 120],
+      ["TELHA TRAPEZOIDAL", 40, null, 55],
+    ],
+  );
+});
+
+test("PDF com a linha da tabela quebrada em duas", () => {
+  const itens = extrairItens(["CANTONEIRA 1 X 1/8", "BR 20 48,50 970,00"].join("\n"));
+  assert.deepEqual(itens.map((i) => [i.descricao, i.quantidade, i.unidade, i.valor_unitario]), [["CANTONEIRA 1 X 1/8", 20, "BR", 48.5]]);
+});
+
+test("orçamento da serralheria (Quant. Unid. Descrição Unitário Total)", () => {
+  const texto = [
+    "NB Metais e Serralheria.",
+    "CPF/CNPJ: 62.203.766/0001-20",
+    "Rua 464, número 135, Jardim Praia Mar, Itapema.",
+    "Orçamento nº: 201  Emitido em: 22/10/2026  Válido até: 22/11/2026",
+    "Cliente: Alencar",
+    "Quant.  Unid.  Descrição  Unitário  Total",
+    "01  un  Telhado 7,61 x 3,00m com instalação inclusa  9.539,00  9.539,00",
+    "Subtotal  Desconto  Acréscimo  Total",
+    "R$ 9.539,00  R$ 0,00  R$ 0,00  R$ 9.539,00",
+    "ORÇAMENTO VÁLIDO POR 30 DIAS.",
+    "*Todas as medidas deverão ser conferidas e estarão sujeitas à alteração. *",
+  ].join("\n");
+  assert.deepEqual(
+    extrairItens(texto).map((i) => [i.descricao, i.quantidade, i.unidade, i.valor_unitario]),
+    [["TELHADO 7,61 X 3,00M COM INSTALAÇÃO INCLUSA", 1, "UN", 9539]],
+  );
+  assert.equal(extrairFornecedor(texto), "NB METAIS E SERRALHERIA");
+  assert.equal(extrairFornecedor("10 sacos de cimento\n20 m tubo"), null);
 });
