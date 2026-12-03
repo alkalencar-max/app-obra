@@ -32,6 +32,8 @@ export function NovaCotacao({
   const [estado, acao, salvando] = useActionState<Estado, FormData>(criarCotacao.bind(null, obraId), {});
   const [, iniciar] = useTransition();
   const [itens, setItens] = useState<Item[]>([vazio(), vazio(), vazio()]);
+  // Frete e desconto lidos das cotações importadas, por fornecedor.
+  const [extras, setExtras] = useState<Record<string, { frete: string; desconto: string }>>({});
   const muda = (i: number, campo: keyof Item, v: string) => setItens((l) => l.map((it, n) => (n === i ? { ...it, [campo]: v } : it)));
   const materiais = grupos.find((g) => g.nome === "MATERIAIS")?.id ?? "";
   const [etapaOrc, setEtapaOrc] = useState("");
@@ -75,6 +77,11 @@ export function NovaCotacao({
 
   // Itens lidos dos arquivos/prints. Preço de fornecedor de um item que já está na lista entra nele (não duplica).
   function incluirImportados(lotes: LoteImportado[]) {
+    setExtras((e) => {
+      const novo = { ...e };
+      for (const l of lotes) if (l.fornecedor && (l.frete.trim() || l.desconto.trim())) novo[l.fornecedor] = { frete: l.frete, desconto: l.desconto };
+      return novo;
+    });
     setItens((atual) => {
       const lista = atual.filter((x) => x.descricao.trim()).map((x) => ({ ...x, precos: { ...x.precos } }));
       for (const lote of lotes) {
@@ -199,7 +206,13 @@ export function NovaCotacao({
           + item
         </button>
         <input type="hidden" name="itens" value={JSON.stringify(itens)} />
-        {comPreco.length > 0 && <p className="mt-1 text-xs text-emerald-700">Preços lidos de {comPreco.join(", ")} já entram no mapa de cotações.</p>}
+        <input type="hidden" name="extras" value={JSON.stringify(extras)} />
+        {comPreco.length > 0 && (
+          <p className="mt-1 text-xs text-emerald-700">
+            Preços lidos de {comPreco.join(", ")} já entram no mapa de cotações
+            {Object.entries(extras).map(([f, x]) => ` · ${f}: ${x.frete.trim() ? `frete R$ ${x.frete}` : ""}${x.frete.trim() && x.desconto.trim() ? ", " : ""}${x.desconto.trim() ? `desconto R$ ${x.desconto}` : ""}`).join("")}.
+          </p>
+        )}
       </div>
 
       <div>

@@ -2,7 +2,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { exigirEmpresa } from "@/lib/sessao";
-import { extrairFornecedor, extrairItens, type ItemLido } from "@/lib/extrair-itens";
+import { extrairFornecedor, extrairItens, extrairTotais, type ItemLido } from "@/lib/extrair-itens";
 import { textoPdfServidor } from "@/lib/texto-pdf-servidor";
 
 export type LeituraLista = {
@@ -11,6 +11,8 @@ export type LeituraLista = {
   semIA?: boolean;
   fornecedor?: string | null;
   itens?: ItemLido[];
+  frete?: number;
+  desconto?: number;
 };
 
 const TIPOS: Record<string, "image/jpeg" | "image/png" | "image/webp"> = {
@@ -22,7 +24,9 @@ const TIPOS: Record<string, "image/jpeg" | "image/png" | "image/webp"> = {
 const ESQUEMA = {
   type: "object",
   properties: {
-    fornecedor: { type: ["string", "null"], description: "Nome da empresa que fez a cotação/orçamento, se for uma cotação de fornecedor. null em lista de pedido da obra (WhatsApp)." },
+    fornecedor: { type: ["string", "null"], description: "Nome da empresa que fez a cotação/orçamento (razão social/nome fantasia do cabeçalho, nunca o cliente nem o vendedor). null se não aparecer ou em lista de pedido da obra (WhatsApp)." },
+    frete: { type: "number", description: "Frete/entrega/taxa de entrega da cotação em reais (inclua itens de frete como 'FR. KG.'). 0 se não houver." },
+    desconto: { type: "number", description: "Desconto total da cotação em reais (soma dos descontos dos itens e do total). 0 se não houver." },
     itens: {
       type: "array",
       items: {
@@ -39,7 +43,7 @@ const ESQUEMA = {
       },
     },
   },
-  required: ["fornecedor", "itens"],
+  required: ["fornecedor", "frete", "desconto", "itens"],
   additionalProperties: false,
 } as const;
 
@@ -59,8 +63,8 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
     try {
       const texto = await textoPdfServidor(bruto.slice());
       if (texto.replace(/\s/g, "").length < 20) return { semIA: true }; // PDF escaneado: OCR no navegador
-      const itens = extrairItens(texto);
-      return { fornecedor: itens.some((i) => i.valor_unitario != null) ? extrairFornecedor(texto) : null, itens };
+      const { itens, totais } = extrairTotais(texto, extrairItens(texto));
+      return { fornecedor: itens.some((i) => i.valor_unitario != null) ? extrairFornecedor(texto) : null, itens, ...totais };
     } catch (e) {
       console.error("textoPdfServidor", e);
       return { semIA: true };
@@ -90,7 +94,8 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
               type: "text",
               text:
                 "Este arquivo é de uma obra no Brasil: ou a cotação/orçamento de um fornecedor, ou o print de uma conversa de WhatsApp com a lista de materiais/serviços que a obra pediu. " +
-                "Liste todos os itens pedidos ou cotados, na ordem. Ignore totais, frete, impostos, saudações e mensagens que não são itens. " +
+                "Liste todos os itens pedidos ou cotados, na ordem, com quantidade e preço unitário nas colunas certas (confira: quantidade × unitário = total do item). " +
+                "Frete (inclusive linhas como 'FR. KG. INT.') e descontos não são itens: informe-os em frete e desconto. Ignore totais, impostos, saudações e mensagens que não são itens. " +
                 "Classifique cada item como material, servico ou equipamento. Use null no que não aparecer.",
             },
           ],
@@ -99,9 +104,12 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
     });
     if (resposta.stop_reason === "refusal") return ehPdf ? lerPdfAqui() : { erro: "Não consegui ler este arquivo. Digite os itens à mão." };
     const texto = resposta.content.find((b) => b.type === "text");
-    const lido = JSON.parse(texto && texto.type === "text" ? texto.text : "{}") as { fornecedor: string | null; itens: ItemLido[] };
+    const lido = JSON.parse(texto && texto.type === "text" ? texto.text : "{}") as { fornecedor: string | null; frete?: number; desconto?: number; itens: ItemLido[] };
+    if (!lido.itens?.length && ehPdf) return lerPdfAqui();
     return {
       fornecedor: lido.fornecedor?.trim().toUpperCase() || null,
+      frete: lido.frete ?? 0,
+      desconto: lido.desconto ?? 0,
       itens: (lido.itens ?? []).map((i) => ({ ...i, descricao: i.descricao.trim().toUpperCase(), unidade: i.unidade?.trim().toUpperCase() || null })),
     };
   } catch (e) {

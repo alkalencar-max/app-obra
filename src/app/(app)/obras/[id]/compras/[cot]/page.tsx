@@ -4,7 +4,7 @@ import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
-import { cancelarCotacao, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao } from "../acoes";
+import { cancelarCotacao, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao, trocarFornecedor } from "../acoes";
 import { ImportarItens } from "../importar-itens";
 import { TIPOS_ITEM } from "@/lib/tipos-item";
 import { BotaoImprimir } from "./imprimir";
@@ -184,14 +184,18 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
       </datalist>
 
       {aberta && propostas.length > 0 && (
-        <div className="flex flex-wrap gap-3 text-xs text-stone-500 print:hidden">
+        <section className="cartao space-y-2 print:hidden">
+          <h3 className="text-sm font-semibold">Fornecedores da cotação</h3>
+          <p className="text-xs text-stone-500">Para corrigir ou trocar o fornecedor de uma coluna, mude o nome e clique em salvar. Os preços continuam.</p>
           {propostas.map((p) => (
-            <form key={p.id} action={removerFornecedor.bind(null, id, cot)}>
+            <form key={p.id} action={trocarFornecedor.bind(null, id, cot)} className="flex flex-wrap items-center gap-2 text-sm">
               <input type="hidden" name="proposta_id" value={p.id} />
-              <button className="hover:text-red-600">remover {p.fornecedor}</button>
+              <input className="campo w-64 !py-1 uppercase" name="nome" list="fornecedores-cot" autoComplete="off" defaultValue={p.fornecedor} aria-label="Fornecedor" required />
+              <button className="botao-secundario !py-1 text-xs">salvar</button>
+              <button formAction={removerFornecedor.bind(null, id, cot)} formNoValidate className="text-xs text-stone-400 hover:text-red-600">remover</button>
             </form>
           ))}
-        </div>
+        </section>
       )}
 
       {aberta && <GerarPedido obraId={id} cotacaoId={cot} opcoes={opcoes} semApropriacao={!cotacao.apropriacao_id} />}
