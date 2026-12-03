@@ -22,6 +22,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           </Link>
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <Link href="/" className="hover:text-amber-300">Obras</Link>
+            <Link href="/painel" className="hover:text-amber-300">Painel geral</Link>
             <Link href="/cadastros" className="hover:text-amber-300">Cadastros</Link>
             {admin && <Link href="/importar" className="hover:text-amber-300">Importar planilha</Link>}
             {admin && <Link href="/usuarios" className="hover:text-amber-300">Usuários</Link>}
