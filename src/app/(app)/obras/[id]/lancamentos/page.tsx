@@ -2,7 +2,7 @@ import Link from "next/link";
 import { bm, dataBr, reais } from "@/lib/formato";
 import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
-import { excluirLancamento, marcarPago } from "../acoes";
+import { estornarPagamento, excluirLancamento, marcarPago } from "../acoes";
 import { FormLancamento } from "./form-lancamento";
 import { LoteComprovantes } from "./lote-comprovantes";
 
@@ -23,7 +23,7 @@ type Linha = {
 export default async function Lancamentos({ params, searchParams }: PageProps<"/obras/[id]/lancamentos">) {
   const { id } = await params;
   const { bm: filtroBm, q } = await searchParams;
-  const { supabase, empresaId } = await exigirEmpresa();
+  const { supabase, empresaId, admin } = await exigirEmpresa();
   await garantirApropriacoes(supabase, empresaId, id);
 
   const [{ data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: medicoes }] = await Promise.all([
@@ -67,6 +67,15 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
           <input type="hidden" name="id" value={l.id} />
           <button className="botao-mini-ok mr-1">marcar pago</button>
         </form>
+      )}
+      {admin && l.status === "pago" && (
+        <details className="inline-block align-middle">
+          <summary className="botao-mini-perigo mr-1 cursor-pointer list-none">estornar pagamento</summary>
+          <form action={estornarPagamento.bind(null, id)} className="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs text-red-900">
+            <input type="hidden" name="id" value={l.id} />
+            Volta para a pagar. <button className="botao-mini-perigo ml-1">confirmar</button>
+          </form>
+        </details>
       )}
       <Link href={`/obras/${id}/lancamentos/${l.id}`} className="botao-mini-neutro mr-1">editar</Link>
       <form action={excluirLancamento.bind(null, id)} className="inline">
