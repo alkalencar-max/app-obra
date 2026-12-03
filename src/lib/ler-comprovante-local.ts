@@ -12,9 +12,9 @@ async function abrirPdf(arquivo: File) {
 }
 
 // Junta os pedaços de texto da página em linhas, pela posição vertical.
-async function textoDoPdf(pdf: Awaited<ReturnType<typeof abrirPdf>>): Promise<string> {
+async function textoDoPdf(pdf: Awaited<ReturnType<typeof abrirPdf>>, paginas = 2): Promise<string> {
   const linhas: string[] = [];
-  for (let n = 1; n <= Math.min(pdf.numPages, 2); n++) {
+  for (let n = 1; n <= Math.min(pdf.numPages, paginas); n++) {
     const pagina = await pdf.getPage(n);
     const conteudo = await pagina.getTextContent();
     let y: number | null = null;
@@ -100,16 +100,18 @@ async function ocr(imagem: File | HTMLCanvasElement): Promise<string> {
   }
 }
 
-export async function lerComprovanteLocal(arquivo: File): Promise<Extraido> {
-  let texto = "";
+// Texto de um PDF ou foto, lido no navegador (PDF com texto direto; escaneado ou foto com OCR).
+export async function lerTextoLocal(arquivo: File, paginas = 2): Promise<string> {
   if (arquivo.type === "application/pdf") {
     const pdf = await abrirPdf(arquivo);
-    texto = await textoDoPdf(pdf);
-    if (texto.replace(/\s/g, "").length < 20) texto = await ocr(await primeiraPaginaComoImagem(pdf));
-  } else {
-    texto = await ocr(arquivo);
+    const texto = await textoDoPdf(pdf, paginas);
+    return texto.replace(/\s/g, "").length < 20 ? ocr(await primeiraPaginaComoImagem(pdf)) : texto;
   }
-  return extrairComprovante(texto);
+  return ocr(arquivo);
+}
+
+export async function lerComprovanteLocal(arquivo: File): Promise<Extraido> {
+  return extrairComprovante(await lerTextoLocal(arquivo));
 }
 
 // Reduz a foto no navegador (máx. 1800 px, JPEG) para subir rápido e caber no limite de envio.

@@ -7,7 +7,8 @@ import { gerarPedido, salvarMapa, type Estado } from "../acoes";
 import { Assinatura } from "./pedido/folha";
 import type { DadosAssinatura } from "@/lib/logos";
 
-export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null };
+export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null; tipo?: string | null };
+const NOME_TIPO: Record<string, string> = { material: "Material", servico: "Serviço", equipamento: "Equipamento" };
 export type PropostaMapa = {
   id: string;
   fornecedor: string;
@@ -18,6 +19,8 @@ export type PropostaMapa = {
   prazo: string | null;
   obs: string | null;
   precos: Record<string, number>;
+  // Como o fornecedor cotou o item, quando difere do pedido (lido da cotação importada).
+  cotou?: Record<string, { descricao: string | null; quantidade: number | null }>;
 };
 
 const num = (s: string) => {
@@ -73,6 +76,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   );
   const completos = totais.filter((t) => t.completo && t.soma > 0).map((t) => t.total);
   const menor = completos.length ? Math.min(...completos) : null;
+  const observacoes = useMemo(() => montarObservacoes(itens, propostas, valores), [itens, propostas, valores]);
 
   // Destaque: o fornecedor escolhido no pedido; sem pedido, o menor total à vista.
   const vence = (n: number) => (escolhida ? propostas[n].id === escolhida : menor != null && totais[n].completo && totais[n].total === menor);
@@ -156,13 +160,21 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         <tbody>
           {itens.map((i) => (
             <tr key={i.id}>
-              <td className="min-w-[14rem]">{i.descricao}</td>
+              <td className="min-w-[14rem]">
+                {i.descricao}
+                {i.tipo && <span className="ml-1 text-[10px] uppercase text-stone-400 print:text-[7px]">· {NOME_TIPO[i.tipo] ?? i.tipo}</span>}
+              </td>
               <td className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
               <td>{i.unidade}</td>
               {propostas.map((p, n) => {
                 const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
                 return [
-                  <td key={`${p.id}u`} className={`min-w-[6.5rem] ${cor(n)}`}>{campo(`preco_${p.id}_${i.id}`)}</td>,
+                  <td key={`${p.id}u`} className={`min-w-[6.5rem] ${cor(n)}`}>
+                    {campo(`preco_${p.id}_${i.id}`)}
+                    {p.cotou?.[i.id] && (
+                      <span className="block max-w-[9rem] truncate text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
+                    )}
+                  </td>,
                   <td key={`${p.id}t`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
                 ];
               })}
@@ -217,6 +229,15 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
       </div>
       <Assinatura aprovado={aprovado} assinatura={assinatura} className="hidden print:flex" />
 
+      {observacoes.length > 0 && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm print:hidden">
+          <p className="mb-1 font-semibold text-amber-900">Observações para conferir <span className="text-xs font-normal text-amber-800">(só na tela, não saem no PDF)</span></p>
+          <ul className="list-disc space-y-0.5 pl-5 text-amber-900">
+            {observacoes.map((o, n) => <li key={n}>{o}</li>)}
+          </ul>
+        </div>
+      )}
+
       {editavel && (
         <div className="flex flex-wrap items-end gap-3 print:hidden">
           <div>
@@ -241,7 +262,7 @@ export function GerarPedido({
 }: {
   obraId: string;
   cotacaoId: string;
-  opcoes: { id: string; fornecedor: string; total: number; subtotal: number; condicao: string | null }[];
+  opcoes: { id: string; fornecedor: string; total: number; subtotal: number; condicao: string | null; faltam?: number }[];
   semApropriacao: boolean;
 }) {
   const [estado, acao, gerando] = useActionState<Estado, FormData>(gerarPedido.bind(null, obraId, cotacaoId), {});
@@ -294,6 +315,9 @@ export function GerarPedido({
           <input className="campo" id="condicao" name="condicao" key={`${escolhida}${avista}`} defaultValue={avista === "1" ? "À VISTA / PIX" : (opcao?.condicao ?? "")} placeholder="ex.: PIX à vista" />
         </div>
       </div>
+      {!!opcao?.faltam && (
+        <p className="text-sm text-amber-700">{opcao.fornecedor} não cotou {opcao.faltam === 1 ? "1 item" : `${opcao.faltam} itens`}: {opcao.faltam === 1 ? "ele fica" : "eles ficam"} sem preço no pedido.</p>
+      )}
       {previa.length > 0 && (
         <p className="text-xs text-stone-600">
           Vai lançar no financeiro como <b>a pagar</b>: {previa.map((p) => `${p.vencimento.split("-").reverse().join("/")} ${reais(p.valor)}`).join(" · ")}
@@ -303,4 +327,47 @@ export function GerarPedido({
       <button className="botao" disabled={gerando || semApropriacao}>{gerando ? "Gerando..." : "Gerar pedido"}</button>
     </form>
   );
+}
+
+const qtdBr = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+
+function difCotacao(i: ItemMapa, c: { descricao: string | null; quantidade: number | null }) {
+  const partes: string[] = [];
+  if (c.quantidade) partes.push(`${qtdBr(c.quantidade)} ${i.unidade ?? ""}`.trim());
+  if (c.descricao) partes.push(c.descricao);
+  return partes.join(" · ");
+}
+
+// Pontos de atenção da cotação, montados sozinhos: item que um fornecedor não cotou, marca/descrição
+// ou quantidade diferente do pedido, preço muito fora dos demais e item que ninguém cotou.
+export function montarObservacoes(itens: ItemMapa[], propostas: PropostaMapa[], valores: Record<string, string>): string[] {
+  const obs: string[] = [];
+  const preco = (p: PropostaMapa, i: ItemMapa) => num(valores[`preco_${p.id}_${i.id}`] ?? "");
+  const ativos = propostas.filter((p) => itens.some((i) => preco(p, i) != null));
+
+  for (const p of ativos) {
+    const faltam = itens.filter((i) => preco(p, i) == null).map((i) => i.descricao);
+    if (faltam.length) obs.push(`${p.fornecedor} não cotou ${faltam.length === 1 ? "o item" : `${faltam.length} itens`}: ${faltam.join(", ")}.`);
+    for (const i of itens) {
+      const c = p.cotou?.[i.id];
+      if (!c || preco(p, i) == null) continue;
+      if (c.quantidade) obs.push(`${p.fornecedor} cotou ${qtdBr(c.quantidade)} ${i.unidade ?? ""} de ${i.descricao} (pedido: ${qtdBr(i.quantidade)}).`.replace(/\s+/g, " "));
+      if (c.descricao) obs.push(`${p.fornecedor} cotou ${i.descricao} como "${c.descricao}": confira marca/especificação.`);
+    }
+  }
+
+  for (const i of itens) {
+    const cotados = ativos.map((p) => ({ p, v: preco(p, i) })).filter((x): x is { p: PropostaMapa; v: number } => x.v != null && x.v > 0);
+    if (ativos.length > 0 && cotados.length === 0) obs.push(`Nenhum fornecedor cotou ${i.descricao}.`);
+    if (cotados.length < 2) continue;
+    const ordenados = cotados.map((x) => x.v).sort((a, b) => a - b);
+    const meio = ordenados[Math.floor(ordenados.length / 2)];
+    for (const { p, v } of cotados) {
+      const outros = cotados.filter((x) => x.p !== p).map((x) => x.v);
+      const ref = cotados.length > 2 ? meio : outros[0];
+      if (v > ref * 2) obs.push(`${i.descricao}: preço de ${p.fornecedor} (${reais(v)}) é mais que o dobro dos outros. Confira unidade e especificação.`);
+      else if (v * 2 < ref) obs.push(`${i.descricao}: preço de ${p.fornecedor} (${reais(v)}) é menos da metade dos outros. Confira unidade e especificação.`);
+    }
+  }
+  return obs;
 }
