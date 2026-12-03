@@ -1,8 +1,10 @@
 import { bm, dataBr, mesAno, porcento, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { carregarCaixa } from "@/lib/caixa";
 import { BotaoImprimir } from "./compras/[cot]/imprimir";
 import { CurvaS, type PontoCurva } from "./curva-s";
+import { ProvaReal } from "./prova-real";
 import { BarraInline, BarrasEtapas, COR, ColunasMedicao, Legenda, Pizza } from "./graficos";
 
 const EMPREITEIRO = "SERVIÇOS EMPREITEIRO";
@@ -12,7 +14,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   const { mes: mesParam } = await searchParams;
   const { supabase, papel, empresaId } = await exigirEmpresa();
 
-  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, logos] =
+  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, logos, caixa] =
     await Promise.all([
       supabase.from("obras").select("nome, endereco, area_m2").eq("id", id).single(),
       supabase.from("v_etapa_resumo").select("etapa_id, nome, ordem, orcado, pago, a_pagar").eq("obra_id", id).order("ordem"),
@@ -23,6 +25,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
       supabase.from("v_realizado_mensal").select("mes, pago").eq("obra_id", id).order("mes"),
       supabase.from("v_etapa_pedido").select("etapa_id, pedido").eq("obra_id", id),
       carregarLogos(supabase, empresaId, id),
+      carregarCaixa(supabase, id),
     ]);
 
   const area = Number(obra?.area_m2 ?? 0);
@@ -49,6 +52,12 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
 
   const linhasGrupo = (grupos ?? []).map((g) => ({ nome: g.grupo as string, valor: Number(g.pago) }));
   const linhasApropriacao = (apropriacoes ?? []).map((a) => ({ nome: a.nome as string, valor: Number(a.pago) }));
+
+  // Link temporário (1 h) para o print do último saldo do banco informado.
+  const printUltimo = caixa.saldos[0]?.print_path;
+  const { data: printAssinado } = printUltimo
+    ? await supabase.storage.from("comprovantes").createSignedUrl(printUltimo, 3600)
+    : { data: null };
 
   const somaApropriacoes = (apropriacoes ?? []).reduce((s, a) => s + Number(a.pago), 0);
   const somaGrupos = (grupos ?? []).reduce((s, g) => s + Number(g.pago), 0);
@@ -135,6 +144,8 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
         {aPagar > 0 && <p className="mt-3 text-sm text-stone-600">Além do realizado, há {reais(aPagar)} lançados como a pagar.</p>}
       </section>
 
+      <ProvaReal obraId={id} caixa={caixa} custoTotal={pago} area={area} linkPrint={printAssinado?.signedUrl ?? null} />
+
       <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
       {meses.length > 0 ? (
         <form className="flex flex-wrap items-end gap-2 text-sm">
@@ -196,7 +207,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
         </Resumo>
         {/* Conferência interna: só para o administrador e nunca sai no PDF. */}
         {papel === "admin" && <section className="cartao print:hidden">
-          <h2>Prova real (conferência dos totais)</h2>
+          <h2>Conferência dos totais</h2>
           <ul className="space-y-1 text-sm">
             <Conferencia nome="Lançamentos (por apropriação)" valor={somaApropriacoes} esperado={somaApropriacoes} />
             <Conferencia nome="Soma por etapas" valor={pago} esperado={somaApropriacoes} />

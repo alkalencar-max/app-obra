@@ -10,6 +10,8 @@ Gestão de custos de obras, simples: orçamento por etapa, cronograma físico-fi
 - **Etapas e apropriações**: cada apropriação (Canteiro, Projetos, Chapisco e Reboco…) pertence a uma etapa do orçamento (Serviços Iniciais e Projetos, Fase Cinza…). É isso que monta o orçado x realizado sem soma manual.
 - **Dashboard**: medição atual, total realizado, R$/m², pago ao empreiteiro, orçamento, saldo, previsto pelo cronograma até o mês, divergência, orçado x realizado por etapa, gasto por grupo, por apropriação e por medição, e a prova real.
 
+- **Caixa e prova real**: transferências (entre contas, obras, pessoal, aportes, empréstimos) contam no saldo de caixa mas ficam fora do custo e do R$/m². O colaborador informa o saldo do extrato do banco com o print; o dashboard mostra saldo do app (acumulado anterior + transferências − pagos), saldo do banco e a divergência. O acumulado anterior só o administrador altera, com registro de quem e quando.
+
 - **Usuários e aprovação**: o administrador convida colaboradores (menu Usuários) e marca o que cada um pode alterar (orçamento, cotações e pedidos, lançamentos, contratos, cronograma). Cotações e pedidos feitos por colaborador ficam "aguardando aprovação" e só saem no PDF com a assinatura depois que o administrador aprova (menu Aprovações). As regras valem no banco, não só na tela.
 
 Cada empresa só enxerga os próprios dados (Row Level Security no banco).
