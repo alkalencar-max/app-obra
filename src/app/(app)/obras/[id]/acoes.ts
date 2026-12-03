@@ -139,6 +139,23 @@ export async function marcarPago(obraId: string, form: FormData) {
   revalidatePath(`/obras/${obraId}`, "layout");
 }
 
+// Estorna o pagamento (só administrador): o lançamento volta para "a pagar", com a data de volta no vencimento.
+// O comprovante anexado continua guardado no lançamento.
+export async function estornarPagamento(obraId: string, form: FormData) {
+  const { supabase, admin } = await exigirEmpresa();
+  if (!admin) throw new Error("Só o administrador pode estornar pagamento.");
+  const id = String(form.get("id"));
+  const { data: atual } = await supabase.from("lancamentos").select("data, vencimento").eq("id", id).eq("obra_id", obraId).single();
+  const { error } = await supabase
+    .from("lancamentos")
+    .update({ status: "a_pagar", vencimento: atual?.vencimento ?? atual?.data, data: atual?.vencimento ?? atual?.data })
+    .eq("id", id)
+    .eq("obra_id", obraId)
+    .eq("status", "pago");
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}`, "layout");
+}
+
 export async function definirEtapa(obraId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
   const { error } = await supabase

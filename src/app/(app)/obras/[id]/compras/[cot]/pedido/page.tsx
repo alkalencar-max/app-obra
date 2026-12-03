@@ -5,7 +5,7 @@ import { dataBr, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
-import { marcarPago } from "../../../acoes";
+import { estornarPagamento, marcarPago } from "../../../acoes";
 import { estornarPedido, atualizarPedido, registrarRecebimento, salvarPixFornecedor } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
 import { FolhaPedido } from "./folha";
@@ -218,7 +218,16 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
                 <td className="text-right tabular-nums">{reais(p.valor)}</td>
                 <td>
                   {p.status === "pago" ? (
-                    <span className="text-xs text-emerald-700">✓ pago em {dataBr(p.data)}</span>
+                    <>
+                      <span className="mr-2 text-xs text-emerald-700">✓ pago em {dataBr(p.data)}</span>
+                      {admin && <details className="inline-block align-middle">
+          <summary className="botao-mini-perigo mr-1 cursor-pointer list-none">estornar pagamento</summary>
+          <form action={estornarPagamento.bind(null, id)} className="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs text-red-900">
+            <input type="hidden" name="id" value={p.id} />
+            Volta para a pagar. <button className="botao-mini-perigo ml-1">confirmar</button>
+          </form>
+        </details>}
+                    </>
                   ) : (
                     <form action={marcarPago.bind(null, id)} className="inline">
                       <input type="hidden" name="id" value={p.id} />
