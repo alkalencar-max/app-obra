@@ -22,6 +22,7 @@ export function Abas({ id }: { id: string }) {
     { href: `/obras/${id}/contratos`, nome: "Medições de contrato" },
     { href: `/obras/${id}/a-pagar`, nome: "A pagar" },
     { href: `/obras/${id}/lancamentos`, nome: "Lançamentos" },
+    { href: `/obras/${id}/caixa`, nome: "Caixa" },
     { href: `/obras/${id}/relatorio`, nome: "Relatório" },
     { href: `/obras/${id}/apropriacoes`, nome: "Etapas e apropriações" },
   ];
