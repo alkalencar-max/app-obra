@@ -20,16 +20,38 @@ type Linha = {
   medicoes: { numero: number } | null;
 };
 
+const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
+const dataIso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+// "1.234,56" ou "1234.56" -> 1234.56; vazio ou inválido -> null.
+const numero = (v: string) => {
+  if (!v) return null;
+  const n = Number(v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v);
+  return Number.isFinite(n) ? n : null;
+};
+
 export default async function Lancamentos({ params, searchParams }: PageProps<"/obras/[id]/lancamentos">) {
   const { id } = await params;
-  const { bm: filtroBm, q } = await searchParams;
+  const sp = await searchParams;
+  const f = {
+    bm: texto(sp.bm),
+    q: texto(sp.q),
+    de: dataIso(texto(sp.de)),
+    ate: dataIso(texto(sp.ate)),
+    forn: texto(sp.forn),
+    aprop: texto(sp.aprop),
+    grupo: texto(sp.grupo),
+    sit: texto(sp.sit),
+    vmin: texto(sp.vmin),
+    vmax: texto(sp.vmax),
+  };
+  const filtrando = Object.values(f).some(Boolean);
   const { supabase, empresaId, admin } = await exigirEmpresa();
   await garantirApropriacoes(supabase, empresaId, id);
 
   const [{ data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: medicoes }] = await Promise.all([
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
     supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
-    supabase.from("fornecedores").select("nome").order("nome"),
+    supabase.from("fornecedores").select("id, nome").order("nome"),
     supabase.from("medicoes").select("id, numero").eq("obra_id", id).order("numero"),
   ]);
 
@@ -40,12 +62,30 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
     .order("data", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(1000);
-  const medicaoFiltro = medicoes?.find((m) => String(m.numero) === filtroBm);
-  if (medicaoFiltro) consulta = consulta.eq("medicao_id", medicaoFiltro.id);
-  if (typeof q === "string" && q.trim()) consulta = consulta.ilike("descricao", `%${q.trim()}%`);
+  const medicaoFiltro = medicoes?.find((m) => String(m.numero) === f.bm);
+  if (f.bm === "sem") consulta = consulta.is("medicao_id", null);
+  else if (medicaoFiltro) consulta = consulta.eq("medicao_id", medicaoFiltro.id);
+  if (f.q) {
+    // Procura na descrição e nas observações. Vírgula e parênteses quebrariam o filtro "or" do Supabase.
+    const termo = f.q.replace(/[,()]/g, " ").trim();
+    if (termo) consulta = consulta.or(`descricao.ilike.%${termo}%,obs.ilike.%${termo}%`);
+  }
+  if (f.de) consulta = consulta.gte("data", f.de);
+  if (f.ate) consulta = consulta.lte("data", f.ate);
+  if (f.forn === "sem") consulta = consulta.is("fornecedor_id", null);
+  else if (fornecedores?.some((x) => x.id === f.forn)) consulta = consulta.eq("fornecedor_id", f.forn);
+  if (apropriacoes?.some((x) => x.id === f.aprop)) consulta = consulta.eq("apropriacao_id", f.aprop);
+  if (f.grupo === "sem") consulta = consulta.is("grupo_id", null);
+  else if (grupos?.some((x) => x.id === f.grupo)) consulta = consulta.eq("grupo_id", f.grupo);
+  if (f.sit === "pago" || f.sit === "a_pagar") consulta = consulta.eq("status", f.sit);
+  const vmin = numero(f.vmin);
+  const vmax = numero(f.vmax);
+  if (vmin !== null) consulta = consulta.gte("valor", vmin);
+  if (vmax !== null) consulta = consulta.lte("valor", vmax);
   const { data } = await consulta;
   const linhas = (data ?? []) as unknown as Linha[];
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
+  const totalAPagar = linhas.filter((l) => l.status === "a_pagar").reduce((s, l) => s + Number(l.valor), 0);
   const ultimoBm = medicoes?.at(-1)?.numero ?? 1;
 
   // Links temporários (1 h) para abrir os comprovantes guardados.
@@ -56,33 +96,33 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
   const linkComprovante = new Map((assinados ?? []).flatMap((a) => (a.path && a.signedUrl ? [[a.path, a.signedUrl] as const] : [])));
 
   const acoes = (l: Linha) => (
-    <>
+    <div className="flex flex-wrap items-center gap-1 sm:justify-end">
       {l.comprovante_path && linkComprovante.get(l.comprovante_path) && (
-        <a href={linkComprovante.get(l.comprovante_path)} target="_blank" rel="noreferrer" className="botao-mini-neutro mr-1" title="Ver comprovante">
+        <a href={linkComprovante.get(l.comprovante_path)} target="_blank" rel="noreferrer" className="botao-mini-neutro" title="Ver comprovante">
           📎 comprovante
         </a>
       )}
       {l.status === "a_pagar" && (
         <form action={marcarPago.bind(null, id)} className="inline">
           <input type="hidden" name="id" value={l.id} />
-          <button className="botao-mini-ok mr-1">marcar pago</button>
+          <button className="botao-mini-ok">marcar pago</button>
         </form>
       )}
       {admin && l.status === "pago" && (
         <details className="inline-block align-middle">
-          <summary className="botao-mini-perigo mr-1 cursor-pointer list-none">estornar pagamento</summary>
+          <summary className="botao-mini-perigo cursor-pointer list-none">estornar</summary>
           <form action={estornarPagamento.bind(null, id)} className="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs text-red-900">
             <input type="hidden" name="id" value={l.id} />
             Volta para a pagar. <button className="botao-mini-perigo ml-1">confirmar</button>
           </form>
         </details>
       )}
-      <Link href={`/obras/${id}/lancamentos/${l.id}`} className="botao-mini-neutro mr-1">editar</Link>
+      <Link href={`/obras/${id}/lancamentos/${l.id}`} className="botao-mini-neutro">editar</Link>
       <form action={excluirLancamento.bind(null, id)} className="inline">
         <input type="hidden" name="id" value={l.id} />
         <button className="botao-mini-perigo" title="Excluir lançamento">excluir</button>
       </form>
-    </>
+    </div>
   );
 
   return (
@@ -91,33 +131,91 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
         obraId={id}
         apropriacoes={apropriacoes ?? []}
         grupos={grupos ?? []}
-        fornecedores={(fornecedores ?? []).map((f) => f.nome)}
+        fornecedores={(fornecedores ?? []).map((x) => x.nome)}
         medicaoPadrao={ultimoBm}
       />
 
       <LoteComprovantes obraId={id} apropriacoes={apropriacoes ?? []} grupos={grupos ?? []} medicaoPadrao={ultimoBm} />
 
-      <section className="cartao overflow-x-auto">
-        <form className="mb-3 flex flex-wrap items-end gap-2">
+      <section className="cartao">
+        <h2>Lançamentos</h2>
+        <form className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+          <div className="col-span-2">
+            <label className="rotulo" htmlFor="q">Descrição ou obs</label>
+            <input id="q" name="q" defaultValue={f.q} className="campo" placeholder="ex.: PED86" />
+          </div>
+          <div>
+            <label className="rotulo" htmlFor="de">Data de</label>
+            <input id="de" name="de" type="date" defaultValue={f.de} className="campo" />
+          </div>
+          <div>
+            <label className="rotulo" htmlFor="ate">Data até</label>
+            <input id="ate" name="ate" type="date" defaultValue={f.ate} className="campo" />
+          </div>
           <div>
             <label className="rotulo" htmlFor="bm">Medição</label>
-            <select id="bm" name="bm" defaultValue={typeof filtroBm === "string" ? filtroBm : ""} className="campo w-auto">
+            <select id="bm" name="bm" defaultValue={f.bm} className="campo">
               <option value="">Todas</option>
               {(medicoes ?? []).map((m) => <option key={m.id} value={m.numero}>{bm(m.numero)}</option>)}
+              <option value="sem">Sem medição</option>
             </select>
           </div>
           <div>
-            <label className="rotulo" htmlFor="q">Descrição</label>
-            <input id="q" name="q" defaultValue={typeof q === "string" ? q : ""} className="campo" placeholder="ex.: PED86" />
+            <label className="rotulo" htmlFor="sit">Situação</label>
+            <select id="sit" name="sit" defaultValue={f.sit} className="campo">
+              <option value="">Todas</option>
+              <option value="pago">Pago</option>
+              <option value="a_pagar">A pagar</option>
+            </select>
           </div>
-          <button className="botao-secundario">Filtrar</button>
-          {(filtroBm || q) && <Link href={`/obras/${id}/lancamentos`} className="botao-mini-neutro">limpar</Link>}
-          <p className="ml-auto text-sm">
-            {linhas.length} lançamentos · <span className="font-semibold">{reais(total)}</span>
-          </p>
+          <div className="col-span-2">
+            <label className="rotulo" htmlFor="forn">Fornecedor</label>
+            <select id="forn" name="forn" defaultValue={f.forn} className="campo">
+              <option value="">Todos</option>
+              {(fornecedores ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              <option value="sem">Sem fornecedor</option>
+            </select>
+          </div>
+          <div className="col-span-2">
+            <label className="rotulo" htmlFor="aprop">Apropriação</label>
+            <select id="aprop" name="aprop" defaultValue={f.aprop} className="campo">
+              <option value="">Todas</option>
+              {(apropriacoes ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="rotulo" htmlFor="grupo">Grupo</label>
+            <select id="grupo" name="grupo" defaultValue={f.grupo} className="campo">
+              <option value="">Todos</option>
+              {(grupos ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              <option value="sem">Sem grupo</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            <div>
+              <label className="rotulo" htmlFor="vmin">Valor de</label>
+              <input id="vmin" name="vmin" inputMode="decimal" defaultValue={f.vmin} className="campo px-2" placeholder="0,00" />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="vmax">até</label>
+              <input id="vmax" name="vmax" inputMode="decimal" defaultValue={f.vmax} className="campo px-2" placeholder="0,00" />
+            </div>
+          </div>
+          <div className="col-span-2 flex flex-wrap items-end gap-2 sm:col-span-4 lg:col-span-6">
+            <button className="botao">Filtrar</button>
+            {filtrando && <Link href={`/obras/${id}/lancamentos`} className="botao-secundario">Limpar filtros</Link>}
+            <p className="ml-auto text-right text-sm">
+              {linhas.length} lançamento{linhas.length === 1 ? "" : "s"}{filtrando ? " filtrados" : ""} · <span className="font-semibold">{reais(total)}</span>
+              {totalAPagar !== 0 && (
+                <span className="block text-xs text-stone-500">
+                  pago {reais(total - totalAPagar)} · a pagar {reais(totalAPagar)}
+                </span>
+              )}
+            </p>
+          </div>
         </form>
-        {/* No celular: um cartão por lançamento, sem rolar para o lado. No computador e no papel, a tabela de sempre. */}
-        <ul className="divide-y divide-stone-200 border-y border-stone-200 sm:hidden print:hidden">
+        {/* No celular e tablet em pé: um cartão por lançamento. No computador e no papel, a tabela, que cabe na largura sem rolar para o lado. */}
+        <ul className="divide-y divide-stone-200 border-y border-stone-200 md:hidden print:hidden">
           {linhas.map((l) => (
             <li key={l.id} className={`space-y-0.5 px-1 py-2 text-sm ${l.status === "a_pagar" ? "bg-amber-50" : ""}`}>
               <div className="flex items-baseline justify-between gap-2">
@@ -134,35 +232,37 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             </li>
           ))}
         </ul>
-        <table className="tabela hidden sm:table print:table">
+        <table className="tabela hidden table-fixed md:table print:table">
           <thead>
             <tr>
-              <th>Data</th>
-              <th className="text-right">Valor</th>
+              <th className="w-[6.5rem]">Data</th>
+              <th className="w-[7.5rem] text-right">Valor</th>
               <th>Fornecedor</th>
               <th>Descrição</th>
               <th>Apropriação</th>
-              <th>Grupo</th>
-              <th>BM</th>
-              <th></th>
+              <th className="w-[11rem] print:hidden"></th>
             </tr>
           </thead>
           <tbody>
             {linhas.map((l) => (
               <tr key={l.id} className={l.status === "a_pagar" ? "bg-amber-50" : ""}>
-                <td className="whitespace-nowrap">{dataBr(l.data)}</td>
+                <td className="whitespace-nowrap">
+                  {dataBr(l.data)}
+                  <span className="block text-xs text-stone-500">
+                    {[bm(l.medicoes?.numero), l.status === "a_pagar" ? "a pagar" : ""].filter(Boolean).join(" · ")}
+                  </span>
+                </td>
                 <td className="whitespace-nowrap text-right tabular-nums">{reais(l.valor)}</td>
-                <td>{l.fornecedores?.nome}</td>
-                <td>
+                <td className="[overflow-wrap:anywhere]">{l.fornecedores?.nome}</td>
+                <td className="[overflow-wrap:anywhere]">
                   {l.descricao}
                   {l.obs && <span className="block text-xs text-stone-500">{l.obs}</span>}
                 </td>
-                <td>{l.apropriacoes?.nome}</td>
-                <td className="text-xs">{l.grupos?.nome}</td>
-                <td>{bm(l.medicoes?.numero)}</td>
-                <td className="whitespace-nowrap text-right">
-                  {acoes(l)}
+                <td className="[overflow-wrap:anywhere]">
+                  {l.apropriacoes?.nome}
+                  {l.grupos?.nome && <span className="block text-xs text-stone-500">{l.grupos.nome}</span>}
                 </td>
+                <td className="print:hidden">{acoes(l)}</td>
               </tr>
             ))}
           </tbody>
