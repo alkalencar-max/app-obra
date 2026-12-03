@@ -186,7 +186,7 @@ export function ImportarItens({
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="tabela-cartoes w-full min-w-[640px] text-sm">
                   <thead>
                     <tr className="text-left text-xs text-stone-500">
                       <th className="w-6"></th>
@@ -201,18 +201,18 @@ export function ImportarItens({
                   <tbody>
                     {lote.itens.map((it, b) => (
                       <tr key={b} className={it.incluir ? "" : "opacity-40"}>
-                        <td><input type="checkbox" checked={it.incluir} onChange={(e) => muda(a, b, "incluir", e.target.checked)} aria-label="Incluir item" /></td>
+                        <td data-label="Incluir"><input type="checkbox" checked={it.incluir} onChange={(e) => muda(a, b, "incluir", e.target.checked)} aria-label="Incluir item" /></td>
                         <td><input className="campo !py-0.5" value={it.descricao} onChange={(e) => muda(a, b, "descricao", e.target.value)} aria-label="Descrição" /></td>
-                        <td><input className={`campo !py-0.5 text-right ${it.incluir && !it.vinculo && !it.quantidade.trim() ? "!border-red-400" : ""}`} inputMode="decimal" value={it.quantidade} onChange={(e) => muda(a, b, "quantidade", e.target.value)} aria-label="Quantidade" placeholder="qtd" /></td>
-                        <td><input className="campo !py-0.5 uppercase" value={it.unidade} onChange={(e) => muda(a, b, "unidade", e.target.value)} aria-label="Unidade" /></td>
-                        <td>
+                        <td data-label="Qtde"><input className={`campo !py-0.5 text-right ${it.incluir && !it.vinculo && !it.quantidade.trim() ? "!border-red-400" : ""}`} inputMode="decimal" value={it.quantidade} onChange={(e) => muda(a, b, "quantidade", e.target.value)} aria-label="Quantidade" placeholder="qtd" /></td>
+                        <td data-label="Un"><input className="campo !py-0.5 uppercase" value={it.unidade} onChange={(e) => muda(a, b, "unidade", e.target.value)} aria-label="Unidade" /></td>
+                        <td data-label="Categoria">
                           <select className="campo !py-0.5" value={it.tipo} onChange={(e) => muda(a, b, "tipo", e.target.value)} aria-label="Categoria">
                             {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
                           </select>
                         </td>
-                        <td><input className="campo !py-0.5 text-right" inputMode="decimal" value={it.preco} onChange={(e) => muda(a, b, "preco", e.target.value)} aria-label="Preço unitário" placeholder="—" /></td>
+                        <td data-label="R$ unit"><input className="campo !py-0.5 text-right" inputMode="decimal" value={it.preco} onChange={(e) => muda(a, b, "preco", e.target.value)} aria-label="Preço unitário" placeholder="—" /></td>
                         {existentes && existentes.length > 0 && (
-                          <td>
+                          <td data-label="Item da cotação">
                             <select className="campo !py-0.5 text-xs" value={it.vinculo} onChange={(e) => muda(a, b, "vinculo", e.target.value)} aria-label="Item da cotação">
                               <option value="">+ item novo</option>
                               {existentes.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}

@@ -94,7 +94,7 @@ export default async function Relatorio({ params, searchParams }: PageProps<"/ob
       </div>
 
       <section className="cartao overflow-x-auto">
-        <table className="tabela min-w-[720px]">
+        <table className="tabela tabela-cartoes min-w-[720px]">
           <thead>
             <tr>
               <th>Etapa</th>
@@ -126,9 +126,9 @@ export default async function Relatorio({ params, searchParams }: PageProps<"/ob
                   </td>
                   {colunas.map((c) => {
                     const v = c.v(l);
-                    return <td key={c.nome} className={`text-right tabular-nums ${c.saldo && v < 0 ? "font-semibold text-red-600" : ""}`}>{reais(v)}</td>;
+                    return <td key={c.nome} data-label={c.nome} className={`text-right tabular-nums ${c.saldo && v < 0 ? "font-semibold text-red-600" : ""}`}>{reais(v)}</td>;
                   })}
-                  <td className={`text-right tabular-nums ${consumo > 1 ? "font-semibold text-red-600" : "text-stone-600"}`}>{l.orcado ? porcento(consumo) : ""}</td>
+                  <td data-label="% do orçado" className={`text-right tabular-nums ${consumo > 1 ? "font-semibold text-red-600" : "text-stone-600"}`}>{l.orcado ? porcento(consumo) : ""}</td>
                 </tr>
               );
             })}
@@ -136,8 +136,8 @@ export default async function Relatorio({ params, searchParams }: PageProps<"/ob
           <tfoot>
             <tr className="font-semibold">
               <td className="px-2 py-2">Total</td>
-              {colunas.map((c) => <td key={c.nome} className="px-2 text-right tabular-nums">{reais(c.v(T))}</td>)}
-              <td className="px-2 text-right tabular-nums">{T.orcado ? porcento(base(T) / T.orcado) : ""}</td>
+              {colunas.map((c) => <td key={c.nome} data-label={c.nome} className="px-2 text-right tabular-nums">{reais(c.v(T))}</td>)}
+              <td data-label="% do orçado" className="px-2 text-right tabular-nums">{T.orcado ? porcento(base(T) / T.orcado) : ""}</td>
             </tr>
           </tfoot>
         </table>

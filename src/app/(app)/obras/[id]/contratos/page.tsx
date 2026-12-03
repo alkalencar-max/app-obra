@@ -68,7 +68,7 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
       {lista.length > 0 && (
         <section className="cartao overflow-x-auto">
           <h2>Contratos</h2>
-          <table className="tabela min-w-[820px]">
+          <table className="tabela tabela-cartoes min-w-[820px]">
             <thead>
               <tr>
                 <th>Nº</th>
@@ -85,15 +85,15 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
             <tbody>
               {lista.map((c) => (
                 <tr key={c.id} className={c.status === "encerrado" ? "text-stone-400" : ""}>
-                  <td>{String(c.numero).padStart(2, "0")}</td>
+                  <td data-label="Nº">{String(c.numero).padStart(2, "0")}</td>
                   <td><Link href={`/obras/${id}/contratos/${c.id}`} className="font-medium underline">{c.empreiteiro}</Link></td>
-                  <td>{c.objeto}{c.status === "encerrado" && " (encerrado)"}</td>
-                  <td className="text-right tabular-nums">{reais(c.total)}</td>
-                  <td className="text-right tabular-nums">{reais(c.medido)}</td>
-                  <td className="text-xs tabular-nums">{porcento(c.pct)}<BarraInline valor={c.pct} max={1} /></td>
-                  <td className="text-right tabular-nums">{reais(c.saldo)}</td>
-                  <td className="text-right tabular-nums">{reais(c.liquido)}</td>
-                  <td>{c.nMedicoes}</td>
+                  <td data-label="Objeto">{c.objeto}{c.status === "encerrado" && " (encerrado)"}</td>
+                  <td data-label="Contratado" className="text-right tabular-nums">{reais(c.total)}</td>
+                  <td data-label="Medido" className="text-right tabular-nums">{reais(c.medido)}</td>
+                  <td data-label="Executado" className="text-xs tabular-nums">{porcento(c.pct)}<BarraInline valor={c.pct} max={1} /></td>
+                  <td data-label="Saldo" className="text-right tabular-nums">{reais(c.saldo)}</td>
+                  <td data-label="Líquido" className="text-right tabular-nums">{reais(c.liquido)}</td>
+                  <td data-label="Medições">{c.nMedicoes}</td>
                 </tr>
               ))}
             </tbody>

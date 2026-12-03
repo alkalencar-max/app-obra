@@ -59,7 +59,7 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
       {grupos.filter((g) => g.lista.length).map((g) => (
         <section key={g.nome} className="cartao overflow-x-auto">
           <h2 className={g.faixa}>{g.nome}</h2>
-          <table className="tabela">
+          <table className="tabela tabela-cartoes">
             <thead>
               <tr>
                 <th>Vencimento</th>
@@ -73,17 +73,17 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
             <tbody>
               {g.lista.map((c) => (
                 <tr key={c.id}>
-                  <td className="whitespace-nowrap">{dataBr(venc(c))}</td>
+                  <td data-label="Vencimento" className="whitespace-nowrap">{dataBr(venc(c))}</td>
                   <td>
                     {c.fornecedores?.nome}
                     {c.fornecedores?.chave_pix && <span className="block text-xs text-stone-500">PIX {c.fornecedores.chave_pix}</span>}
                   </td>
-                  <td>
+                  <td data-label="Descrição">
                     {c.pedidos ? <Link href={`/obras/${id}/compras/${c.pedidos.cotacao_id}/pedido`} className="underline decoration-stone-300">{c.descricao}</Link> : c.descricao}
                   </td>
-                  <td className="whitespace-nowrap text-right tabular-nums">{reais(c.valor)}</td>
-                  <td className="text-xs">{c.pedidos ? (c.pedidos.status === "recebido" ? <span className="text-emerald-700">✓ recebido</span> : <span className="text-stone-500">aguardando</span>) : ""}</td>
-                  <td className="text-right">
+                  <td data-label="Valor" className="whitespace-nowrap text-right tabular-nums">{reais(c.valor)}</td>
+                  <td data-label="Entrega" className="text-xs">{c.pedidos ? (c.pedidos.status === "recebido" ? <span className="text-emerald-700">✓ recebido</span> : <span className="text-stone-500">aguardando</span>) : ""}</td>
+                  <td data-label="" className="text-right">
                     <form action={marcarPago.bind(null, id)} className="whitespace-nowrap">
                       <input type="hidden" name="id" value={c.id} />
                       <Link href={`/obras/${id}/lancamentos/${c.id}?voltar=a-pagar`} className="mr-2 text-xs text-amber-700 underline">editar</Link>

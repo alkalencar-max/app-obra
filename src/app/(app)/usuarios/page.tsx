@@ -33,7 +33,7 @@ export default async function Usuarios() {
 
       <section className="cartao overflow-x-auto">
         <h2 className="mb-2 font-semibold">Quem usa o app</h2>
-        <table className="tabela">
+        <table className="tabela tabela-cartoes">
           <thead>
             <tr><th>E-mail</th><th>Papel</th><th>Pode alterar</th><th></th></tr>
           </thead>
@@ -41,8 +41,8 @@ export default async function Usuarios() {
             {lista.map((m) => (
               <tr key={m.user_id}>
                 <td>{m.email ?? "—"}{m.user_id === userId ? " (você)" : ""}</td>
-                <td>{m.papel === "admin" ? "Administrador" : "Colaborador"}</td>
-                <td>
+                <td data-label="Papel">{m.papel === "admin" ? "Administrador" : "Colaborador"}</td>
+                <td data-label="Pode alterar">
                   {m.papel === "admin" ? (
                     <span className="text-xs text-stone-500">tudo</span>
                   ) : (
@@ -57,7 +57,7 @@ export default async function Usuarios() {
                     </form>
                   )}
                 </td>
-                <td className="text-right">
+                <td data-label="" className="text-right">
                   {m.user_id !== userId && (
                     <form action={removerUsuario.bind(null, m.user_id)}>
                       <button className="text-xs text-stone-400 hover:text-red-600">remover</button>

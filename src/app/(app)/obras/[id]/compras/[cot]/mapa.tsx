@@ -120,7 +120,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   const linhaValor = (rotulo: string, chave: string) => (
     <tr>
       <td colSpan={3}>{rotulo}</td>
-      {propostas.map((p, n) => <td key={p.id} colSpan={2} className={cor(n)}>{campo(`${chave}_${p.id}`, "0,00")}</td>)}
+      {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={cor(n)}>{campo(`${chave}_${p.id}`, "0,00")}</td>)}
     </tr>
   );
   // Cabeçalho do fornecedor: escuro como o resto; o destacado fica verde claro.
@@ -140,7 +140,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         <div><dt className="inline text-stone-500">Tipo: </dt><dd className="inline font-medium">{cabecalho.tipo ?? "—"}</dd></div>
       </dl>
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="tabela min-w-[720px] print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
+      <table className="tabela tabela-cartoes min-w-[720px] print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
         <thead>
           <tr>
             <th rowSpan={2}>Descrição</th>
@@ -164,41 +164,41 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
                 {i.descricao}
                 {i.tipo && <span className="ml-1 text-[10px] uppercase text-stone-400 print:text-[7px]">· {NOME_TIPO[i.tipo] ?? i.tipo}</span>}
               </td>
-              <td className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
-              <td>{i.unidade}</td>
+              <td data-label="Qtde" className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
+              <td data-label="Un">{i.unidade}</td>
               {propostas.map((p, n) => {
                 const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
                 return [
-                  <td key={`${p.id}u`} className={`min-w-[6.5rem] ${cor(n)}`}>
+                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)}`}>
                     {campo(`preco_${p.id}_${i.id}`)}
                     {p.cotou?.[i.id] && (
                       <span className="block max-w-[9rem] truncate text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
                     )}
                   </td>,
-                  <td key={`${p.id}t`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
+                  <td key={`${p.id}t`} data-label={`${p.fornecedor} · R$ total`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
                 ];
               })}
             </tr>
           ))}
           <tr className="font-semibold">
             <td colSpan={3}>Soma</td>
-            {totais.map((t, n) => <td key={n} colSpan={2} className={cor(n)}>{moeda(t.soma)}</td>)}
+            {totais.map((t, n) => <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={cor(n)}>{moeda(t.soma)}</td>)}
           </tr>
           {linhaValor("Adicional de frete", "frete")}
           {linhaValor("Desconto inicial", "descini")}
           <tr className="!bg-stone-200 font-bold text-stone-900">
             <td colSpan={3}>Subtotal <span className="text-xs font-medium text-stone-500 print:text-[8px]">(valor normal)</span></td>
-            {totais.map((t, n) => <td key={n} colSpan={2} className={corFinal(n)}>{moeda(t.subtotal, true)}</td>)}
+            {totais.map((t, n) => <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={corFinal(n)}>{moeda(t.subtotal, true)}</td>)}
           </tr>
           <tr>
             <td colSpan={3}>Condição de pagamento</td>
-            {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
+            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
           </tr>
           {linhaValor("Desconto à vista ou PIX", "desconto")}
           <tr className="!bg-stone-300 text-base font-bold text-stone-900 print:text-[11px]">
             <td colSpan={3}>Total à vista ou PIX</td>
             {totais.map((t, n) => (
-              <td key={n} colSpan={2} className={corFinal(n)}>
+              <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={corFinal(n)}>
                 {moeda(t.total, true)}
                 {vence(n) && <span className="block text-right text-[10px] font-semibold uppercase text-emerald-800">{escolhida ? "✓ escolhido" : "✓ menor preço"}</span>}
                 {!t.completo && t.soma > 0 && <span className="block text-right text-[10px] font-normal text-red-700">faltam itens</span>}
@@ -207,12 +207,12 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
           </tr>
           <tr>
             <td colSpan={3}>Prazo de entrega</td>
-            {propostas.map((p, n) => <td key={p.id} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, "ex.: 5 dias")}</td>)}
+            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, "ex.: 5 dias")}</td>)}
           </tr>
           <tr>
             <td colSpan={3} className="align-top">Observações</td>
             {propostas.map((p, n) => (
-              <td key={p.id} colSpan={2} className={`align-top text-xs print:text-[10px] ${cor(n)}`}>
+              <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`align-top text-xs print:text-[10px] ${cor(n)}`}>
                 {editavel ? (
                   <>
                     <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
