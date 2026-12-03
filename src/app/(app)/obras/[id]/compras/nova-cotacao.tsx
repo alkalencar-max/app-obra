@@ -128,6 +128,14 @@ export function NovaCotacao({
           )}
           {etapaSel && etapaSel.itens.length > 0 && (
             <div className="mt-2 space-y-1">
+              <label className="flex items-center gap-2 border-b border-stone-200 pb-1 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={etapaSel.itens.every((i) => marcados.includes(i.id))}
+                  onChange={(e) => setMarcados(e.target.checked ? etapaSel.itens.map((i) => i.id) : [])}
+                />
+                <span>Selecionar todos</span>
+              </label>
               {etapaSel.itens.map((i) => (
                 <label key={i.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={marcados.includes(i.id)} onChange={(e) => setMarcados((m) => (e.target.checked ? [...m, i.id] : m.filter((x) => x !== i.id)))} />
