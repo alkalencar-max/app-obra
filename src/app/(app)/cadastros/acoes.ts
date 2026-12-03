@@ -18,6 +18,17 @@ export async function salvarEmpresa(form: FormData) {
     .update({ nome, cnpj: txt(form, "cnpj"), ...(logo !== undefined ? { logo } : {}) })
     .eq("id", empresaId);
   if (error) throw new Error(error.message);
+
+  // Assinatura em gravação separada: se o SQL da assinatura ainda não rodou, o resto da empresa salva normal.
+  const assinatura = logoDoForm(form, "assinatura");
+  if (assinatura !== undefined || form.has("assinatura_nome")) {
+    const { error: e } = await supabase
+      .from("empresas")
+      .update({ ...(assinatura !== undefined ? { assinatura } : {}), ...(form.has("assinatura_nome") ? { assinatura_nome: txt(form, "assinatura_nome") } : {}) })
+      .eq("id", empresaId);
+    // Banco ainda sem as colunas: só reclama se a pessoa tentou mandar uma imagem de assinatura.
+    if (e && (assinatura !== undefined || !e.message.includes("assinatura"))) throw new Error(e.message);
+  }
   revalidatePath("/", "layout");
 }
 

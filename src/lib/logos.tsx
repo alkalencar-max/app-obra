@@ -11,17 +11,20 @@ export function logoDoForm(form: FormData, campo: string): string | null | undef
 
 // Logos dos impressos. Consultas separadas: se as colunas ainda não existirem no banco, só não aparece logo.
 export async function carregarLogos(supabase: SupabaseClient, empresaId: string, obraId: string) {
-  const [{ data: e }, { data: o }] = await Promise.all([
+  const [{ data: e }, { data: o }, { data: a }] = await Promise.all([
     supabase.from("empresas").select("nome, logo").eq("id", empresaId).maybeSingle(),
     supabase.from("obras").select("cliente, logo_cliente").eq("id", obraId).maybeSingle(),
+    supabase.from("empresas").select("assinatura, assinatura_nome").eq("id", empresaId).maybeSingle(),
   ]);
   return {
+    assinatura: { img: (a?.assinatura as string | null | undefined) ?? null, nome: (a?.assinatura_nome as string | null | undefined) ?? null } as DadosAssinatura,
     empresa: { nome: (e?.nome as string | undefined) ?? "", logo: (e?.logo as string | null | undefined) ?? null },
     cliente: { nome: (o?.cliente as string | null | undefined) ?? "", logo: (o?.logo_cliente as string | null | undefined) ?? null },
   };
 }
 
 type Lado = { nome: string; logo: string | null };
+export type DadosAssinatura = { img: string | null; nome: string | null };
 
 // Faixa com as duas logos no topo do papel: empresa à esquerda, cliente à direita.
 // Sem logo cadastrada, o espaço fica reservado com o nome. Só aparece na impressão/PDF.

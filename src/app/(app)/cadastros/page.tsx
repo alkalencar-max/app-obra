@@ -26,10 +26,12 @@ const discreto = "w-full rounded border border-transparent px-1 py-0.5 hover:bor
 // Cadastros que valem para todas as obras: empresa, fornecedores e grupos de custo.
 export default async function Cadastros() {
   const { supabase, empresaId, admin } = await exigirEmpresa();
-  const [{ data: empresa }, { data: logoEmpresa }, { data: fornecedores }, { data: grupos }] = await Promise.all([
+  const [{ data: empresa }, { data: logoEmpresa }, { data: assinatura }, { data: fornecedores }, { data: grupos }] = await Promise.all([
     supabase.from("empresas").select("nome, cnpj").eq("id", empresaId).single(),
     // Separado: se a coluna da logo ainda não existir no banco, o resto da tela continua funcionando.
     supabase.from("empresas").select("logo").eq("id", empresaId).maybeSingle(),
+    // Também separado: assinatura dos impressos (colunas novas).
+    supabase.from("empresas").select("assinatura, assinatura_nome").eq("id", empresaId).maybeSingle(),
     supabase.from("fornecedores").select("id, nome, categoria, cnpj, contato, telefone, chave_pix").order("nome"),
     supabase.from("grupos").select("id, nome, ordem").order("ordem").order("nome"),
   ]);
@@ -50,6 +52,16 @@ export default async function Cadastros() {
         </div>
         <div className="sm:col-span-3">
           <CampoLogo nome="logo" rotulo="Logo da empresa (sai à esquerda no topo dos relatórios, boletins e orçamentos)" atual={(logoEmpresa?.logo as string | null) ?? null} />
+        </div>
+        <div className="sm:col-span-3 grid gap-3 border-t border-stone-200 pt-3 sm:grid-cols-3">
+          <h3 className="sm:col-span-3 text-sm font-semibold">Assinatura dos impressos (pedidos e mapas de cotação aprovados, boletins de medição)</h3>
+          <div className="sm:col-span-2">
+            <CampoLogo nome="assinatura" vazio="sem assinatura" rotulo="Imagem da assinatura (foto da assinatura em papel branco ou PNG sem fundo)" atual={(assinatura?.assinatura as string | null) ?? null} />
+          </div>
+          <div>
+            <label className="rotulo" htmlFor="assinatura-nome">Nome embaixo da linha</label>
+            <input className="campo" id="assinatura-nome" name="assinatura_nome" defaultValue={(assinatura?.assinatura_nome as string | null) ?? "Eng. Alencar Martins"} />
+          </div>
         </div>
         <div className="flex items-end">
           <button className="botao">Salvar empresa</button>
