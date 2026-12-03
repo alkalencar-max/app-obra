@@ -53,14 +53,14 @@ export default async function Usuarios() {
                           {a.nome}
                         </label>
                       ))}
-                      <button className="text-xs text-amber-700 underline">salvar</button>
+                      <button className="botao-mini">salvar</button>
                     </form>
                   )}
                 </td>
                 <td data-label="" className="text-right">
                   {m.user_id !== userId && (
                     <form action={removerUsuario.bind(null, m.user_id)}>
-                      <button className="text-xs text-stone-400 hover:text-red-600">remover</button>
+                      <button className="botao-mini-perigo">remover</button>
                     </form>
                   )}
                 </td>
@@ -84,7 +84,7 @@ export default async function Usuarios() {
                   <td className="text-xs">{c.permissoes.map(nomeArea).join(", ")}</td>
                   <td className="text-right">
                     <form action={cancelarConvite.bind(null, c.email)}>
-                      <button className="text-xs text-stone-400 hover:text-red-600">cancelar</button>
+                      <button className="botao-mini-perigo">cancelar</button>
                     </form>
                   </td>
                 </tr>

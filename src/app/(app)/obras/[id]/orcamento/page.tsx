@@ -106,8 +106,8 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
                           <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="custo_unitario" defaultValue={Number(i.custo_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Custo unitário" />
                           <span className="text-right tabular-nums">{reais(i.total)}</span>
                           <span className="flex justify-end gap-2 text-xs">
-                            <button className="text-amber-700 underline">salvar</button>
-                            <button formAction={excluirItem.bind(null, id)} className="text-stone-400 hover:text-red-600" title="Excluir item">×</button>
+                            <button className="botao-mini">salvar</button>
+                            <button formAction={excluirItem.bind(null, id)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>
                           </span>
                         </form>
                       </td>

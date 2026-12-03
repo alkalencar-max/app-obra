@@ -35,7 +35,7 @@ export default async function Apropriacoes({ params }: PageProps<"/obras/[id]/ap
                       inputMode="decimal"
                       aria-label="Valor orçado"
                     />
-                    <button className="text-xs text-stone-500 underline">salvar</button>
+                    <button className="botao-mini">salvar</button>
                   </form>
                 </td>
               </tr>
@@ -66,7 +66,7 @@ export default async function Apropriacoes({ params }: PageProps<"/obras/[id]/ap
                   <form action={renomearApropriacao.bind(null, id)} className="flex items-center gap-2">
                     <input type="hidden" name="id" value={a.apropriacao_id} />
                     <input name="nome" defaultValue={a.nome} className="campo !py-1" aria-label="Nome da apropriação" required />
-                    <button className="text-xs text-stone-500 underline">salvar</button>
+                    <button className="botao-mini">salvar</button>
                   </form>
                 </td>
                 <td className="text-right tabular-nums">{Number(a.pago) ? reais(a.pago) : ""}</td>

@@ -181,7 +181,7 @@ export function LoteComprovantes({
                 </select>
                 <button
                   type="button"
-                  className="text-sm text-red-600 underline sm:col-span-1 sm:self-center"
+                  className="botao-mini-perigo sm:col-span-1 sm:self-center"
                   onClick={() => setItens((lista) => lista.filter((x) => x.chave !== i.chave))}
                 >
                   remover

@@ -45,12 +45,12 @@ export function CampoLogo({ nome, rotulo, atual, vazio = "sem logo" }: { nome: s
           )}
         </div>
         <div className="flex flex-col gap-1 text-sm">
-          <label className="cursor-pointer text-amber-700 underline">
+          <label className="botao-mini cursor-pointer">
             {mostrar ? "Trocar imagem" : "Escolher imagem"}
             <input type="file" accept="image/*" className="sr-only" onChange={(e) => escolher(e.target.files?.[0])} />
           </label>
           {mostrar && (
-            <button type="button" className="text-left text-stone-500 underline hover:text-red-600" onClick={() => setValor("")}>
+            <button type="button" className="botao-mini-perigo self-start" onClick={() => setValor("")}>
               Remover
             </button>
           )}

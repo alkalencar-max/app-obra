@@ -176,7 +176,7 @@ export function ImportarItens({
             <div key={a} className="space-y-2 rounded-md border border-stone-200 bg-white p-2">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <p className="text-xs text-stone-500">{lote.arquivo} · {lote.itens.length} {lote.itens.length === 1 ? "item" : "itens"}</p>
-                <button type="button" className="text-xs text-stone-400 hover:text-red-600" onClick={() => setLotes((ls) => ls.filter((_, n) => n !== a))}>descartar</button>
+                <button type="button" className="botao-mini-perigo" onClick={() => setLotes((ls) => ls.filter((_, n) => n !== a))}>descartar</button>
               </div>
               <div className="flex flex-wrap items-end gap-3">
                 <div>

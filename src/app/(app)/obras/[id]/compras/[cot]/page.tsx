@@ -153,8 +153,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
                   {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
                 </select>
                 <span className="flex justify-end gap-2 text-xs">
-                  <button className="text-amber-700 underline">salvar</button>
-                  <button formAction={excluirItemCotacao.bind(null, id, cot)} className="text-stone-400 hover:text-red-600" title="Excluir item">×</button>
+                  <button className="botao-mini">salvar</button>
+                  <button formAction={excluirItemCotacao.bind(null, id, cot)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>
                 </span>
               </form>
             ))}
@@ -192,7 +192,7 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
               <input type="hidden" name="proposta_id" value={p.id} />
               <input className="campo w-64 !py-1 uppercase" name="nome" list="fornecedores-cot" autoComplete="off" defaultValue={p.fornecedor} aria-label="Fornecedor" required />
               <button className="botao-secundario !py-1 text-xs">salvar</button>
-              <button formAction={removerFornecedor.bind(null, id, cot)} formNoValidate className="text-xs text-stone-400 hover:text-red-600">remover</button>
+              <button formAction={removerFornecedor.bind(null, id, cot)} formNoValidate className="botao-mini-perigo">remover</button>
             </form>
           ))}
         </section>

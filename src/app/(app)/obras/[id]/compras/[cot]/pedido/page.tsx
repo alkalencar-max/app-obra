@@ -215,7 +215,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
                     <form action={marcarPago.bind(null, id)} className="inline">
                       <input type="hidden" name="id" value={p.id} />
                       <span className="mr-2 text-xs text-amber-700">a pagar</span>
-                      <button className="text-xs text-emerald-700 underline">marcar pago</button>
+                      <button className="botao-mini-ok">marcar pago</button>
                     </form>
                   )}
                 </td>

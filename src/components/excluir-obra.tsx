@@ -10,7 +10,7 @@ export function ExcluirObra({ obraId, nome, vinculos, voltar }: { obraId: string
 
   if (!aberto) {
     return (
-      <button type="button" onClick={() => setAberto(true)} className="text-sm text-red-700 underline">
+      <button type="button" onClick={() => setAberto(true)} className="botao-mini-perigo">
         Excluir obra
       </button>
     );
@@ -18,7 +18,7 @@ export function ExcluirObra({ obraId, nome, vinculos, voltar }: { obraId: string
 
   if (vinculos.length) {
     return (
-      <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
+      <div className="w-full basis-full space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
         <p className="font-semibold">{nome} não pode ser excluída</p>
         <p>
           Ela já tem {vinculos.join(", ")}. Excluir apagaria tudo isso junto. Para tirá-la da lista de obras ativas, mude a
@@ -30,7 +30,7 @@ export function ExcluirObra({ obraId, nome, vinculos, voltar }: { obraId: string
   }
 
   return (
-    <form action={acao} className="space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm">
+    <form action={acao} className="w-full basis-full space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm">
       <input type="hidden" name="voltar" value={voltar} />
       <p className="font-semibold text-red-800">Excluir a obra {nome}?</p>
       <p className="text-red-900">Ela ainda não tem lançamentos, compras, contratos nem orçamento com valor. Isso não pode ser desfeito.</p>

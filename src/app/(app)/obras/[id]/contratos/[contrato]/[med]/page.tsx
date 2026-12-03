@@ -44,7 +44,7 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link href={`/obras/${id}/contratos/${contratoId}`} className="text-sm underline">← Contrato {String(contrato.numero).padStart(2, "0")}</Link>
+        <Link href={`/obras/${id}/contratos/${contratoId}`} className="botao-mini-neutro">← Contrato {String(contrato.numero).padStart(2, "0")}</Link>
         <span className="ml-auto" />
         <BotaoImprimir rotulo="Imprimir boletim / PDF" />
       </div>
@@ -98,7 +98,7 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
 
       {ultima && !travada && (
         <form action={excluirMedicao.bind(null, id, contratoId, medicao.id)} className="print:hidden">
-          <button className="text-sm text-stone-500 underline hover:text-red-600">Excluir esta medição</button>
+          <button className="botao-mini-perigo">Excluir esta medição</button>
         </form>
       )}
     </div>

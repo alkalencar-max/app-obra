@@ -18,7 +18,7 @@ export default async function LayoutObra({ children, params }: LayoutProps<"/obr
         <div className="px-4 pt-3 pb-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-2xl font-bold">{obra.nome}</h1>
-            <Link href={`/obras/${id}/dados`} className="text-sm text-amber-300 underline hover:text-amber-200">
+            <Link href={`/obras/${id}/dados`} className="botao-mini">
               Editar dados
             </Link>
           </div>
