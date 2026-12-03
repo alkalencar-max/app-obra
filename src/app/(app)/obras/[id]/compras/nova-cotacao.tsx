@@ -4,7 +4,8 @@ import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { itemParecido } from "@/lib/extrair-itens";
 import type { TipoItem } from "@/lib/orcamento";
 import { criarCotacao, type Estado } from "./acoes";
-import { ImportarItens, TIPOS_ITEM, type LoteImportado } from "./importar-itens";
+import { ImportarItens, type LoteImportado } from "./importar-itens";
+import { TIPOS_ITEM } from "@/lib/tipos-item";
 
 type Opcao = { id: string; nome: string };
 type PrecoImportado = { valor: string; descricao: string; quantidade: string };
