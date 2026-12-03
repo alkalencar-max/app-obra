@@ -1,4 +1,4 @@
-import { aprovar } from "@/app/(app)/aprovacoes/acoes";
+import { aprovar, estornarAprovacao } from "@/app/(app)/aprovacoes/acoes";
 
 // Faixa na tela da cotação e do pedido: aprovado (sai assinado) ou aguardando a aprovação do administrador.
 export function FaixaAprovacao({
@@ -18,7 +18,16 @@ export function FaixaAprovacao({
   // undefined: banco ainda sem as colunas de aprovação, tudo continua saindo assinado como antes.
   if (aprovadoEm === undefined) return null;
   if (aprovadoEm) {
-    return <p className="text-xs text-emerald-700 print:hidden">✓ {nome} aprovado em {new Date(aprovadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. O PDF sai com a assinatura.</p>;
+    return (
+      <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-700 print:hidden">
+        <span>✓ {nome} aprovado em {new Date(aprovadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. O PDF sai com a assinatura.</span>
+        {admin && (
+          <form action={estornarAprovacao.bind(null, tabela, id, obraId)}>
+            <button className="botao-secundario !px-2 !py-1 text-xs" title="Volta para aguardando aprovação; o PDF sai sem assinatura">Estornar aprovação</button>
+          </form>
+        )}
+      </div>
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
