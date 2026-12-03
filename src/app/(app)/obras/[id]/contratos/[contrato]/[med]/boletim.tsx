@@ -87,7 +87,7 @@ export function Boletim({
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="tabela min-w-[900px] text-sm print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
+        <table className="tabela tabela-cartoes min-w-[900px] text-sm print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
           <thead>
             <tr>
               <th>Item</th>
@@ -105,13 +105,13 @@ export function Boletim({
           <tbody>
             {calc.map((l, n) => (
               <tr key={l.id} className={excede(l) ? "!bg-red-50" : l.periodo ? "!bg-amber-50 font-semibold" : "text-stone-500"}>
-                <td>{n + 1}</td>
+                <td data-label="Item">{n + 1}</td>
                 <td>{l.descricao}</td>
-                <td>{l.unidade}</td>
-                <td className="text-right tabular-nums">{num(l.quantidade)}</td>
-                <td className="text-right tabular-nums">{reais(l.total)}</td>
-                <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.anterior / l.quantidade) : "—"}</td>
-                <td className={`text-right ${l.periodo ? "bg-amber-100" : ""}`}>
+                <td data-label="Und.">{l.unidade}</td>
+                <td data-label="Quant." className="text-right tabular-nums">{num(l.quantidade)}</td>
+                <td data-label="Valor do item" className="text-right tabular-nums">{reais(l.total)}</td>
+                <td data-label="Acum. anterior" className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.anterior / l.quantidade) : "—"}</td>
+                <td data-label="Nesta medição (%)" className={`text-right ${l.periodo ? "bg-amber-100" : ""}`}>
                   <input type="hidden" name={`q_${l.id}`} value={l.periodo ? l.periodo.toFixed(8).replace(".", ",") : ""} />
                   <span className="inline-flex items-center gap-1">
                     <input
@@ -126,9 +126,9 @@ export function Boletim({
                     %
                   </span>
                 </td>
-                <td className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.acumulado / l.quantidade) : "—"}</td>
-                <td className={`text-right tabular-nums ${excede(l) ? "font-semibold text-red-600" : ""}`}>{reais(r2(l.total - l.valorAcumulado))}</td>
-                <td className={`text-right tabular-nums ${l.periodo ? "bg-amber-100 font-bold text-stone-900" : ""}`}>{l.periodo ? reais(l.valorPeriodo) : "—"}</td>
+                <td data-label="Acum. atual" className="text-right tabular-nums">{l.quantidade > 0 ? porcento(l.acumulado / l.quantidade) : "—"}</td>
+                <td data-label="Saldo" className={`text-right tabular-nums ${excede(l) ? "font-semibold text-red-600" : ""}`}>{reais(r2(l.total - l.valorAcumulado))}</td>
+                <td data-label="Valor medição" className={`text-right tabular-nums ${l.periodo ? "bg-amber-100 font-bold text-stone-900" : ""}`}>{l.periodo ? reais(l.valorPeriodo) : "—"}</td>
               </tr>
             ))}
           </tbody>

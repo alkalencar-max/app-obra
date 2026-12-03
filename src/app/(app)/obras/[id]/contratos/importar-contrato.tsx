@@ -219,7 +219,7 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                   </p>
                 )}
                 <div className="max-h-72 overflow-auto rounded border border-stone-200">
-                  <table className="tabela text-xs">
+                  <table className="tabela tabela-cartoes text-xs">
                     <thead>
                       <tr>
                         <th>Item</th>
@@ -234,18 +234,18 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                     <tbody>
                       {lido.itens.map((i, n) => (
                         <tr key={n}>
-                          <td>{n + 1}</td>
+                          <td data-label="Item">{n + 1}</td>
                           <td>{i.descricao}</td>
-                          <td>{i.unidade}</td>
-                          <td className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR")}</td>
-                          <td className="text-right tabular-nums">{reais(i.preco_unitario)}</td>
-                          <td className="text-right tabular-nums">{reais(i.quantidade * i.preco_unitario)}</td>
+                          <td data-label="Und.">{i.unidade}</td>
+                          <td data-label="Quant." className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR")}</td>
+                          <td data-label="Preço unit." className="text-right tabular-nums">{reais(i.preco_unitario)}</td>
+                          <td data-label="Total" className="text-right tabular-nums">{reais(i.quantidade * i.preco_unitario)}</td>
                           {bmsAte.length > 0 ? (
-                            <td className="whitespace-nowrap text-right tabular-nums text-stone-500">
+                            <td data-label="Medido" className="whitespace-nowrap text-right tabular-nums text-stone-500">
                               {reais(medidoBm(n))} · {i.preco_unitario ? Math.round((medidoBm(n) / (i.quantidade * i.preco_unitario)) * 100) : 0}%
                             </td>
                           ) : lido.meses > 0 && (
-                            <td className="whitespace-nowrap tabular-nums text-stone-500">
+                            <td data-label="Previsto por mês" className="whitespace-nowrap tabular-nums text-stone-500">
                               {(i.previsto ?? []).map((f, k) => (f ? `M${String(k + 1).padStart(2, "0")} ${Math.round(f * 100)}%` : null)).filter(Boolean).join(" · ")}
                             </td>
                           )}
@@ -255,8 +255,8 @@ export function ImportarContrato({ obraId, apropriacoes, empreiteiros }: { obraI
                     <tfoot>
                       <tr className="font-semibold">
                         <td colSpan={5}>{lido.itens.length} itens</td>
-                        <td className="text-right tabular-nums">{reais(total)}</td>
-                        {bmsAte.length > 0 ? <td className="text-right tabular-nums">{reais(medidoBm())}</td> : lido.meses > 0 && <td />}
+                        <td data-label="Total" className="text-right tabular-nums">{reais(total)}</td>
+                        {bmsAte.length > 0 ? <td data-label="Medido" className="text-right tabular-nums">{reais(medidoBm())}</td> : lido.meses > 0 && <td />}
                       </tr>
                     </tfoot>
                   </table>

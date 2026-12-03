@@ -56,7 +56,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   const lancSemMedicao = pago - somaMedicoes;
 
   const tabelaEtapas = (
-        <table className="tabela mt-2 print:text-xs">
+        <table className="tabela tabela-cartoes mt-2 print:text-xs">
           <thead>
             <tr>
               <th>Etapa</th>
@@ -74,12 +74,12 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
               return (
                 <tr key={e.etapa_id ?? "sem-etapa"}>
                   <td>{e.nome}</td>
-                  <td className="text-right tabular-nums">{reais(o)}</td>
-                  <td className="text-right tabular-nums text-stone-600">{reais(pedidoDe(e.etapa_id))}</td>
-                  <td className="text-right tabular-nums">{reais(p)}</td>
-                  <td className={`text-right tabular-nums ${o - p < 0 ? "font-semibold text-red-600" : ""}`}>{reais(o - p)}</td>
-                  <td>
-                    <div className="flex items-center gap-2">
+                  <td data-label="Orçado" className="text-right tabular-nums">{reais(o)}</td>
+                  <td data-label="Pedido" className="text-right tabular-nums text-stone-600">{reais(pedidoDe(e.etapa_id))}</td>
+                  <td data-label="Realizado" className="text-right tabular-nums">{reais(p)}</td>
+                  <td data-label="Diferença" className={`text-right tabular-nums ${o - p < 0 ? "font-semibold text-red-600" : ""}`}>{reais(o - p)}</td>
+                  <td data-label="Consumo">
+                    <div className="flex items-center gap-2 max-sm:w-1/2">
                       <div className="h-1.5 flex-1 rounded bg-stone-100">
                         <div
                           className={`h-1.5 rounded ${consumo > 1 ? "bg-red-500" : "bg-amber-500"}`}
@@ -96,11 +96,11 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
           <tfoot>
             <tr className="font-semibold">
               <td className="px-2 py-2">Total</td>
-              <td className="px-2 text-right tabular-nums">{reais(orcado)}</td>
-              <td className="px-2 text-right tabular-nums">{reais(totalPedido)}</td>
-              <td className="px-2 text-right tabular-nums">{reais(pago)}</td>
-              <td className="px-2 text-right tabular-nums">{reais(orcado - pago)}</td>
-              <td className="px-2 text-xs text-stone-500">{orcado ? porcento(pago / orcado) : ""}</td>
+              <td data-label="Orçado" className="px-2 text-right tabular-nums">{reais(orcado)}</td>
+              <td data-label="Pedido" className="px-2 text-right tabular-nums">{reais(totalPedido)}</td>
+              <td data-label="Realizado" className="px-2 text-right tabular-nums">{reais(pago)}</td>
+              <td data-label="Diferença" className="px-2 text-right tabular-nums">{reais(orcado - pago)}</td>
+              <td data-label="Consumo" className="px-2 text-xs text-stone-500">{orcado ? porcento(pago / orcado) : ""}</td>
             </tr>
           </tfoot>
         </table>
@@ -247,7 +247,7 @@ function Resumo({
     <section className="cartao overflow-x-auto">
       <h2>{titulo}</h2>
       {children}
-      <table className="tabela print:text-[10px]">
+      <table className="tabela tabela-cartoes print:text-[10px]">
         <thead>
           <tr>
             <th></th>
@@ -261,10 +261,10 @@ function Resumo({
           {linhas.map((l) => (
             <tr key={l.nome}>
               <td>{l.nome}</td>
-              <td className="text-right tabular-nums">{reais(l.valor)}</td>
-              <td className="text-right tabular-nums">{area ? reais(l.valor / area) : ""}</td>
-              <td className="text-right tabular-nums">{total ? porcento(l.valor / total) : ""}</td>
-              <td className="print:hidden">
+              <td data-label="R$" className="text-right tabular-nums">{reais(l.valor)}</td>
+              <td data-label="R$/m²" className="text-right tabular-nums">{area ? reais(l.valor / area) : ""}</td>
+              <td data-label="%" className="text-right tabular-nums">{total ? porcento(l.valor / total) : ""}</td>
+              <td data-label="" className="print:hidden">
                 <BarraInline valor={l.valor} max={max} />
               </td>
             </tr>

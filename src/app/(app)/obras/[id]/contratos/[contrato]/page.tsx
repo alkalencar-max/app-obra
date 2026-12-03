@@ -10,7 +10,7 @@ import { montarBoletim, resumoContrato, type ItemContrato, type Medicao } from "
 import { PrevistoMedido } from "../previsto-medido";
 
 const num = (v: number, casas = 4) => v.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: casas });
-const grade = "grid grid-cols-[2.5rem_1fr_4rem_6rem_7rem_7.5rem_5.5rem_5.5rem] items-center gap-1 px-2 py-1";
+const grade = "grid grid-cols-3 items-center gap-1 px-1 py-2 sm:grid-cols-[2.5rem_1fr_4rem_6rem_7rem_7.5rem_5.5rem_5.5rem] items-center gap-1 px-2 py-1";
 
 export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/contratos/[contrato]">) {
   const { id, contrato: contratoId } = await params;
@@ -124,18 +124,19 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
       <section className="cartao overflow-x-auto">
         <h2>Planilha do contrato (itens e preços)</h2>
-        <div className="min-w-[840px] text-sm">
-          <div className={`${grade} border-b border-stone-200 text-xs font-semibold text-stone-600`}>
+        <p className="mb-2 text-xs text-stone-500 sm:hidden">Em cada item: descrição, unidade, quantidade, preço unitário, total e % executado.</p>
+        <div className="text-sm sm:min-w-[840px]">
+          <div className={`${grade} border-b max-sm:hidden border-stone-200 text-xs font-semibold text-stone-600`}>
             <span>Item</span><span>Descrição</span><span>Und.</span><span className="text-right">Quant.</span><span className="text-right">Preço unit.</span><span className="text-right">Total</span><span className="text-right">Executado</span><span />
           </div>
           {lista.map((i, n) => (
             <form key={i.id} action={salvarItemContrato.bind(null, id, contratoId)} className={`${grade} border-b border-stone-100`}>
               <input type="hidden" name="id" value={i.id} />
-              <span className="text-stone-500">{n + 1}</span>
-              <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500" name="descricao" defaultValue={i.descricao} aria-label="Descrição" />
-              <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
-              <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={num(Number(i.quantidade))} aria-label="Quantidade" />
-              <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="preco_unitario" defaultValue={Number(i.preco_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Preço unitário" />
+              <span className="text-stone-500 max-sm:hidden">{n + 1}</span>
+              <input className="col-span-3 rounded border border-transparent px-1 py-0.5 font-medium hover:border-stone-200 focus:border-amber-500 max-sm:border-stone-200 sm:col-span-1 sm:font-normal" name="descricao" defaultValue={i.descricao} aria-label="Descrição" />
+              <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 max-sm:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
+              <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="quantidade" defaultValue={num(Number(i.quantidade))} aria-label="Quantidade" />
+              <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="preco_unitario" defaultValue={Number(i.preco_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Preço unitário" />
               <span className="text-right tabular-nums">{reais(i.total)}</span>
               <span className="space-y-0.5 text-right text-xs tabular-nums">
                 {porcento(pctItem.get(i.id) ?? 0)}
@@ -148,8 +149,8 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
             </form>
           ))}
           <form action={salvarItemContrato.bind(null, id, contratoId)} className={`${grade} bg-stone-50`}>
-            <span className="text-stone-400">+</span>
-            <input className="campo py-1" name="descricao" placeholder="Novo item: ex.: ALVENARIA DE VEDAÇÃO" aria-label="Descrição do novo item" required />
+            <span className="text-stone-400 max-sm:hidden">+</span>
+            <input className="campo col-span-3 py-1 sm:col-span-1" name="descricao" placeholder="Novo item: ex.: ALVENARIA DE VEDAÇÃO" aria-label="Descrição do novo item" required />
             <input className="campo py-1" name="unidade" placeholder="m²" aria-label="Unidade" />
             <input className="campo py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
             <input className="campo py-1 text-right" name="preco_unitario" placeholder="R$" aria-label="Preço unitário" />
@@ -157,7 +158,11 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
             <span />
             <button className="botao py-1 text-xs">+ incluir</button>
           </form>
-          <div className={`${grade} font-semibold`}>
+          <div className="flex justify-between gap-2 px-1 py-2 font-semibold sm:hidden">
+            <span>Total do contrato</span>
+            <span className="tabular-nums">{reais(totalContrato)} <span className="text-xs font-normal text-stone-500">({porcento(painel.pct)} executado)</span></span>
+          </div>
+          <div className={`${grade} font-semibold max-sm:hidden`}>
             <span /><span>Total do contrato</span><span /><span /><span /><span className="text-right tabular-nums">{reais(totalContrato)}</span><span className="text-right text-xs tabular-nums">{porcento(painel.pct)}</span><span />
           </div>
         </div>
@@ -176,7 +181,7 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
       <section className="cartao overflow-x-auto">
         <h2>Medições</h2>
         {resumoMed.length > 0 ? (
-          <table className="tabela min-w-[720px]">
+          <table className="tabela tabela-cartoes min-w-[720px]">
             <thead>
               <tr>
                 <th>Nº</th>
@@ -195,14 +200,14 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
                 return (
                   <tr key={m.id}>
                     <td><Link href={`/obras/${id}/contratos/${contratoId}/${m.id}`} className="font-medium underline">Medição {String(m.numero).padStart(2, "0")}</Link></td>
-                    <td>{m.periodo_inicio ? `${dataBr(m.periodo_inicio)} a ` : ""}{dataBr(m.periodo_fim)}</td>
-                    <td className="text-right tabular-nums">{reais(m.bruto)}</td>
-                    <td className="text-right tabular-nums">{reais(m.retencao)}</td>
-                    <td className="text-right tabular-nums">{reais(m.imposto)}</td>
-                    <td className="text-right tabular-nums">{reais(m.desconto)}</td>
-                    <td className="text-right font-medium tabular-nums">{reais(m.liquido)}</td>
-                    <td className="text-right tabular-nums">{reais(m.acumulado)}</td>
-                    <td>{m.lancamento_id ? <span className="text-emerald-700">✓ em A pagar</span> : <span className="text-stone-400">—</span>}</td>
+                    <td data-label="Período">{m.periodo_inicio ? `${dataBr(m.periodo_inicio)} a ` : ""}{dataBr(m.periodo_fim)}</td>
+                    <td data-label="Bruto" className="text-right tabular-nums">{reais(m.bruto)}</td>
+                    <td data-label="Retenção" className="text-right tabular-nums">{reais(m.retencao)}</td>
+                    <td data-label="Impostos" className="text-right tabular-nums">{reais(m.imposto)}</td>
+                    <td data-label="Descontos" className="text-right tabular-nums">{reais(m.desconto)}</td>
+                    <td data-label="Líquido" className="text-right font-medium tabular-nums">{reais(m.liquido)}</td>
+                    <td data-label="Acumulado" className="text-right tabular-nums">{reais(m.acumulado)}</td>
+                    <td data-label="Financeiro">{m.lancamento_id ? <span className="text-emerald-700">✓ em A pagar</span> : <span className="text-stone-400">—</span>}</td>
                   </tr>
                 );
               })}
@@ -210,11 +215,11 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
             <tfoot>
               <tr className="font-semibold">
                 <td colSpan={2}>Total</td>
-                <td className="text-right tabular-nums">{reais(painel.medido)}</td>
-                <td className="text-right tabular-nums">{reais(painel.retencao)}</td>
-                <td className="text-right tabular-nums">{reais(painel.imposto)}</td>
-                <td className="text-right tabular-nums">{reais(painel.desconto)}</td>
-                <td className="text-right tabular-nums">{reais(painel.liquido)}</td>
+                <td data-label="Bruto" className="text-right tabular-nums">{reais(painel.medido)}</td>
+                <td data-label="Retenção" className="text-right tabular-nums">{reais(painel.retencao)}</td>
+                <td data-label="Impostos" className="text-right tabular-nums">{reais(painel.imposto)}</td>
+                <td data-label="Descontos" className="text-right tabular-nums">{reais(painel.desconto)}</td>
+                <td data-label="Líquido" className="text-right tabular-nums">{reais(painel.liquido)}</td>
                 <td />
                 <td />
               </tr>

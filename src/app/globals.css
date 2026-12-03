@@ -137,3 +137,111 @@ html {
     font-size: 13px;
   }
 }
+
+/* ===== Celular em pé (abaixo de 640px, só na tela) =====
+   Tabelas largas com a classe .tabela-cartoes viram um cartão por linha: o 1º campo sem rótulo é o título
+   e cada célula mostra o nome da coluna (data-label) à esquerda e o valor à direita. Os campos continuam os mesmos.
+   No computador (640px ou mais) e na impressão nada muda. */
+@media screen and (max-width: 639px) {
+  .tabela {
+    font-size: 12px;
+  }
+  .tabela th {
+    padding: 0.35rem 0.3rem;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .tabela td {
+    padding: 0.3rem;
+  }
+
+  .tabela-cartoes,
+  .tabela-cartoes > tbody,
+  .tabela-cartoes > tfoot,
+  .tabela-cartoes > tbody > tr,
+  .tabela-cartoes > tfoot > tr {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .tabela-cartoes {
+    border: 0;
+  }
+  .tabela-cartoes > thead {
+    display: none;
+  }
+  .tabela-cartoes > tbody > tr,
+  .tabela-cartoes > tfoot > tr {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--color-stone-300);
+    border-radius: 0.5rem;
+    padding: 0.25rem 0.6rem;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+  .tabela-cartoes > tbody > tr:not([class*="bg-"]):nth-child(odd) {
+    background: white;
+  }
+  .tabela-cartoes > * > tr > td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.15rem 0.75rem;
+    flex: 1 1 100%;
+    width: auto !important;
+    min-width: 0 !important;
+    border: 0;
+    border-top: 1px dashed var(--color-stone-200);
+    padding: 0.3rem 0;
+    text-align: right;
+    font-size: 13px;
+  }
+  .tabela-cartoes > * > tr > td:first-child,
+  .tabela-cartoes > * > tr > td:not([data-label]) {
+    border-top: 0;
+  }
+  .tabela-cartoes > * > tr > td[data-label]::before {
+    content: attr(data-label);
+    flex: 1 1 0;
+    max-width: 52%;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-stone-500);
+  }
+  .tabela-cartoes > * > tr > td[data-label=""]::before {
+    content: none;
+  }
+  /* Célula sem rótulo: título do cartão, à esquerda e em negrito. */
+  .tabela-cartoes > * > tr > td:not([data-label]) {
+    order: -1;
+    display: block;
+    text-align: left;
+    font-weight: 600;
+  }
+  .tabela-cartoes > * > tr > td.cel-vazia,
+  .tabela-cartoes > * > tr > td:empty {
+    display: none;
+  }
+  .tabela-cartoes > * > tr > td[data-label] > input:not([type="hidden"]):not([type="checkbox"]),
+  .tabela-cartoes > * > tr > td[data-label] > select,
+  .tabela-cartoes > * > tr > td[data-label] > span > input {
+    width: 9.5rem !important;
+    min-width: 0 !important;
+    max-width: 44%;
+  }
+  /* Células curtas (ex.: meses do cronograma) ficam lado a lado, duas por linha. */
+  .tabela-cartoes > * > tr > td.cel-meia {
+    flex-basis: 50%;
+    padding-right: 0.5rem;
+    position: static;
+  }
+  .tabela-cartoes > * > tr > td {
+    position: static;
+  }
+  .tabela-cartoes > * > tr > td > textarea {
+    flex-basis: 100%;
+  }
+}

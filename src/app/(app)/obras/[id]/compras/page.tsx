@@ -75,7 +75,7 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
       {cotacoes.length > 0 && (
         <section className="cartao overflow-x-auto">
           <h2 className="mb-2 font-semibold">Cotações e pedidos</h2>
-          <table className="tabela">
+          <table className="tabela tabela-cartoes">
             <thead>
               <tr>
                 <th>Nº</th>
@@ -99,14 +99,14 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
                         {ped ? `PED${c.numero}` : `COT${c.numero}`}
                       </Link>
                     </td>
-                    <td className="whitespace-nowrap">{dataBr(c.data)}</td>
-                    <td>{c.titulo}</td>
-                    <td className="whitespace-nowrap">
+                    <td data-label="Data" className="whitespace-nowrap">{dataBr(c.data)}</td>
+                    <td data-label="Descrição">{c.titulo}</td>
+                    <td data-label="Situação" className="whitespace-nowrap">
                       <span className={`rounded px-2 py-0.5 text-xs ${sit.cor}`}>{sit.nome}</span>
                       {aguardando && <span className="ml-1 rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">aguardando aprovação</span>}
                     </td>
-                    <td>{ped?.fornecedores?.nome ?? <span className="text-xs text-stone-500">{c.cotacao_propostas.length} cotando</span>}</td>
-                    <td className="text-right tabular-nums">{ped ? reais(ped.total) : ""}</td>
+                    <td data-label="Fornecedor">{ped?.fornecedores?.nome ?? <span className="text-xs text-stone-500">{c.cotacao_propostas.length} cotando</span>}</td>
+                    <td data-label="Valor do pedido" className="text-right tabular-nums">{ped ? reais(ped.total) : ""}</td>
                   </tr>
                 );
               })}

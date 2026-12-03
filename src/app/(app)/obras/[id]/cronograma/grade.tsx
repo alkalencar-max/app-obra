@@ -102,8 +102,8 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
         </div>
       </div>
 
-      <div className="cartao overflow-x-auto p-0 sm:p-0">
-        <table className="w-full border-collapse text-xs">
+      <div className="cartao overflow-x-auto p-0 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none sm:p-0">
+        <table className="tabela-cartoes w-full border-collapse text-xs">
           <thead>
             <tr className="bg-stone-700 text-white">
               <th className="sticky left-0 z-10 min-w-48 bg-stone-700 px-2 py-2 text-left font-semibold">Etapa</th>
@@ -122,12 +122,12 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
                     <span className="block truncate font-medium">{e.nome}</span>
                     {!ok && <button type="button" className="text-[11px] text-amber-700 underline" onClick={() => repartir(e)}>repartir o que falta</button>}
                   </td>
-                  <td className="whitespace-nowrap px-2 text-right tabular-nums">{reais(e.orcado)}</td>
-                  <td className={`px-2 text-right font-semibold tabular-nums ${ok ? "text-emerald-700" : soma > 100 ? "text-red-600" : "text-amber-700"}`}>{fmt(soma) || "0"}%</td>
+                  <td data-label="Orçado" className="whitespace-nowrap px-2 text-right tabular-nums">{reais(e.orcado)}</td>
+                  <td data-label="Total %" className={`px-2 text-right font-semibold tabular-nums ${ok ? "text-emerald-700" : soma > 100 ? "text-red-600" : "text-amber-700"}`}>{fmt(soma) || "0"}%</td>
                   {meses.map((m) => {
                     const k = chave(e.id, m);
                     return (
-                      <td key={m} className="px-0.5 py-0.5">
+                      <td key={m} data-label={mesAno(m)} className="cel-meia px-0.5 py-0.5">
                         <input
                           className={`w-full rounded border px-1 py-1 text-right tabular-nums outline-none focus:border-amber-500 ${pct(valores[k]) ? "border-amber-200 bg-amber-50" : "border-stone-100"}`}
                           value={valores[k] ?? ""}
@@ -145,16 +145,16 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
           <tfoot className="border-t-2 border-stone-700 bg-amber-100 font-bold">
             <tr>
               <td className="sticky left-0 bg-amber-100 px-2 py-1">Total do mês</td>
-              <td className="px-2 text-right tabular-nums">{reais(orcadoTotal)}</td>
+              <td data-label="Orçado" className="px-2 text-right tabular-nums">{reais(orcadoTotal)}</td>
               <td />
-              {totais.porMes.map((v, i) => <td key={i} className="whitespace-nowrap px-1 text-right tabular-nums">{v ? reais(v).replace("R$", "").trim() : ""}</td>)}
+              {totais.porMes.map((v, i) => <td key={i} data-label={mesAno(meses[i])} className="cel-meia whitespace-nowrap px-1 text-right tabular-nums">{v ? reais(v).replace("R$", "").trim() : ""}</td>)}
             </tr>
             <tr className="text-stone-600">
               <td className="sticky left-0 bg-amber-100 px-2 py-1">Acumulado</td>
               <td />
               <td />
               {totais.acumulado.map((v, i) => (
-                <td key={i} className="whitespace-nowrap px-1 text-right tabular-nums">{orcadoTotal ? `${((v / orcadoTotal) * 100).toFixed(1).replace(".", ",")}%` : ""}</td>
+                <td key={i} data-label={mesAno(meses[i])} className="cel-meia whitespace-nowrap px-1 text-right tabular-nums">{orcadoTotal ? `${((v / orcadoTotal) * 100).toFixed(1).replace(".", ",")}%` : ""}</td>
               ))}
             </tr>
           </tfoot>

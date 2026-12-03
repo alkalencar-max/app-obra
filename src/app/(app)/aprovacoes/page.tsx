@@ -32,7 +32,7 @@ export default async function Aprovacoes() {
       {cotacoes.length > 0 && (
         <section className="cartao overflow-x-auto">
           <h2 className="mb-2 font-semibold">Mapas de cotação</h2>
-          <table className="tabela">
+          <table className="tabela tabela-cartoes">
             <thead>
               <tr><th>Nº</th><th>Data</th><th>Obra</th><th>Descrição</th><th></th></tr>
             </thead>
@@ -42,10 +42,10 @@ export default async function Aprovacoes() {
                   <td className="whitespace-nowrap font-medium">
                     <Link href={`/obras/${c.obra_id}/compras/${c.id}`} className="underline decoration-stone-300 hover:decoration-amber-500">COT{c.numero}</Link>
                   </td>
-                  <td className="whitespace-nowrap">{dataBr(c.data)}</td>
-                  <td>{c.obras?.nome}</td>
-                  <td>{c.titulo}</td>
-                  <td className="whitespace-nowrap text-right">
+                  <td data-label="Data" className="whitespace-nowrap">{dataBr(c.data)}</td>
+                  <td data-label="Obra">{c.obras?.nome}</td>
+                  <td data-label="Descrição">{c.titulo}</td>
+                  <td data-label="" className="whitespace-nowrap text-right">
                     <Link href={`/obras/${c.obra_id}/compras/${c.id}`} className="mr-3 text-xs text-amber-700 underline">conferir</Link>
                     <form action={aprovar.bind(null, "cotacoes", c.id, c.obra_id)} className="inline">
                       <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
@@ -61,7 +61,7 @@ export default async function Aprovacoes() {
       {pedidos.length > 0 && (
         <section className="cartao overflow-x-auto">
           <h2 className="mb-2 font-semibold">Pedidos de compra</h2>
-          <table className="tabela">
+          <table className="tabela tabela-cartoes">
             <thead>
               <tr><th>Nº</th><th>Data</th><th>Obra</th><th>Descrição</th><th>Fornecedor</th><th className="text-right">Total</th><th></th></tr>
             </thead>
@@ -71,12 +71,12 @@ export default async function Aprovacoes() {
                   <td className="whitespace-nowrap font-medium">
                     <Link href={`/obras/${p.obra_id}/compras/${p.cotacao_id}/pedido`} className="underline decoration-stone-300 hover:decoration-amber-500">PED{p.numero}</Link>
                   </td>
-                  <td className="whitespace-nowrap">{dataBr(p.data)}</td>
-                  <td>{p.obras?.nome}</td>
-                  <td>{p.cotacoes?.titulo}</td>
-                  <td>{p.fornecedores?.nome}</td>
-                  <td className="text-right tabular-nums">{reais(p.total)}</td>
-                  <td className="whitespace-nowrap text-right">
+                  <td data-label="Data" className="whitespace-nowrap">{dataBr(p.data)}</td>
+                  <td data-label="Obra">{p.obras?.nome}</td>
+                  <td data-label="Descrição">{p.cotacoes?.titulo}</td>
+                  <td data-label="Fornecedor">{p.fornecedores?.nome}</td>
+                  <td data-label="Total" className="text-right tabular-nums">{reais(p.total)}</td>
+                  <td data-label="" className="whitespace-nowrap text-right">
                     <Link href={`/obras/${p.obra_id}/compras/${p.cotacao_id}/pedido`} className="mr-3 text-xs text-amber-700 underline">conferir</Link>
                     <form action={aprovar.bind(null, "pedidos", p.id, p.obra_id)} className="inline">
                       <button className="botao !px-2 !py-1 text-xs">Aprovar</button>

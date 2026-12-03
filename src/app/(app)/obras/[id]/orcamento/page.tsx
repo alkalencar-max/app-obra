@@ -77,9 +77,10 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
             <div className="mt-2">
               <NomeEtapa obraId={id} id={e.id} nome={e.nome} />
             </div>
+            <p className="mt-3 text-xs text-stone-500 sm:hidden">Em cada item: descrição, tipo, quantidade, unidade, custo unitário e total.</p>
             <div className="mt-3 overflow-x-auto">
-              <table className="tabela min-w-[720px]">
-                <thead>
+              <table className="tabela sm:min-w-[720px]">
+                <thead className="max-sm:hidden">
                   <tr>
                     <th>Descrição</th>
                     <th>Tipo</th>
@@ -94,15 +95,15 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
                   {doEtapa.map((i) => (
                     <tr key={i.id}>
                       <td colSpan={7} className="p-0">
-                        <form action={salvarItem.bind(null, id)} className="grid grid-cols-[1fr_7rem_5rem_4rem_6.5rem_7rem_5.5rem] items-center gap-1 px-2 py-1">
+                        <form action={salvarItem.bind(null, id)} className="grid grid-cols-3 items-center gap-1 px-1 py-2 sm:grid-cols-[1fr_7rem_5rem_4rem_6.5rem_7rem_5.5rem] sm:px-2 sm:py-1">
                           <input type="hidden" name="id" value={i.id} />
-                          <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500" name="descricao" defaultValue={i.descricao} aria-label="Descrição" />
+                          <input className="col-span-3 rounded border border-transparent px-1 py-0.5 font-medium hover:border-stone-200 focus:border-amber-500 max-sm:border-stone-200 sm:col-span-1 sm:font-normal" name="descricao" defaultValue={i.descricao} aria-label="Descrição" />
                           <select className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs hover:border-stone-200" name="tipo" defaultValue={i.tipo} aria-label="Tipo">
                             {TIPOS.map((t) => <option key={t.valor} value={t.valor}>{t.nome}</option>)}
                           </select>
-                          <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={Number(i.quantidade).toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
-                          <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
-                          <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="custo_unitario" defaultValue={Number(i.custo_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Custo unitário" />
+                          <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="quantidade" defaultValue={Number(i.quantidade).toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
+                          <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 max-sm:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
+                          <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="custo_unitario" defaultValue={Number(i.custo_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Custo unitário" />
                           <span className="text-right tabular-nums">{reais(i.total)}</span>
                           <span className="flex justify-end gap-2 text-xs">
                             <button className="text-amber-700 underline">salvar</button>
@@ -114,9 +115,9 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
                   ))}
                   <tr>
                     <td colSpan={7} className="p-0">
-                      <form action={salvarItem.bind(null, id)} className="grid grid-cols-[1fr_7rem_5rem_4rem_6.5rem_7rem_5.5rem] items-center gap-1 bg-stone-50 px-2 py-1">
+                      <form action={salvarItem.bind(null, id)} className="grid grid-cols-3 items-center gap-1 bg-stone-50 px-1 py-2 sm:grid-cols-[1fr_7rem_5rem_4rem_6.5rem_7rem_5.5rem] sm:px-2 sm:py-1">
                         <input type="hidden" name="etapa_id" value={e.id} />
-                        <input className="campo py-1" name="descricao" placeholder="Novo item: descrição (ex.: Cimento 50kg)" aria-label="Descrição do novo item" />
+                        <input className="campo col-span-3 py-1 sm:col-span-1" name="descricao" placeholder="Novo item: descrição (ex.: Cimento 50kg)" aria-label="Descrição do novo item" />
                         <select className="campo py-1 text-xs" name="tipo" defaultValue="material" aria-label="Tipo">
                           {TIPOS.map((t) => <option key={t.valor} value={t.valor}>{nomeTipo(t.valor)}</option>)}
                         </select>
