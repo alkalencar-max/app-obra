@@ -215,8 +215,8 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
               <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`align-top text-xs print:text-[10px] ${cor(n)}`}>
                 {editavel ? (
                   <>
-                    <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
-                    <span className="hidden whitespace-pre-line print:block">{valores[`obs_${p.id}`] ?? p.obs}</span>
+                    <textarea className="w-full rounded border border-stone-300 bg-white px-1.5 py-1 text-xs uppercase print:hidden" name={`obs_${p.id}`} rows={2} defaultValue={p.obs ?? ""} onChange={(e) => muda(`obs_${p.id}`, e.target.value)} />
+                    <span className="hidden whitespace-pre-line uppercase print:block">{valores[`obs_${p.id}`] ?? p.obs}</span>
                   </>
                 ) : (
                   <span className="whitespace-pre-line">{p.obs}</span>
@@ -312,7 +312,7 @@ export function GerarPedido({
         </div>
         <div>
           <label className="rotulo" htmlFor="condicao">Condição (texto)</label>
-          <input className="campo" id="condicao" name="condicao" key={`${escolhida}${avista}`} defaultValue={avista === "1" ? "À VISTA / PIX" : (opcao?.condicao ?? "")} placeholder="ex.: PIX à vista" />
+          <input className="campo uppercase" id="condicao" name="condicao" key={`${escolhida}${avista}`} defaultValue={avista === "1" ? "À VISTA / PIX" : (opcao?.condicao ?? "")} placeholder="ex.: PIX à vista" />
         </div>
       </div>
       {!!opcao?.faltam && (

@@ -7,6 +7,9 @@ import { exigirEmpresa } from "@/lib/sessao";
 
 export type Estado = { erro?: string };
 
+// Cotações e pedidos são gravados em MAIÚSCULAS (pedido do Alencar). Chave PIX fica como digitada.
+const maiusculo = (s: string | null) => s?.toUpperCase() ?? null;
+
 // precos: preço lido da cotação de um fornecedor (importada de arquivo), pelo nome do fornecedor.
 type PrecoImportado = { valor: string; descricao?: string; quantidade?: string };
 type ItemNovo = { descricao: string; quantidade: string; unidade: string; tipo?: string; orcamento_item_id?: string; precos?: Record<string, PrecoImportado> };
@@ -181,9 +184,9 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
     const dados = {
       frete: valorBr(txt(form, `frete_${p.id}`)) || 0,
       desconto: valorBr(txt(form, `desconto_${p.id}`)) || 0,
-      condicao_pagamento: txt(form, `condicao_${p.id}`),
-      prazo_entrega: txt(form, `prazo_${p.id}`),
-      ...(form.has(`obs_${p.id}`) ? { obs: txt(form, `obs_${p.id}`) } : {}),
+      condicao_pagamento: maiusculo(txt(form, `condicao_${p.id}`)),
+      prazo_entrega: maiusculo(txt(form, `prazo_${p.id}`)),
+      ...(form.has(`obs_${p.id}`) ? { obs: maiusculo(txt(form, `obs_${p.id}`)) } : {}),
     };
     let { error } = await supabase
       .from("cotacao_propostas")
@@ -372,7 +375,7 @@ export async function gerarPedido(obraId: string, cotacaoId: string, _: Estado, 
   const total = Number((avista ? tot?.total : ((tot as { subtotal?: number } | null)?.subtotal ?? tot?.total)) ?? 0);
   if (!(total > 0)) return { erro: "O fornecedor escolhido ainda não tem preços." };
 
-  const args = { p_proposta_id: propostaId, p_parcelas: dividirParcelas(total, n, primeiro, intervalo), p_condicao: txt(form, "condicao") };
+  const args = { p_proposta_id: propostaId, p_parcelas: dividirParcelas(total, n, primeiro, intervalo), p_condicao: maiusculo(txt(form, "condicao")) };
   let { data: pedidoId, error } = await supabase.rpc("gerar_pedido", { ...args, p_avista: avista });
   // Banco com a função antiga (SQL novo não rodado): ela sempre usa o total com desconto.
   if (error?.code === "PGRST202") ({ data: pedidoId, error } = await supabase.rpc("gerar_pedido", args));
@@ -408,7 +411,7 @@ export async function atualizarPedido(obraId: string, cotacaoId: string, pedidoI
   const { error } = await supabase
     .from("pedidos")
     .update({
-      condicao_pagamento: txt(form, "condicao_pagamento"),
+      condicao_pagamento: maiusculo(txt(form, "condicao_pagamento")),
       nota_fiscal: txt(form, "nota_fiscal")?.toUpperCase() ?? null,
       ...(form.has("recebido_em") ? { recebido_em: recebido, status: recebido ? "recebido" : "emitido" } : {}),
     })
