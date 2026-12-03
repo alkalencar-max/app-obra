@@ -48,7 +48,7 @@ export async function lerListaItens(form: FormData): Promise<LeituraLista> {
   await exigirEmpresa();
   const arquivo = form.get("arquivo");
   if (!(arquivo instanceof File) || arquivo.size === 0) return { erro: "Escolha o PDF, a foto ou o print." };
-  const ehPdf = arquivo.type === "application/pdf";
+  const ehPdf = arquivo.type === "application/pdf" || (!arquivo.type && /\.pdf$/i.test(arquivo.name));
   if (!ehPdf && !TIPOS[arquivo.type]) return { erro: "Envie um PDF ou uma imagem (JPG/PNG)." };
   if (!process.env.ANTHROPIC_API_KEY) return { semIA: true };
 
