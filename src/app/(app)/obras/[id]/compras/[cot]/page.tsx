@@ -4,7 +4,7 @@ import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
-import { cancelarCotacao, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao, trocarFornecedor } from "../acoes";
+import { cancelarCotacao, estornarPedido, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao, trocarFornecedor } from "../acoes";
 import { ImportarItens } from "../importar-itens";
 import { TIPOS_ITEM } from "@/lib/tipos-item";
 import { BotaoImprimir } from "./imprimir";
@@ -20,8 +20,9 @@ export async function generateMetadata({ params }: PageProps<"/obras/[id]/compra
   return { title: data ? `Cot${data.numero} - ${data.titulo}` : "Cotação" };
 }
 
-export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
+export default async function CotacaoPage({ params, searchParams }: PageProps<"/obras/[id]/compras/[cot]">) {
   const { id, cot } = await params;
+  const { erro, estornado } = await searchParams;
   const { supabase, empresaNome, empresaId, admin } = await exigirEmpresa();
 
   // "*" traz aprovado_em quando o banco já tem a aprovação (sem quebrar antes do SQL novo).
@@ -98,6 +99,15 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
         <div className="flex flex-wrap gap-2 print:hidden">
           {temPedido && <Link href={`/obras/${id}/compras/${cot}/pedido`} className="botao">Ver pedido PED{cotacao.numero}</Link>}
           <BotaoImprimir />
+          {admin && (temPedido || cotacao.status === "cancelada") && (
+            <details className="print:hidden">
+              <summary className="botao-secundario cursor-pointer list-none text-red-700">{temPedido ? "Estornar pedido" : "Reabrir cotação"}</summary>
+              <form action={estornarPedido.bind(null, id, cot, "mapa")} className="mt-2 max-w-xs rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-900">
+                <p>Apaga o pedido e as parcelas a pagar. A cotação volta a ficar aberta para edição e aguardando aprovação.</p>
+                <button className="botao mt-2 !bg-red-700">Confirmar estorno</button>
+              </form>
+            </details>
+          )}
           {aberta && (
             <form action={cancelarCotacao.bind(null, id, cot)}>
               <button className="botao-secundario text-stone-500">Cancelar cotação</button>
@@ -106,6 +116,8 @@ export default async function CotacaoPage({ params }: PageProps<"/obras/[id]/com
         </div>
       </div>
 
+      {erro && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800 print:hidden">{String(erro)}</p>}
+      {estornado && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">Estornado. A cotação está aberta para edição e aguardando aprovação.</p>}
       <FaixaAprovacao tabela="cotacoes" id={cot} obraId={id} aprovadoEm={aprovadoEm} admin={admin} />
 
       <EditarOrdem obraId={id} cotacaoId={cot} numero={cotacao.numero} titulo={cotacao.titulo} vinculos={vinculos} />

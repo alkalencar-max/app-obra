@@ -427,3 +427,29 @@ export async function salvarPixFornecedor(obraId: string, cotacaoId: string, for
   revalidatePath(`/obras/${obraId}/compras/${cotacaoId}/pedido`);
   revalidatePath(`/obras/${obraId}/a-pagar`);
 }
+
+// Estorna o pedido (só administrador): apaga o pedido e as parcelas a pagar, a cotação volta a ficar aberta
+// e editável, aguardando aprovação de novo. Se alguma parcela já foi paga, não estorna: o pagamento precisa
+// ser desfeito antes em A pagar / Lançamentos.
+export async function estornarPedido(obraId: string, cotacaoId: string, voltar: "mapa" | "pedido") {
+  const { supabase, admin } = await exigirEmpresa();
+  const destino = voltar === "pedido" ? `/obras/${obraId}/compras/${cotacaoId}/pedido` : `/obras/${obraId}/compras/${cotacaoId}`;
+  const falha = (msg: string) => redirect(`${destino}?erro=${encodeURIComponent(msg)}`);
+  if (!admin) falha("Só o administrador pode estornar o pedido.");
+
+  const { data: ped } = await supabase.from("pedidos").select("id").eq("cotacao_id", cotacaoId).eq("obra_id", obraId).maybeSingle();
+  if (ped) {
+    const { count } = await supabase.from("lancamentos").select("id", { count: "exact", head: true }).eq("pedido_id", ped.id).eq("status", "pago");
+    if (count) falha(`Este pedido já tem ${count} parcela(s) paga(s). Desmarque o pagamento em A pagar ou Lançamentos e tente de novo.`);
+    const { error: e1 } = await supabase.from("lancamentos").delete().eq("pedido_id", ped.id);
+    if (e1) falha(e1.message);
+    const { error: e2 } = await supabase.from("pedidos").delete().eq("id", ped.id);
+    if (e2) falha(e2.message);
+  }
+  const { error } = await supabase.from("cotacoes").update({ status: "aberta", aprovado_em: null }).eq("id", cotacaoId).eq("obra_id", obraId);
+  if (error) falha(error.message);
+
+  revalidatePath(`/obras/${obraId}`, "layout");
+  revalidatePath("/aprovacoes");
+  redirect(`/obras/${obraId}/compras/${cotacaoId}?estornado=1`);
+}

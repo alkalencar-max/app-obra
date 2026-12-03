@@ -6,7 +6,7 @@ import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
 import { marcarPago } from "../../../acoes";
-import { atualizarPedido, registrarRecebimento, salvarPixFornecedor } from "../../acoes";
+import { estornarPedido, atualizarPedido, registrarRecebimento, salvarPixFornecedor } from "../../acoes";
 import { BotaoImprimir } from "../imprimir";
 import { FolhaPedido } from "./folha";
 import { EditarOrdem } from "../../editar-ordem";
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/obras/[id]/compra
 
 export default async function PedidoPage({ params, searchParams }: PageProps<"/obras/[id]/compras/[cot]/pedido">) {
   const { id, cot } = await params;
-  const { novo } = await searchParams;
+  const { novo, erro } = await searchParams;
   const { supabase, empresaNome, empresaId, admin } = await exigirEmpresa();
 
   // "*" traz aprovado_em quando o banco já tem a aprovação (sem quebrar antes do SQL novo).
@@ -98,6 +98,14 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
         <BotaoImprimir rotulo="Imprimir / salvar PDF" />
       </div>
 
+      {erro && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800 print:hidden">{String(erro)}</p>}
+      {admin && <div className="flex justify-end"><details className="print:hidden">
+              <summary className="botao-secundario cursor-pointer list-none text-red-700">Estornar pedido</summary>
+              <form action={estornarPedido.bind(null, id, cot, "pedido")} className="mt-2 max-w-xs rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-900">
+                <p>Apaga o pedido e as parcelas a pagar. A cotação volta a ficar aberta para edição e aguardando aprovação.</p>
+                <button className="botao mt-2 !bg-red-700">Confirmar estorno</button>
+              </form>
+            </details></div>}
       <FaixaAprovacao tabela="pedidos" id={pedido.id} obraId={id} aprovadoEm={pedido.aprovado_em} admin={admin} />
 
       {observacoes.length > 0 && (
