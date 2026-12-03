@@ -13,3 +13,14 @@ export async function aprovar(tabela: "cotacoes" | "pedidos", id: string, obraId
   revalidatePath(`/obras/${obraId}`, "layout");
   revalidatePath("/aprovacoes");
 }
+
+// Estorna a aprovação: a cotação ou o pedido volta a "aguardando aprovação" e o PDF sai sem assinatura.
+// Não mexe em parcelas nem pagamentos do pedido.
+export async function estornarAprovacao(tabela: "cotacoes" | "pedidos", id: string, obraId: string) {
+  const { supabase, admin } = await exigirEmpresa();
+  if (!admin) throw new Error("Só o administrador pode estornar a aprovação.");
+  const { error } = await supabase.from(tabela).update({ aprovado_em: null }).eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}`, "layout");
+  revalidatePath("/aprovacoes");
+}
