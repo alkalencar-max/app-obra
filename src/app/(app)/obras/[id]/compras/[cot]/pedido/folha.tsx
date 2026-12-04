@@ -4,7 +4,7 @@ import type { DadosAssinatura } from "@/lib/logos";
 // Quem assina os impressos quando nada foi cadastrado em Cadastros > Empresa.
 export const ASSINATURA = "Eng. Alencar Martins";
 
-// Linha de assinatura dos impressos: imagem da assinatura (se cadastrada) sobre a linha e o nome embaixo.
+// Linha de assinatura dos impressos: imagem da assinatura (se cadastrada) acima da linha e o nome embaixo.
 // Sem a aprovação do administrador, sai sem assinatura e sem nome.
 export function Assinatura({ aprovado = true, assinatura, className = "flex" }: { aprovado?: boolean; assinatura?: DadosAssinatura; className?: string }) {
   const img = aprovado ? assinatura?.img : null;
@@ -12,8 +12,24 @@ export function Assinatura({ aprovado = true, assinatura, className = "flex" }: 
     <div className={`${className} justify-center text-center text-sm ${img ? "pt-2" : "pt-14"}`}>
       <div className="w-72">
         {img && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt="Assinatura" className="mx-auto -mb-2 h-16 max-w-full object-contain" />
+          // Assinatura acima da linha (sem cobri-la), maior e com o traço engrossado por filtro SVG:
+          // a tinta vira máscara (funciona com PNG sem fundo ou foto em papel branco), é dilatada e suavizada.
+          <svg viewBox="0 0 300 104" role="img" aria-label="Assinatura" className="mb-1 block h-[6.5rem] w-full">
+            <defs>
+              <filter id="assinatura-encorpada" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
+                <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.09  0 0 0 0 0.2  -0.299 -0.587 -0.114 1 0" />
+                <feComponentTransfer>
+                  <feFuncA type="linear" slope="2.2" />
+                </feComponentTransfer>
+                <feMorphology operator="dilate" radius="0.8" />
+                <feGaussianBlur stdDeviation="0.45" />
+                <feComponentTransfer>
+                  <feFuncA type="linear" slope="1.6" />
+                </feComponentTransfer>
+              </filter>
+            </defs>
+            <image href={img} x="0" y="0" width="300" height="104" preserveAspectRatio="xMidYMax meet" filter="url(#assinatura-encorpada)" />
+          </svg>
         )}
         <div className="border-t border-stone-500 pt-1">
           {aprovado ? assinatura?.nome || ASSINATURA : <span className="font-semibold uppercase tracking-wide text-red-700">Aguardando aprovação</span>}
