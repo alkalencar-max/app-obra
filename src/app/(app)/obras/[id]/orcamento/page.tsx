@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Fragment } from "react";
 import { porcento, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
@@ -35,7 +36,8 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
   return (
     <div className="space-y-4">
       <CabecalhoLogos logos={logos} titulo="Orçamento" />
-      <div className="flex justify-end print:hidden">
+      <div className="flex flex-wrap justify-end gap-2 print:hidden">
+        <Link href={`/obras/${id}/curva-abc`} className="botao-secundario">Curva ABC</Link>
         <BotaoImprimir />
       </div>
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5 print:grid-cols-5 print:gap-2">
