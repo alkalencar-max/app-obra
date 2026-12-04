@@ -21,6 +21,9 @@ export default async function LayoutObra({ children, params }: LayoutProps<"/obr
             <Link href={`/obras/${id}/dados`} className="botao-mini">
               Editar dados
             </Link>
+            <Link href={`/obras/${id}/relatorio-cliente`} className="botao-mini">
+              Gerar relatório para o cliente
+            </Link>
           </div>
           <p className="text-sm text-stone-300">
             {[
