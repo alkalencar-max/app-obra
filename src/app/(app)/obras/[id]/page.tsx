@@ -207,7 +207,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
         <Resumo titulo="Gasto por apropriação" linhas={linhasApropriacao} total={pago} area={area}>
           <Pizza linhas={linhasApropriacao} />
         </Resumo>
-        <Resumo titulo="Valor por medição" linhas={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} total={pago} area={area}>
+        <Resumo titulo="Valor por medição mensal" comTotal linhas={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} total={pago} area={area}>
           {(medicoes ?? []).length > 1 && <ColunasMedicao medicoes={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} />}
         </Resumo>
         {/* Conferência interna: só para o administrador e nunca sai no PDF. */}
@@ -250,15 +250,18 @@ function Resumo({
   linhas,
   total,
   area,
+  comTotal,
   children,
 }: {
   titulo: string;
+  comTotal?: boolean;
   linhas: { nome: string; valor: number }[];
   total: number;
   area: number;
   children?: React.ReactNode;
 }) {
   const max = Math.max(0, ...linhas.map((l) => l.valor));
+  const soma = linhas.reduce((s, l) => s + l.valor, 0);
   return (
     <section className="cartao overflow-x-auto">
       <h2>{titulo}</h2>
@@ -286,6 +289,17 @@ function Resumo({
             </tr>
           ))}
         </tbody>
+        {comTotal && (
+          <tfoot>
+            <tr className="font-semibold">
+              <td className="px-2 py-2">Total</td>
+              <td data-label="R$" className="px-2 text-right tabular-nums">{reais(soma)}</td>
+              <td data-label="R$/m²" className="px-2 text-right tabular-nums">{area ? reais(soma / area) : ""}</td>
+              <td data-label="%" className="px-2 text-right tabular-nums">{total ? porcento(soma / total) : ""}</td>
+              <td className="print:hidden"></td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </section>
   );
