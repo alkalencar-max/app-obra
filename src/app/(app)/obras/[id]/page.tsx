@@ -41,7 +41,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   const mesRef = typeof mesParam === "string" && meses.includes(mesParam) ? mesParam : hoje;
   const previsto = (cronograma ?? []).filter((c) => c.mes <= mesRef).reduce((s, c) => s + Number(c.previsto), 0);
 
-  const curva = montarCurva(
+  const { pontos: curva, inicio: inicioCurva, antes: pagoAntesCurva } = montarCurva(
     (cronograma ?? []).map((c) => ({ mes: c.mes as string, valor: Number(c.previsto) })),
     (realizadoMensal ?? []).map((r) => ({ mes: r.mes as string, valor: Number(r.pago) })),
   );
@@ -172,6 +172,11 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
             />
           </div>
           <CurvaS pontos={curva} />
+          {pagoAntesCurva > 0 && inicioCurva && (
+            <p className="mt-1 text-xs text-stone-500">
+              O realizado de {mesAno(inicioCurva)} já inclui {reais(pagoAntesCurva)} pagos antes do início do cronograma.
+            </p>
+          )}
         </section>
       )}
 
@@ -301,17 +306,27 @@ function Conferencia({ nome, valor, esperado, soAviso }: { nome: string; valor: 
 
 // Junta cronograma (previsto por mês) e realizado por mês numa série acumulada contínua.
 // O realizado vai até o último mês com pagamento; depois disso só o previsto segue.
-function montarCurva(previsto: { mes: string; valor: number }[], realizado: { mes: string; valor: number }[]): PontoCurva[] {
-  const todos = [...previsto, ...realizado].map((p) => p.mes.slice(0, 7)).sort();
-  if (todos.length === 0) return [];
-  const ultimoRealizado = realizado.map((r) => r.mes.slice(0, 7)).sort().at(-1);
+// O eixo começa no 1º mês do cronograma (ou no 1º pagamento, se não houver cronograma).
+// Pagamentos anteriores (projetos, sondagem...) entram somados no primeiro ponto,
+// para não esticar o gráfico com anos de linha zerada.
+function montarCurva(
+  previsto: { mes: string; valor: number }[],
+  realizado: { mes: string; valor: number }[],
+): { pontos: PontoCurva[]; inicio: string | null; antes: number } {
+  const mesesP = previsto.map((p) => p.mes.slice(0, 7)).sort();
+  const mesesR = realizado.map((r) => r.mes.slice(0, 7)).sort();
+  const todos = [...mesesP, ...mesesR].sort();
+  if (todos.length === 0) return { pontos: [], inicio: null, antes: 0 };
+  const inicio = mesesP[0] ?? mesesR[0];
+  const ultimoRealizado = mesesR.at(-1);
   const soma = (lista: { mes: string; valor: number }[], m: string) =>
     lista.filter((p) => p.mes.slice(0, 7) === m).reduce((s, p) => s + p.valor, 0);
+  const antes = realizado.filter((r) => r.mes.slice(0, 7) < inicio).reduce((s, r) => s + r.valor, 0);
 
   const pontos: PontoCurva[] = [];
-  let [ano, mes] = todos[0].split("-").map(Number);
+  let [ano, mes] = inicio.split("-").map(Number);
   const fim = todos.at(-1)!;
-  let accP = 0, accR = 0;
+  let accP = 0, accR = antes;
   for (;;) {
     const m = `${ano}-${String(mes).padStart(2, "0")}`;
     accP += soma(previsto, m);
@@ -321,5 +336,5 @@ function montarCurva(previsto: { mes: string; valor: number }[], realizado: { me
     mes += 1;
     if (mes > 12) { mes = 1; ano += 1; }
   }
-  return pontos;
+  return { pontos, inicio: `${inicio}-01`, antes };
 }
