@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { bm, dataBr, mesAno, porcento, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
@@ -157,7 +158,10 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
           <button className="botao-secundario">Atualizar</button>
         </form>
       ) : <span />}
-        <BotaoImprimir />
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/obras/${id}/relatorio-cliente`} className="botao">Gerar relatório para o cliente</Link>
+          <BotaoImprimir />
+        </div>
       </div>
 
       {curva.length > 1 && (
