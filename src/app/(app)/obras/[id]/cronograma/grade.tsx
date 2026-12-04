@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { mesAno, reais } from "@/lib/formato";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
+import { hojeBr } from "@/lib/campos";
+import { dataBr, mesAno, reais } from "@/lib/formato";
+import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { salvarCronograma } from "./acoes";
 
 type Etapa = { id: string; nome: string; orcado: number };
@@ -17,9 +19,19 @@ const pct = (s: string | undefined) => {
   return Number.isFinite(v) ? v : 0;
 };
 const fmt = (v: number) => (v ? String(Math.round(v * 10000) / 10000).replace(".", ",") : "");
+// Valor curto para caber na coluna do mês: 1,25 mi / 380 mil / 12,5 mil. O valor cheio fica no title.
+const curto = (v: number) => {
+  if (!v) return "";
+  if (Math.abs(v) >= 1e6) return `${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi`;
+  if (Math.abs(v) >= 1e3) return `${(v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: Math.abs(v) >= 1e5 ? 0 : 1 })} mil`;
+  return v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+};
+// Fundo da célula do mês: quanto maior o %, mais forte o amarelo (efeito de barra de Gantt).
+const cor = (v: number) => `rgba(245, 158, 11, ${(0.18 + 0.62 * Math.min(v, 100) / 100).toFixed(2)})`;
+const fundo = (v: number) => (v > 0 ? { backgroundColor: cor(v) } : undefined);
 
 // Grade do cronograma físico-financeiro: % do orçado de cada etapa em cada mês.
-export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores: iniciais }: { obraId: string; etapas: Etapa[]; meses: string[]; valores: Record<string, number> }) {
+export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, valores: iniciais }: { obraId: string; obra: string; etapas: Etapa[]; meses: string[]; valores: Record<string, number> }) {
   const [meses, setMeses] = useState(mesesIniciais);
   const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(iniciais).map(([k, v]) => [k, fmt(v * 100)])));
   const [msg, setMsg] = useState<{ ok?: boolean; texto: string } | null>(null);
@@ -73,9 +85,16 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
     });
   }
 
+  const somas = etapas.map((e) => meses.reduce((s, m) => s + pct(valores[chave(e.id, m)]), 0));
+  const fechadas = somas.filter((s) => Math.abs(s - 100) < 0.01).length;
+  const maiorMes = Math.max(0, ...totais.porMes);
+  const pico = totais.porMes.indexOf(maiorMes);
+  const mesAtual = `${hojeBr().slice(0, 7)}-01`;
+  const periodo = meses.length ? `${mesAno(meses[0])} a ${mesAno(meses.at(-1)!)}` : "";
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="space-y-3 print:space-y-2">
+      <div className="cartao flex flex-wrap items-center gap-2 py-2 text-sm sm:py-2 print:hidden">
         <label className="rotulo mb-0" htmlFor="inicio">Início</label>
         <input
           id="inicio"
@@ -93,74 +112,155 @@ export function GradeCronograma({ obraId, etapas, meses: mesesIniciais, valores:
           }}
         />
         <span className="text-stone-500">{meses.length} meses</span>
-        <button type="button" className="botao-secundario py-1" onClick={() => { setMeses((ms) => [...ms, somaMes(ms.at(-1)!, 1)]); setAlterado(true); }}>+ mês</button>
-        <button type="button" className="botao-secundario py-1" disabled={meses.length <= 1} onClick={() => { setMeses((ms) => ms.slice(0, -1)); setAlterado(true); }}>− mês</button>
-        <div className="ml-auto flex items-center gap-3">
+        <button type="button" className="botao-mini-neutro" onClick={() => { setMeses((ms) => [...ms, somaMes(ms.at(-1)!, 1)]); setAlterado(true); }}>+ mês</button>
+        <button type="button" className="botao-mini-neutro" disabled={meses.length <= 1} onClick={() => { setMeses((ms) => ms.slice(0, -1)); setAlterado(true); }}>− mês</button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {alterado && <span className="text-xs text-amber-700">Há alterações não salvas.</span>}
           {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>{msg.texto}</span>}
+          <BotaoImprimir rotulo="Gerar PDF" />
           <button type="button" className="botao" onClick={salvar} disabled={salvando}>{salvando ? "Salvando..." : "Salvar cronograma"}</button>
         </div>
       </div>
 
-      <div className="cartao overflow-x-auto p-0 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none sm:p-0">
-        <table className="tabela-cartoes w-full border-collapse text-xs">
-          <thead>
-            <tr className="bg-stone-700 text-white">
-              <th className="sticky left-0 z-10 min-w-48 bg-stone-700 px-2 py-2 text-left font-semibold">Etapa</th>
-              <th className="px-2 text-right font-semibold">Orçado</th>
-              <th className="px-2 text-right font-semibold">Total %</th>
-              {meses.map((m) => <th key={m} className="min-w-16 px-1 text-center font-semibold">{mesAno(m)}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {etapas.map((e) => {
-              const soma = meses.reduce((s, m) => s + pct(valores[chave(e.id, m)]), 0);
-              const ok = Math.abs(soma - 100) < 0.01;
-              return (
-                <tr key={e.id} className="border-t border-stone-200 even:bg-stone-50">
-                  <td className="sticky left-0 z-10 bg-white px-2 py-1">
-                    <span className="block truncate font-medium">{e.nome}</span>
-                    {!ok && <button type="button" className="botao-mini !px-1.5 !py-0.5 !text-[11px]" onClick={() => repartir(e)}>repartir o que falta</button>}
-                  </td>
-                  <td data-label="Orçado" className="whitespace-nowrap px-2 text-right tabular-nums">{reais(e.orcado)}</td>
-                  <td data-label="Total %" className={`px-2 text-right font-semibold tabular-nums ${ok ? "text-emerald-700" : soma > 100 ? "text-red-600" : "text-amber-700"}`}>{fmt(soma) || "0"}%</td>
-                  {meses.map((m) => {
-                    const k = chave(e.id, m);
-                    return (
-                      <td key={m} data-label={mesAno(m)} className="cel-meia px-0.5 py-0.5">
-                        <input
-                          className={`w-full rounded border px-1 py-1 text-right tabular-nums outline-none focus:border-amber-500 ${pct(valores[k]) ? "border-amber-200 bg-amber-50" : "border-stone-100"}`}
-                          value={valores[k] ?? ""}
-                          onChange={(ev) => muda(k, ev.target.value)}
-                          inputMode="decimal"
-                          aria-label={`${e.nome} ${mesAno(m)} %`}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot className="border-t-2 border-stone-700 bg-amber-100 font-bold">
-            <tr>
-              <td className="sticky left-0 bg-amber-100 px-2 py-1">Total do mês</td>
-              <td data-label="Orçado" className="px-2 text-right tabular-nums">{reais(orcadoTotal)}</td>
-              <td />
-              {totais.porMes.map((v, i) => <td key={i} data-label={mesAno(meses[i])} className="cel-meia whitespace-nowrap px-1 text-right tabular-nums">{v ? reais(v).replace("R$", "").trim() : ""}</td>)}
-            </tr>
-            <tr className="text-stone-600">
-              <td className="sticky left-0 bg-amber-100 px-2 py-1">Acumulado</td>
-              <td />
-              <td />
-              {totais.acumulado.map((v, i) => (
-                <td key={i} data-label={mesAno(meses[i])} className="cel-meia whitespace-nowrap px-1 text-right tabular-nums">{orcadoTotal ? `${((v / orcadoTotal) * 100).toFixed(1).replace(".", ",")}%` : ""}</td>
-              ))}
-            </tr>
-          </tfoot>
-        </table>
+      <dl className="hidden grid-cols-3 gap-x-6 text-[11px] print:grid">
+        <div><dt className="inline text-stone-500">Obra: </dt><dd className="inline font-medium">{obra}</dd></div>
+        <div><dt className="inline text-stone-500">Período: </dt><dd className="inline font-medium">{periodo} ({meses.length} meses)</dd></div>
+        <div className="text-right"><dt className="inline text-stone-500">Emitido em </dt><dd className="inline font-medium">{dataBr(hojeBr())}</dd></div>
+      </dl>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:grid-cols-4 print:[&_.kpi>p:nth-child(3)]:hidden">
+        <div className="kpi kpi-forte print:py-1">
+          <p>Orçado total</p>
+          <p>{reais(orcadoTotal)}</p>
+          <p className="text-xs">{etapas.length} etapas</p>
+        </div>
+        <div className="kpi border-l-stone-700 print:py-1">
+          <p>Período</p>
+          <p>{periodo}</p>
+          <p className="text-xs text-stone-500">{meses.length} meses</p>
+        </div>
+        <div className={`kpi print:py-1 ${fechadas === etapas.length ? "border-l-emerald-500" : "border-l-amber-500"}`}>
+          <p>Etapas fechadas em 100%</p>
+          <p>{fechadas} de {etapas.length}</p>
+          <p className={`text-xs ${fechadas === etapas.length ? "text-emerald-700" : "text-amber-700"}`}>{fechadas === etapas.length ? "Cronograma completo" : `${etapas.length - fechadas} a ajustar`}</p>
+        </div>
+        <div className="kpi border-l-[#257de0] print:py-1">
+          <p>Mês de maior desembolso</p>
+          <p>{maiorMes ? reais(maiorMes) : "—"}</p>
+          <p className="text-xs text-stone-500">{maiorMes ? `${mesAno(meses[pico])} · ${((maiorMes / (orcadoTotal || 1)) * 100).toFixed(1).replace(".", ",")}% do orçado` : "sem valores"}</p>
+        </div>
       </div>
-      <p className="text-xs text-stone-500">Digite o % do orçado de cada etapa em cada mês. Cada etapa deve fechar 100%. O dashboard usa este cronograma na curva previsto x realizado.</p>
+
+      <section className="cartao p-0 sm:p-0 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none print:!break-inside-auto print:rounded-none print:border-0">
+        <div className="cartao-cab !m-0 max-sm:rounded-xl print:hidden">
+          <h2>Cronograma físico-financeiro</h2>
+          <span className="flex items-center gap-3 text-xs font-normal text-stone-300">
+            <span className="flex items-center gap-1"><span className="inline-block h-3 w-5 rounded-sm" style={fundo(25)} /> % baixo</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-3 w-5 rounded-sm" style={fundo(100)} /> % alto</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-sky-400" /> mês atual</span>
+          </span>
+        </div>
+        <div className="overflow-x-auto print:overflow-visible">
+          <table
+            className="tabela-cartoes w-full table-fixed border-collapse text-xs print:!min-w-0 print:text-[8px]"
+            style={{ minWidth: 300 + meses.length * 50 }}
+          >
+            <colgroup>
+              <col className="w-[15.5rem] print:w-[13rem]" />
+              <col className="w-[3.75rem] print:w-[2.6rem]" />
+              {meses.map((m) => <col key={m} />)}
+            </colgroup>
+            <thead>
+              <tr className="bg-stone-700 text-white">
+                <th className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide print:py-1 print:text-[8px]">Etapa</th>
+                <th className="px-1 text-center text-[11px] font-semibold uppercase tracking-wide print:text-[8px]">Total</th>
+                {meses.map((m) => (
+                  <th key={m} className={`border-l border-stone-600 px-0.5 text-center text-[11px] font-semibold print:text-[8px] ${m === mesAtual ? "bg-sky-600" : ""}`}>
+                    {mesAno(m)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {etapas.map((e, i) => {
+                const soma = somas[i];
+                const ok = Math.abs(soma - 100) < 0.01;
+                return (
+                  <tr key={e.id} className="group border-t border-stone-200 even:bg-stone-50 hover:bg-amber-50/60">
+                    <td className="px-2 py-1 print:py-px">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-5 shrink-0 text-right text-[10px] font-semibold text-stone-400 tabular-nums">{i + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-stone-800 print:leading-none" title={e.nome}>{e.nome}</span>
+                          <span className="flex items-center gap-2 text-[10px] text-stone-500 tabular-nums print:text-[7px] print:leading-none">
+                            {reais(e.orcado)}
+                            {!ok && <button type="button" className="font-semibold text-amber-700 underline decoration-dotted hover:text-amber-900 print:hidden" onClick={() => repartir(e)}>repartir o que falta</button>}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Total %" className="px-1 text-center">
+                      <span className={`inline-block min-w-[2.8rem] rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums print:min-w-0 print:px-1 print:text-[8px] ${ok ? "bg-emerald-100 text-emerald-800" : soma > 100 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
+                        {String(Math.round(soma * 10) / 10).replace(".", ",")}%
+                      </span>
+                    </td>
+                    {meses.map((m) => {
+                      const k = chave(e.id, m);
+                      const v = pct(valores[k]);
+                      return (
+                        <td key={m} data-label={mesAno(m)} className={`cel-meia border-l border-stone-200 p-0 sm:bg-(--fundo) print:bg-(--fundo) ${m === mesAtual ? "border-x-sky-300" : ""}`} style={{ "--fundo": v > 0 ? cor(v) : "transparent" } as CSSProperties}>
+                          <input
+                            className={`w-full bg-transparent px-0.5 max-sm:rounded max-sm:border max-sm:border-stone-200 max-sm:bg-(--fundo) py-1.5 text-center tabular-nums outline-none placeholder:text-stone-300 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-amber-500 print:py-0 ${v ? "font-semibold text-stone-900" : "text-stone-500"}`}
+                            value={valores[k] ?? ""}
+                            placeholder="·"
+                            onChange={(ev) => muda(k, ev.target.value)}
+                            inputMode="decimal"
+                            aria-label={`${e.nome} ${mesAno(m)} %`}
+                            title={v ? `${e.nome} · ${mesAno(m)}: ${fmt(v)}% = ${reais((v / 100) * e.orcado)}` : undefined}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot className="border-t-2 border-stone-700 font-bold">
+              <tr className="bg-amber-100">
+                <td className="px-2 py-1.5 print:py-0.5">
+                  <span className="block">Previsto no mês</span>
+                  <span className="block text-[10px] font-normal text-stone-600 print:text-[7px]">{reais(orcadoTotal)} no total</span>
+                </td>
+                <td className="cel-vazia" />
+                {totais.porMes.map((v, i) => (
+                  <td key={i} data-label={mesAno(meses[i])} className="cel-meia border-l border-amber-200 px-0.5 py-1 text-center align-bottom tabular-nums print:py-0.5" title={v ? reais(v) : undefined}>
+                    <div className="mx-auto mb-0.5 flex h-7 w-3/5 items-end max-sm:hidden print:h-4">
+                      <div className={`w-full rounded-t-sm print:[print-color-adjust:exact] ${i === pico && v ? "bg-stone-800" : "bg-amber-500"}`} style={{ height: maiorMes ? `${Math.max(v ? 6 : 0, (v / maiorMes) * 100)}%` : 0 }} />
+                    </div>
+                    <span className="text-[11px] print:text-[7.5px]">{curto(v)}</span>
+                  </td>
+                ))}
+              </tr>
+              <tr className="bg-stone-800 text-white">
+                <td className="px-2 py-1.5 print:py-0.5">Acumulado</td>
+                <td className="cel-vazia" />
+                {totais.acumulado.map((v, i) => {
+                  const p = orcadoTotal ? (v / orcadoTotal) * 100 : 0;
+                  return (
+                    <td key={i} data-label={mesAno(meses[i])} className="cel-meia border-l border-stone-600 px-0.5 py-1 text-center tabular-nums print:py-0.5" title={reais(v)}>
+                      <span className="text-[11px] text-amber-300 print:text-[7.5px]">{p ? `${p.toFixed(1).replace(".", ",")}%` : ""}</span>
+                      <div className="mx-auto mt-0.5 h-1 w-4/5 overflow-hidden rounded-full bg-stone-600 max-sm:hidden">
+                        <div className="h-full bg-amber-400 print:[print-color-adjust:exact]" style={{ width: `${Math.min(100, p)}%` }} />
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+      <p className="text-xs text-stone-500 print:hidden">Digite o % do orçado de cada etapa em cada mês. Cada etapa deve fechar 100%. Passe o mouse numa célula para ver o valor em reais. O dashboard usa este cronograma na curva previsto x realizado. &quot;Gerar PDF&quot; abre a impressão em A4 deitado: escolha &quot;Salvar como PDF&quot;.</p>
     </div>
   );
 }

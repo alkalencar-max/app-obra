@@ -1,4 +1,6 @@
+import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { Assinatura } from "../compras/[cot]/pedido/folha";
 import { GradeCronograma } from "./grade";
 
 const mesDe = (d: string) => `${d.slice(0, 7)}-01`;
@@ -17,11 +19,12 @@ function intervalo(de: string, ate: string) {
 
 export default async function Cronograma({ params }: PageProps<"/obras/[id]/cronograma">) {
   const { id } = await params;
-  const { supabase } = await exigirEmpresa();
-  const [{ data: obra }, { data: etapas }, { data: linhas }] = await Promise.all([
-    supabase.from("obras").select("inicio_planejado, fim_planejado").eq("id", id).single(),
+  const { supabase, empresaId } = await exigirEmpresa();
+  const [{ data: obra }, { data: etapas }, { data: linhas }, logos] = await Promise.all([
+    supabase.from("obras").select("nome, endereco, inicio_planejado, fim_planejado").eq("id", id).single(),
     supabase.from("etapas").select("id, nome, valor_orcado").eq("obra_id", id).order("ordem").order("nome"),
     supabase.from("cronograma").select("etapa_id, mes, percentual").eq("obra_id", id).order("mes"),
+    carregarLogos(supabase, empresaId, id),
   ]);
 
   // Meses da grade: os do cronograma salvo; senão, o prazo da obra; senão, 12 meses a partir de agora.
@@ -35,11 +38,17 @@ export default async function Cronograma({ params }: PageProps<"/obras/[id]/cron
   if (!etapas?.length) return <p className="cartao text-sm text-stone-600">Cadastre ou importe o orçamento primeiro: o cronograma distribui o valor de cada etapa nos meses.</p>;
 
   return (
-    <GradeCronograma
-      obraId={id}
-      etapas={etapas.map((e) => ({ id: e.id, nome: e.nome, orcado: Number(e.valor_orcado) }))}
-      meses={meses}
-      valores={valores}
-    />
+    <div className="space-y-3 print:space-y-2">
+      <style>{"@media print { @page { size: A4 landscape; margin: 8mm; } }"}</style>
+      <CabecalhoLogos logos={logos} titulo="Cronograma físico-financeiro" />
+      <GradeCronograma
+        obraId={id}
+        obra={[obra?.nome, obra?.endereco].filter(Boolean).join(" · ")}
+        etapas={etapas.map((e) => ({ id: e.id, nome: e.nome, orcado: Number(e.valor_orcado) }))}
+        meses={meses}
+        valores={valores}
+      />
+      <Assinatura assinatura={logos.assinatura} className="hidden print:flex print:!pt-8" />
+    </div>
   );
 }
