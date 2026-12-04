@@ -44,20 +44,20 @@ export function CurvaS({ pontos }: { pontos: PontoCurva[] }) {
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full print:h-auto print:w-full" role="img" aria-label="Curva previsto x realizado acumulado">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e7e5e4" strokeWidth={1} />
-            <text x={L - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="#78716c">
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#dfe5eb" strokeWidth={1} />
+            <text x={L - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="#75879a">
               {reaisCurto(t)}
             </text>
           </g>
         ))}
         {pontos.map((pt, i) =>
           i % cadaN === 0 ? (
-            <text key={pt.mes} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="#78716c">
+            <text key={pt.mes} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="#75879a">
               {mesAno(pt.mes)}
             </text>
           ) : null,
         )}
-        {ativo != null && <line x1={x(ativo)} x2={x(ativo)} y1={T} y2={H - B} stroke="#a8a29e" strokeWidth={1} />}
+        {ativo != null && <line x1={x(ativo)} x2={x(ativo)} y1={T} y2={H - B} stroke="#a9b8c7" strokeWidth={1} />}
         <polyline points={linha(pontos.map((pt) => pt.previsto))} fill="none" stroke={COR.previsto} strokeWidth={2} strokeDasharray="6 4" strokeLinejoin="round" />
         <polyline points={linha(pontos.map((pt) => pt.realizado))} fill="none" stroke={COR.realizado} strokeWidth={2} strokeLinejoin="round" />
         {p && (

@@ -47,11 +47,11 @@ export default async function Contratos({ params, searchParams }: PageProps<"/ob
           <h2>Painel das medições</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Cartao rotulo="Total contratado" valor={reais(total)} tom="border-l-stone-400" />
-            <Cartao rotulo="Total medido (bruto)" valor={`${reais(soma("medido"))} · ${porcento(total ? soma("medido") / total : 0)}`} tom="border-l-[#257de0]" />
-            <Cartao rotulo="Saldo a medir" valor={reais(soma("saldo"))} tom="border-l-[#f47230]" />
+            <Cartao rotulo="Total medido (bruto)" valor={`${reais(soma("medido"))} · ${porcento(total ? soma("medido") / total : 0)}`} tom="border-l-[#12283f]" />
+            <Cartao rotulo="Saldo a medir" valor={reais(soma("saldo"))} tom="border-l-[#c9a96e]" />
             <Cartao rotulo="Líquido das medições" valor={reais(soma("liquido"))} tom="kpi-forte" />
-            <Cartao rotulo="Retenção técnica acumulada" valor={reais(soma("retencao"))} tom="border-l-[#f2a600]" />
-            <Cartao rotulo="Impostos retidos" valor={reais(soma("imposto"))} tom="border-l-[#f2a600]" />
+            <Cartao rotulo="Retenção técnica acumulada" valor={reais(soma("retencao"))} tom="border-l-[#86693a]" />
+            <Cartao rotulo="Impostos retidos" valor={reais(soma("imposto"))} tom="border-l-[#86693a]" />
             <Cartao rotulo="Contratos ativos" valor={String(ativos.length)} tom="border-l-stone-400" />
             <Cartao rotulo="Medições feitas" valor={String(lista.reduce((s, c) => s + c.nMedicoes, 0))} tom="border-l-stone-400" />
           </div>

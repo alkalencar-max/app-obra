@@ -51,16 +51,16 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
         <p className="text-sm text-stone-600">{contrato.objeto}{contrato.inicio ? ` · início ${dataBr(contrato.inicio)}` : ""}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Numero rotulo="Valor do contrato" valor={reais(totalContrato)} tom="border-l-stone-400" />
-          <Numero rotulo="Total medido (bruto)" valor={reais(medido)} tom="border-l-[#257de0]" />
-          <Numero rotulo="% executado" valor={totalContrato > 0 ? porcento(medido / totalContrato) : "—"} tom="border-l-[#257de0]" />
-          <Numero rotulo="Saldo a medir" valor={reais(painel.saldo)} tom="border-l-[#f47230]" />
-          <Numero rotulo={`Retenção técnica (${num(ret, 2)}%)`} valor={reais(painel.retencao)} tom="border-l-[#f2a600]" />
-          <Numero rotulo={`Impostos retidos (${num(Number(contrato.imposto_pct), 2)}%${Number(contrato.nf_pct ?? 100) < 100 ? ` sobre ${num(Number(contrato.nf_pct), 2)}% de NF` : ""})`} valor={reais(painel.imposto)} tom="border-l-[#f2a600]" />
+          <Numero rotulo="Total medido (bruto)" valor={reais(medido)} tom="border-l-[#12283f]" />
+          <Numero rotulo="% executado" valor={totalContrato > 0 ? porcento(medido / totalContrato) : "—"} tom="border-l-[#12283f]" />
+          <Numero rotulo="Saldo a medir" valor={reais(painel.saldo)} tom="border-l-[#c9a96e]" />
+          <Numero rotulo={`Retenção técnica (${num(ret, 2)}%)`} valor={reais(painel.retencao)} tom="border-l-[#86693a]" />
+          <Numero rotulo={`Impostos retidos (${num(Number(contrato.imposto_pct), 2)}%${Number(contrato.nf_pct ?? 100) < 100 ? ` sobre ${num(Number(contrato.nf_pct), 2)}% de NF` : ""})`} valor={reais(painel.imposto)} tom="border-l-[#86693a]" />
           <Numero rotulo="Outros descontos" valor={reais(painel.desconto)} tom="border-l-stone-400" />
           <Numero rotulo="Total líquido das medições" valor={reais(painel.liquido)} tom="kpi-forte" />
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100" title={`${porcento(painel.pct)} executado`}>
-          <div className="h-2 rounded-full bg-[#257de0]" style={{ width: `${Math.min(100, painel.pct * 100)}%` }} />
+          <div className="h-2 rounded-full bg-[#12283f]" style={{ width: `${Math.min(100, painel.pct * 100)}%` }} />
         </div>
         {(resumoMed.length > 1 || painel.previstoMes.length > 0) && (
           <div className="grid gap-4 lg:grid-cols-2">

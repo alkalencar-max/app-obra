@@ -13,8 +13,8 @@ const VISOES = [
 ] as const;
 type Visao = (typeof VISOES)[number]["valor"];
 
-const COR: Record<Classe, string> = { A: "bg-[#f47230]", B: "bg-[#f2a600]", C: "bg-[#257de0]" };
-const FUNDO: Record<Classe, string> = { A: "bg-orange-50", B: "bg-amber-50", C: "" };
+const COR: Record<Classe, string> = { A: "bg-[#12283f]", B: "bg-[#c9a96e]", C: "bg-[#5e7d9c]" };
+const FUNDO: Record<Classe, string> = { A: "bg-stone-100", B: "bg-amber-50", C: "" };
 const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
 export async function generateMetadata({ params }: PageProps<"/obras/[id]/curva-abc">) {
@@ -96,7 +96,7 @@ export default async function CurvaAbc({ params, searchParams }: PageProps<"/obr
             <p className="text-xs">{linhas.length} {visao === "etapa" ? "etapas" : "itens"} com valor</p>
           </div>
           {classes.map((c) => (
-            <div key={c.classe} className={`kpi print:py-1 ${c.classe === "A" ? "border-l-[#f47230]" : c.classe === "B" ? "border-l-[#f2a600]" : "border-l-[#257de0]"}`}>
+            <div key={c.classe} className={`kpi print:py-1 ${c.classe === "A" ? "border-l-[#12283f]" : c.classe === "B" ? "border-l-[#c9a96e]" : "border-l-[#5e7d9c]"}`}>
               <p>Classe {c.classe} · {c.qtd} {visao === "etapa" ? (c.qtd === 1 ? "etapa" : "etapas") : c.qtd === 1 ? "item" : "itens"} ({porcento(c.pctQtd)})</p>
               <p>{reais(c.valor)}</p>
               <p className="text-xs text-stone-500">{porcento(c.pct)} do custo</p>

@@ -45,7 +45,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
           <p>Orçamento total</p>
           <p>{reais(total)}</p>
         </div>
-        <div className="kpi border-l-[#257de0]">
+        <div className="kpi border-l-[#12283f]">
           <p>R$ / m²</p>
           <p>{area ? reais(total / area) : "informe a área"}</p>
         </div>

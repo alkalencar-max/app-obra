@@ -88,7 +88,7 @@ function Barra({ rotulo, valor, marca, azul }: { rotulo: string; valor: number |
       <div className="relative mt-0.5 h-2 rounded bg-stone-100">
         {valor != null && (
           <div
-            className={`h-2 rounded ${estouro ? "bg-red-500" : azul ? "bg-[#257de0]" : "bg-amber-500"}`}
+            className={`h-2 rounded ${estouro ? "bg-red-500" : azul ? "bg-[#12283f]" : "bg-amber-500"}`}
             style={{ width: `${Math.min(valor, 1) * 100}%` }}
           />
         )}

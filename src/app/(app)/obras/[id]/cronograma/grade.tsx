@@ -144,7 +144,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
           <p>{fechadas} de {etapas.length}</p>
           <p className={`text-xs ${fechadas === etapas.length ? "text-emerald-700" : "text-amber-700"}`}>{fechadas === etapas.length ? "Cronograma completo" : `${etapas.length - fechadas} a ajustar`}</p>
         </div>
-        <div className="kpi border-l-[#257de0] print:py-1">
+        <div className="kpi border-l-[#12283f] print:py-1">
           <p>Mês de maior desembolso</p>
           <p>{maiorMes ? reais(maiorMes) : "—"}</p>
           <p className="text-xs text-stone-500">{maiorMes ? `${mesAno(meses[pico])} · ${((maiorMes / (orcadoTotal || 1)) * 100).toFixed(1).replace(".", ",")}% do orçado` : "sem valores"}</p>
