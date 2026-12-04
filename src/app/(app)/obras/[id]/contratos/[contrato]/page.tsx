@@ -40,7 +40,11 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
 
   return (
     <div className="space-y-6">
-      <Link href={`/obras/${id}/contratos`} className="botao-mini-neutro">← Contratos</Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href={`/obras/${id}/contratos`} className="botao-mini-neutro">← Contratos</Link>
+        <span className="ml-auto" />
+        {meds.length > 0 && <Link href={`/obras/${id}/contratos/${contratoId}/relatorio`} className="botao-secundario">📄 Relatório de medição</Link>}
+      </div>
 
       <section className="cartao space-y-3">
         <h2>Contrato {String(contrato.numero).padStart(2, "0")} · {contrato.empreiteiro}</h2>
@@ -228,11 +232,14 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
         ) : (
           <p className="text-sm text-stone-600">Nenhuma medição ainda.{lista.length === 0 && " Cadastre os itens do contrato acima antes."}</p>
         )}
-        {lista.length > 0 && (
-          <form action={novaMedicao.bind(null, id, contratoId)} className="mt-3">
-            <button className="botao">+ Nova medição</button>
-          </form>
-        )}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {lista.length > 0 && (
+            <form action={novaMedicao.bind(null, id, contratoId)}>
+              <button className="botao">+ Nova medição</button>
+            </form>
+          )}
+          {meds.length > 0 && <Link href={`/obras/${id}/contratos/${contratoId}/relatorio`} className="botao-secundario">📄 Gerar relatório de medição</Link>}
+        </div>
       </section>
     </div>
   );

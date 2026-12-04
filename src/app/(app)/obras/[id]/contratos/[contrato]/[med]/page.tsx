@@ -46,6 +46,7 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <Link href={`/obras/${id}/contratos/${contratoId}`} className="botao-mini-neutro">← Contrato {String(contrato.numero).padStart(2, "0")}</Link>
         <span className="ml-auto" />
+        <Link href={`/obras/${id}/contratos/${contratoId}/relatorio`} className="botao-secundario">📄 Relatório do contrato</Link>
         <BotaoImprimir rotulo="Imprimir boletim / PDF" />
       </div>
 

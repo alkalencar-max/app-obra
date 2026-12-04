@@ -65,17 +65,18 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
 export function ColunasMedicao({ medicoes }: { medicoes: { nome: string; valor: number }[] }) {
   const max = Math.max(1, ...medicoes.map((m) => m.valor));
   const ultima = medicoes.length - 1;
+  // Valor em cima de cada coluna; com muitas medições, abrevia (ex.: 12,3 mil) para caber.
+  const curto = medicoes.length > 4;
+  const rotulo = (v: number) => (curto ? reaisCurto(v) : reais(v));
   return (
     <div className="mb-3">
-      <p className="mb-1 text-right text-xs text-stone-500">
-        Última: {medicoes[ultima]?.nome} · <span className="tabular-nums text-stone-800">{reais(medicoes[ultima]?.valor)}</span>
-      </p>
-      <div className="flex h-36 items-end gap-1 border-b border-stone-200">
+      <div className="flex h-40 items-end gap-1 border-b border-stone-200">
         {medicoes.map((m, i) => (
-          <div key={m.nome} className="flex h-full min-w-0 flex-1 items-end justify-center" title={`${m.nome}: ${reais(m.valor)}`}>
+          <div key={m.nome} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${m.nome}: ${reais(m.valor)}`}>
+            <span className={`mb-0.5 max-w-full truncate text-center text-[10px] leading-tight tabular-nums ${i === ultima ? "font-semibold text-stone-800" : "text-stone-600"}`}>{rotulo(m.valor)}</span>
             <div
               className="w-full max-w-10 rounded-t"
-              style={{ height: `${(Math.max(m.valor, 0) / max) * 100}%`, background: COR.realizado, opacity: i === ultima ? 1 : 0.7 }}
+              style={{ height: `max(0px, calc(${(Math.max(m.valor, 0) / max) * 100}% - 1rem))`, background: COR.realizado, opacity: i === ultima ? 1 : 0.7 }}
             />
           </div>
         ))}
