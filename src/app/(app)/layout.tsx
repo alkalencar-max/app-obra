@@ -17,22 +17,23 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
     <div className="min-h-screen">
       <header className="print:hidden border-b-4 border-amber-500 bg-stone-900 pt-[env(safe-area-inset-top)] text-stone-100">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-          <Link href="/" className="font-bold text-amber-400">
-            App Obra
+          <Link href="/" className="flex items-center" aria-label="App Obra · Alencar Martins Engenheiro Civil">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/marca/logo_horizontal_branco.svg" alt="Alencar Martins Engenheiro Civil" className="h-9 w-auto sm:h-10" />
           </Link>
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <Link href="/" className="hover:text-amber-300">Obras</Link>
-            <Link href="/painel" className="hover:text-amber-300">Painel geral</Link>
-            <Link href="/cadastros" className="hover:text-amber-300">Cadastros</Link>
-            {admin && <Link href="/importar" className="hover:text-amber-300">Importar planilha</Link>}
-            {admin && <Link href="/usuarios" className="hover:text-amber-300">Usuários</Link>}
+            <Link href="/" className="hover:text-amber-400">Obras</Link>
+            <Link href="/painel" className="hover:text-amber-400">Painel geral</Link>
+            <Link href="/cadastros" className="hover:text-amber-400">Cadastros</Link>
+            {admin && <Link href="/importar" className="hover:text-amber-400">Importar planilha</Link>}
+            {admin && <Link href="/usuarios" className="hover:text-amber-400">Usuários</Link>}
             {admin && (
-              <Link href="/aprovacoes" className="hover:text-amber-300">
+              <Link href="/aprovacoes" className="hover:text-amber-400">
                 Aprovações{pendentes > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{pendentes}</span>}
               </Link>
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-3 text-xs text-stone-400">
+          <div className="ml-auto flex items-center gap-3 text-xs text-stone-300">
             <span className="hidden sm:inline">{empresaNome} · {email}{admin ? "" : " · colaborador"}</span>
             <form action={sair}>
               <button className="rounded border border-stone-600 px-2 py-1 hover:bg-stone-800">Sair</button>

@@ -900,7 +900,7 @@ alter table public.contrato_medicao_itens alter column quantidade type numeric(1
 alter table public.contratos add column if not exists nf_pct numeric(5, 2) not null default 100 check (nf_pct >= 0 and nf_pct <= 100);
 
 -- ===== supabase/migrations/20261201000012_logos.sql =====
--- Logos que saem no topo dos impressos/PDF: a da empresa (ex.: Martins Engenharia) e a do cliente de cada obra.
+-- Logos que saem no topo dos impressos/PDF: a da empresa (ex.: Alencar Martins Engenheiro Civil) e a do cliente de cada obra.
 -- Guardadas como imagem reduzida (data URL) para não depender de bucket de arquivos.
 
 alter table public.empresas add column if not exists logo text;

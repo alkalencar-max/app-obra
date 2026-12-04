@@ -229,9 +229,9 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
 }
 
 const TONS = {
-  azul: "border-l-[#257de0]",
-  laranja: "border-l-[#f47230]",
-  verde: "border-l-[#00b894]",
+  azul: "border-l-[#12283f]",
+  laranja: "border-l-[#c9a96e]",
+  verde: "border-l-[#5e7d9c]",
   cinza: "border-l-stone-400",
   vermelho: "border-l-red-600",
 };

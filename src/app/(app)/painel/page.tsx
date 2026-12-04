@@ -101,14 +101,14 @@ export default async function PainelGeral({ searchParams }: PageProps<"/painel">
             tom="border-l-stone-400"
             cor={soma("orcado") - soma("pago") < 0 ? "text-red-600" : undefined}
           />
-          <Kpi rotulo="Avanço financeiro" valor={soma("orcado") ? porcento(soma("pago") / soma("orcado")) : "—"} tom="border-l-[#257de0]" />
-          <Kpi rotulo="A pagar" valor={reais(soma("aPagar"))} tom="border-l-[#f47230]" />
-          <Kpi rotulo="Saldo de caixa (app)" valor={reais(saldoCaixa)} tom="border-l-[#00b894]" cor={saldoCaixa < 0 ? "text-red-600" : undefined} />
-          <Kpi rotulo="R$/m² médio" valor={areaTotal ? reais(pagoComArea / areaTotal) : "—"} tom="border-l-[#00b894]" />
+          <Kpi rotulo="Avanço financeiro" valor={soma("orcado") ? porcento(soma("pago") / soma("orcado")) : "—"} tom="border-l-[#12283f]" />
+          <Kpi rotulo="A pagar" valor={reais(soma("aPagar"))} tom="border-l-[#c9a96e]" />
+          <Kpi rotulo="Saldo de caixa (app)" valor={reais(saldoCaixa)} tom="border-l-[#5e7d9c]" cor={saldoCaixa < 0 ? "text-red-600" : undefined} />
+          <Kpi rotulo="R$/m² médio" valor={areaTotal ? reais(pagoComArea / areaTotal) : "—"} tom="border-l-[#5e7d9c]" />
           <Kpi
             rotulo="Divergência da prova real"
             valor={divergentes.length ? `${reais(somaDivergencia)}` : "nenhuma ✓"}
-            tom={divergentes.length ? "border-l-red-600" : "border-l-[#00b894]"}
+            tom={divergentes.length ? "border-l-red-600" : "border-l-[#5e7d9c]"}
             cor={divergentes.length ? "text-red-600" : "text-emerald-700"}
             extra={divergentes.length ? `${divergentes.length} ${divergentes.length === 1 ? "obra" : "obras"} não batem` : undefined}
           />

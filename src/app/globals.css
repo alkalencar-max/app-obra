@@ -1,18 +1,53 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-archivo);
+}
+
+/* Identidade visual Alencar Martins Engenheiro Civil.
+   As escalas "stone" e "amber" do Tailwind foram trocadas pelas cores da marca, assim todas as telas e
+   impressos mudam juntos sem mexer na disposição:
+   stone = cinza-azulado da marca (900 = azul-marinho #12283F, 700 = #3B4B5C, 400 = #A9B8C7);
+   amber = champanhe da marca (500 = #C9A96E, 100 = creme #F3EFE8), usado só como detalhe.
+   Vermelho e verde de status (vencido, pago, estouro) continuam os do Tailwind. */
+@theme {
+  --color-marca: #12283f;
+  --color-marca-champanhe: #c9a96e;
+
+  --color-stone-50: #f6f8fa;
+  --color-stone-100: #edf1f5;
+  --color-stone-200: #dfe5eb;
+  --color-stone-300: #c9d2dc;
+  --color-stone-400: #a9b8c7;
+  --color-stone-500: #75879a;
+  --color-stone-600: #56687b;
+  --color-stone-700: #3b4b5c;
+  --color-stone-800: #22374e;
+  --color-stone-900: #12283f;
+  --color-stone-950: #0b1a2a;
+
+  --color-amber-50: #fbf8f2;
+  --color-amber-100: #f3efe8;
+  --color-amber-200: #ebdfc6;
+  --color-amber-300: #dfca9f;
+  --color-amber-400: #d4b985;
+  --color-amber-500: #c9a96e;
+  --color-amber-600: #ad8c50;
+  --color-amber-700: #86693a;
+  --color-amber-800: #67502c;
+  --color-amber-900: #4b3a21;
+  --color-amber-950: #2e2414;
 }
 
 @layer components {
   .campo {
-    @apply w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base outline-none sm:text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200;
+    @apply w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base outline-none sm:text-sm focus:border-stone-700 focus:ring-2 focus:ring-stone-300;
   }
   .rotulo {
     @apply mb-1 block text-xs font-medium text-stone-600;
   }
   .botao {
-    @apply inline-flex items-center justify-center rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-amber-400 disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-md bg-stone-900 px-4 py-2 text-sm font-semibold tracking-wide text-white hover:bg-stone-800 disabled:opacity-50;
   }
   .botao-secundario {
     @apply inline-flex items-center justify-center rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100;
@@ -36,11 +71,18 @@
   /* "Janela": faixa escura de título no topo do quadro. Vale para o h2 que abre um .cartao ou para .cartao-cab. */
   .cartao > h2:nth-child(1 of :not(input[type="hidden"])),
   .cartao-cab {
-    @apply -mx-3 -mt-3 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b-4 border-amber-500 bg-stone-800 px-3 py-2 font-semibold tracking-wide text-white sm:-mx-4 sm:-mt-4 sm:mb-4 sm:px-4;
+    @apply -mx-3 -mt-3 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b-4 border-amber-500 bg-stone-900 px-3 py-2 font-bold tracking-wide text-white sm:-mx-4 sm:-mt-4 sm:mb-4 sm:px-4;
   }
   /* Título de página (Obras, Cadastros...). */
   .titulo-pagina {
-    @apply border-l-[6px] border-amber-500 pl-3 text-2xl font-bold text-stone-900;
+    @apply border-l-[6px] border-amber-500 pl-3 text-2xl font-extrabold text-stone-900;
+    font-stretch: 112%;
+  }
+  /* Títulos com a letra larga e pesada da logo. */
+  .letra-marca {
+    font-stretch: 125%;
+    font-weight: 800;
+    letter-spacing: 0.01em;
   }
 
   /* Indicadores (números do topo): quadro branco com faixa colorida à esquerda. */

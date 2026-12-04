@@ -89,11 +89,11 @@ export default async function RelatorioContrato({ params }: PageProps<"/obras/[i
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:grid-cols-4">
           <Numero rotulo="Valor do contrato" valor={reais(painel.total)} tom="border-l-stone-400" />
-          <Numero rotulo="Total medido (bruto)" valor={reais(painel.medido)} tom="border-l-[#257de0]" />
-          <Numero rotulo="% executado" valor={porcento(painel.pct)} tom="border-l-[#257de0]" />
-          <Numero rotulo="Saldo a medir" valor={reais(painel.saldo)} tom="border-l-[#f47230]" />
-          <Numero rotulo={`Retenção técnica (${num(ret)}%)`} valor={reais(painel.retencao)} tom="border-l-[#f2a600]" />
-          <Numero rotulo={`Impostos retidos (${num(imp)}%${nf < 100 ? ` sobre ${num(nf)}% de NF` : ""})`} valor={reais(painel.imposto)} tom="border-l-[#f2a600]" />
+          <Numero rotulo="Total medido (bruto)" valor={reais(painel.medido)} tom="border-l-[#12283f]" />
+          <Numero rotulo="% executado" valor={porcento(painel.pct)} tom="border-l-[#12283f]" />
+          <Numero rotulo="Saldo a medir" valor={reais(painel.saldo)} tom="border-l-[#c9a96e]" />
+          <Numero rotulo={`Retenção técnica (${num(ret)}%)`} valor={reais(painel.retencao)} tom="border-l-[#86693a]" />
+          <Numero rotulo={`Impostos retidos (${num(imp)}%${nf < 100 ? ` sobre ${num(nf)}% de NF` : ""})`} valor={reais(painel.imposto)} tom="border-l-[#86693a]" />
           <Numero rotulo="Outros descontos" valor={reais(painel.desconto)} tom="border-l-stone-400" />
           <Numero rotulo="Total líquido das medições" valor={reais(painel.liquido)} tom="kpi-forte" />
         </div>

@@ -1,7 +1,7 @@
 import { porcento, reais } from "@/lib/formato";
 
-// Cores dos gráficos: azul = realizado, laranja = previsto, cinza = orçado, vermelho só para estouro.
-export const COR = { realizado: "#257de0", previsto: "#f47230", orcado: "#e7e5e4", estouro: "#dc2626" };
+// Cores dos gráficos (marca): azul-marinho = realizado, champanhe = previsto, cinza-azulado = orçado, vermelho só para estouro.
+export const COR = { realizado: "#12283f", previsto: "#c9a96e", orcado: "#dfe5eb", estouro: "#dc2626" };
 
 const compacto = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 export const reaisCurto = (v: number) => `R$ ${compacto.format(v)}`;
@@ -99,9 +99,9 @@ export function BarraInline({ valor, max }: { valor: number; max: number }) {
   );
 }
 
-// Paleta categórica (validada para daltonismo); "Outros" em cinza.
-const FATIAS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
-const COR_OUTROS = "#a8a29e";
+// Paleta categórica nas cores da marca (azul-marinho, champanhe e tons de apoio); "Outros" em cinza-azulado claro.
+const FATIAS = ["#12283f", "#c9a96e", "#5e7d9c", "#86693a", "#a9b8c7", "#e3d3b0"];
+const COR_OUTROS = "#dfe5eb";
 
 // Pizza (rosca) da divisão de um total. Até 6 fatias; o resto vira "Outros".
 export function Pizza({ linhas }: { linhas: { nome: string; valor: number }[] }) {

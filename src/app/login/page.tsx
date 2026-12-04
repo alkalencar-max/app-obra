@@ -10,8 +10,10 @@ export default function Login() {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <form action={acao} className="cartao w-full max-w-sm space-y-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/marca/logo_horizontal_azul.svg" alt="Alencar Martins Engenheiro Civil" className="mx-auto h-14 w-auto" />
         <div>
-          <h1 className="text-xl font-bold">App Obra</h1>
+          <h1 className="letra-marca text-xl text-stone-900">App Obra</h1>
           <p className="text-sm text-stone-500">{modo === "entrar" ? "Entre na sua conta" : modo === "criar" ? "Crie a sua conta" : "Informe o seu e-mail para receber o link de nova senha"}</p>
         </div>
         <div>
