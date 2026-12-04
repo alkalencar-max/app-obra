@@ -19,7 +19,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
           <Link href="/" className="flex items-center" aria-label="App Obra · Alencar Martins Engenheiro Civil">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/marca/logo_horizontal_branco.svg" alt="Alencar Martins Engenheiro Civil" className="h-9 w-auto sm:h-10" />
+            <img src="/marca/logo_horizontal_branco.svg" alt="Alencar Martins Engenheiro Civil" className="h-10 w-auto sm:h-12" />
           </Link>
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <Link href="/" className="hover:text-amber-400">Obras</Link>
