@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ListaOrdenavel } from "@/components/lista-ordenavel";
 import { porcento, reais } from "@/lib/formato";
 
 // Cores dos gráficos (marca): azul-marinho = realizado, champanhe = previsto, cinza-azulado = orçado, vermelho só para estouro.
@@ -22,14 +24,14 @@ export function Legenda({ itens }: { itens: { cor: string; nome: string; traceja
   );
 }
 
-type Etapa = { nome: string; orcado: number; pago: number };
+type Etapa = { nome: string; orcado: number; pago: number; href?: string };
 
 // Orçado (trilho cinza) x realizado (barra azul) por etapa; o que passa do orçado aparece em vermelho.
 export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
   const max = Math.max(1, ...etapas.map((e) => Math.max(e.orcado, e.pago)));
   const pct = (v: number) => `${(v / max) * 100}%`;
   return (
-    <div className="space-y-2.5">
+    <ListaOrdenavel className="gap-2.5">
       {etapas.map((e) => {
         const dentro = Math.min(e.pago, e.orcado || e.pago);
         const estouro = e.orcado ? Math.max(0, e.pago - e.orcado) : 0;
@@ -37,10 +39,15 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
         return (
           <div
             key={e.nome}
+            data-valor={e.pago}
             className="grid grid-cols-[1fr_4.5rem] items-center gap-x-2 gap-y-1 text-xs sm:grid-cols-[minmax(0,14rem)_1fr_5.5rem]"
             title={`${e.nome}\nOrçado: ${reais(e.orcado)}\nRealizado: ${reais(e.pago)}\nSaldo: ${reais(e.orcado - e.pago)}`}
           >
-            <span className="col-span-2 truncate text-stone-700 sm:col-span-1">{e.nome}</span>
+            {e.href ? (
+              <Link href={e.href} className="link-detalhe col-span-2 truncate sm:col-span-1">{e.nome}</Link>
+            ) : (
+              <span className="col-span-2 truncate text-stone-700 sm:col-span-1">{e.nome}</span>
+            )}
             <div className="relative h-4">
               <div className="absolute inset-y-0 left-0 rounded" style={{ width: pct(e.orcado), background: COR.orcado }} />
               <div className="absolute inset-y-1 left-0 rounded" style={{ width: pct(dentro), background: COR.realizado }} />
@@ -57,7 +64,7 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
           </div>
         );
       })}
-    </div>
+    </ListaOrdenavel>
   );
 }
 

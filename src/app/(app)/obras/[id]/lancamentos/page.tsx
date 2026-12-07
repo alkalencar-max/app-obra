@@ -38,6 +38,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
     de: dataIso(texto(sp.de)),
     ate: dataIso(texto(sp.ate)),
     forn: texto(sp.forn),
+    etapa: texto(sp.etapa),
     aprop: texto(sp.aprop),
     grupo: texto(sp.grupo),
     sit: texto(sp.sit),
@@ -45,21 +46,24 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
     vmax: texto(sp.vmax),
   };
   const filtrando = Object.values(f).some(Boolean);
+  // Ordem da lista: mais recentes (padrão), maior valor ou menor valor. Não conta como filtro.
+  const ordem = texto(sp.ordem);
   const { supabase, empresaId, admin } = await exigirEmpresa();
   await garantirApropriacoes(supabase, empresaId, id);
 
-  const [{ data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: medicoes }] = await Promise.all([
-    supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
+  const [{ data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: medicoes }, { data: etapas }] = await Promise.all([
+    supabase.from("apropriacoes").select("id, nome, etapa_id").eq("obra_id", id).order("nome"),
     supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
     supabase.from("fornecedores").select("id, nome").order("nome"),
     supabase.from("medicoes").select("id, numero").eq("obra_id", id).order("numero"),
+    supabase.from("etapas").select("id, nome").eq("obra_id", id).order("ordem"),
   ]);
 
   let consulta = supabase
     .from("lancamentos")
     .select("id, data, valor, descricao, obs, status, comprovante_path, fornecedores(nome), apropriacoes(nome), grupos(nome), medicoes(numero)")
     .eq("obra_id", id)
-    .order("data", { ascending: false })
+    .order(ordem === "maior" || ordem === "menor" ? "valor" : "data", { ascending: ordem === "menor" })
     .order("created_at", { ascending: false })
     .limit(1000);
   const medicaoFiltro = medicoes?.find((m) => String(m.numero) === f.bm);
@@ -75,6 +79,12 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
   if (f.forn === "sem") consulta = consulta.is("fornecedor_id", null);
   else if (fornecedores?.some((x) => x.id === f.forn)) consulta = consulta.eq("fornecedor_id", f.forn);
   if (apropriacoes?.some((x) => x.id === f.aprop)) consulta = consulta.eq("apropriacao_id", f.aprop);
+  // Etapa: lançamentos de todas as apropriações dela ("sem" = apropriações ainda sem etapa).
+  const etapaFiltro = f.etapa === "sem" ? { id: "sem", nome: "SEM ETAPA" } : etapas?.find((x) => x.id === f.etapa);
+  if (etapaFiltro) {
+    const daEtapa = (apropriacoes ?? []).filter((a) => (f.etapa === "sem" ? !a.etapa_id : a.etapa_id === f.etapa)).map((a) => a.id as string);
+    consulta = consulta.in("apropriacao_id", daEtapa.length ? daEtapa : ["00000000-0000-0000-0000-000000000000"]);
+  }
   if (f.grupo === "sem") consulta = consulta.is("grupo_id", null);
   else if (grupos?.some((x) => x.id === f.grupo)) consulta = consulta.eq("grupo_id", f.grupo);
   if (f.sit === "pago" || f.sit === "a_pagar") consulta = consulta.eq("status", f.sit);
@@ -87,6 +97,10 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
   const totalAPagar = linhas.filter((l) => l.status === "a_pagar").reduce((s, l) => s + Number(l.valor), 0);
   const ultimoBm = medicoes?.at(-1)?.numero ?? 1;
+  // Com etapa ou grupo escolhido, um resumo de quanto foi em cada apropriação.
+  const grupoFiltro = f.grupo === "sem" ? { nome: "SEM GRUPO" } : grupos?.find((x) => x.id === f.grupo);
+  const porApropriacao = [...linhas.reduce((m, l) => m.set(l.apropriacoes?.nome ?? "Sem apropriação", (m.get(l.apropriacoes?.nome ?? "Sem apropriação") ?? 0) + Number(l.valor)), new Map<string, number>())]
+    .sort((a, b) => b[1] - a[1]);
 
   // Links temporários (1 h) para abrir os comprovantes guardados.
   const caminhos = linhas.map((l) => l.comprovante_path).filter((c): c is string => !!c);
@@ -177,6 +191,14 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             </select>
           </div>
           <div className="col-span-2">
+            <label className="rotulo" htmlFor="etapa">Etapa</label>
+            <select id="etapa" name="etapa" defaultValue={f.etapa} className="campo">
+              <option value="">Todas</option>
+              {(etapas ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              <option value="sem">Sem etapa</option>
+            </select>
+          </div>
+          <div className="col-span-2">
             <label className="rotulo" htmlFor="aprop">Apropriação</label>
             <select id="aprop" name="aprop" defaultValue={f.aprop} className="campo">
               <option value="">Todas</option>
@@ -201,6 +223,14 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
               <input id="vmax" name="vmax" inputMode="decimal" defaultValue={f.vmax} className="campo px-2" placeholder="0,00" />
             </div>
           </div>
+          <div>
+            <label className="rotulo" htmlFor="ordem">Ordenar</label>
+            <select id="ordem" name="ordem" defaultValue={ordem} className="campo">
+              <option value="">Mais recentes</option>
+              <option value="maior">Maior valor</option>
+              <option value="menor">Menor valor</option>
+            </select>
+          </div>
           <div className="col-span-2 flex flex-wrap items-end gap-2 sm:col-span-4 lg:col-span-6">
             <button className="botao">Filtrar</button>
             {filtrando && <Link href={`/obras/${id}/lancamentos`} className="botao-secundario">Limpar filtros</Link>}
@@ -214,6 +244,21 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             </p>
           </div>
         </form>
+        {(etapaFiltro || grupoFiltro) && porApropriacao.length > 0 && (
+          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
+            <p className="mb-1.5 font-semibold">
+              {[etapaFiltro && `Etapa ${etapaFiltro.nome}`, grupoFiltro && `Grupo ${grupoFiltro.nome}`].filter(Boolean).join(" · ")}: {reais(total)} por apropriação
+            </p>
+            <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+              {porApropriacao.map(([nome, valor]) => (
+                <li key={nome} className="flex justify-between gap-3 border-b border-amber-100">
+                  <span className="truncate">{nome}</span>
+                  <span className="tabular-nums">{reais(valor)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {/* No celular e tablet em pé: um cartão por lançamento. No computador e no papel, a tabela, que cabe na largura sem rolar para o lado. */}
         <ul className="divide-y divide-stone-200 border-y border-stone-200 md:hidden print:hidden">
           {linhas.map((l) => (

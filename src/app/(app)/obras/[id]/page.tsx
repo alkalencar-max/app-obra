@@ -15,16 +15,17 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   const { mes: mesParam } = await searchParams;
   const { supabase, papel, empresaId } = await exigirEmpresa();
 
-  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, logos, caixa] =
+  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, { data: listaGrupos }, logos, caixa] =
     await Promise.all([
       supabase.from("obras").select("nome, endereco, area_m2").eq("id", id).single(),
       supabase.from("v_etapa_resumo").select("etapa_id, nome, ordem, orcado, pago, a_pagar").eq("obra_id", id).order("ordem"),
       supabase.from("v_grupo_resumo").select("grupo, pago").eq("obra_id", id).order("pago", { ascending: false }),
       supabase.from("v_medicao_resumo").select("numero, pago").eq("obra_id", id).order("numero"),
       supabase.from("v_cronograma_mensal").select("mes, previsto").eq("obra_id", id).order("mes"),
-      supabase.from("v_apropriacao_resumo").select("nome, pago").eq("obra_id", id).gt("pago", 0).order("pago", { ascending: false }),
+      supabase.from("v_apropriacao_resumo").select("apropriacao_id, nome, pago").eq("obra_id", id).gt("pago", 0).order("pago", { ascending: false }),
       supabase.from("v_realizado_mensal").select("mes, pago").eq("obra_id", id).order("mes"),
       supabase.from("v_etapa_pedido").select("etapa_id, pedido").eq("obra_id", id),
+      supabase.from("grupos").select("id, nome"),
       carregarLogos(supabase, empresaId, id),
       carregarCaixa(supabase, id),
     ]);
@@ -46,13 +47,18 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
     (cronograma ?? []).map((c) => ({ mes: c.mes as string, valor: Number(c.previsto) })),
     (realizadoMensal ?? []).map((r) => ({ mes: r.mes as string, valor: Number(r.pago) })),
   );
-  const listaEtapas = (etapas ?? []).map((e) => ({ nome: e.nome as string, orcado: Number(e.orcado), pago: Number(e.pago) }));
+  // Clicar numa etapa, grupo ou apropriação abre os lançamentos pagos dela.
+  const lanc = `/obras/${id}/lancamentos?sit=pago`;
+  const linkEtapa = (etapaId: string | null) => `${lanc}&etapa=${etapaId ?? "sem"}`;
+  const idGrupo = new Map((listaGrupos ?? []).map((g) => [g.nome as string, g.id as string]));
+  const linkGrupo = (nome: string) => `${lanc}&grupo=${idGrupo.get(nome) ?? "sem"}`;
+  const listaEtapas = (etapas ?? []).map((e) => ({ nome: e.nome as string, orcado: Number(e.orcado), pago: Number(e.pago), href: linkEtapa(e.etapa_id) }));
 
   const pedidoDe = (etapaId: string | null) => Number(pedidosEtapa?.find((x) => x.etapa_id === etapaId)?.pedido ?? 0);
   const totalPedido = (pedidosEtapa ?? []).reduce((s, x) => s + Number(x.pedido), 0);
 
-  const linhasGrupo = (grupos ?? []).map((g) => ({ nome: g.grupo as string, valor: Number(g.pago) }));
-  const linhasApropriacao = (apropriacoes ?? []).map((a) => ({ nome: a.nome as string, valor: Number(a.pago) }));
+  const linhasGrupo = (grupos ?? []).map((g) => ({ nome: g.grupo as string, valor: Number(g.pago), href: linkGrupo(g.grupo as string) }));
+  const linhasApropriacao = (apropriacoes ?? []).map((a) => ({ nome: a.nome as string, valor: Number(a.pago), href: `${lanc}&aprop=${a.apropriacao_id}` }));
 
   // Link temporário (1 h) para o print do último saldo do banco informado.
   const printUltimo = caixa.saldos[0]?.print_path;
@@ -83,7 +89,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
               const consumo = o ? p / o : p ? 1 : 0;
               return (
                 <tr key={e.etapa_id ?? "sem-etapa"}>
-                  <td>{e.nome}</td>
+                  <td><Link href={linkEtapa(e.etapa_id)} className="link-detalhe">{e.nome}</Link></td>
                   <td data-label="Orçado" className="text-right tabular-nums">{reais(o)}</td>
                   <td data-label="Pedido" className="text-right tabular-nums text-stone-600">{reais(pedidoDe(e.etapa_id))}</td>
                   <td data-label="Realizado" className="text-right tabular-nums">{reais(p)}</td>
@@ -196,6 +202,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
           />
         </div>
         <BarrasEtapas etapas={listaEtapas} />
+        <p className="text-xs text-stone-500 print:hidden">Clique numa etapa para ver os lançamentos apropriados nela.</p>
         <details className="overflow-x-auto print:hidden">
           <summary className="cursor-pointer text-sm text-stone-600">Ver tabela</summary>
           {tabelaEtapas}
@@ -259,7 +266,7 @@ function Resumo({
 }: {
   titulo: string;
   comTotal?: boolean;
-  linhas: { nome: string; valor: number }[];
+  linhas: { nome: string; valor: number; href?: string }[];
   total: number;
   area: number;
   children?: React.ReactNode;
@@ -283,7 +290,7 @@ function Resumo({
         <tbody>
           {linhas.map((l) => (
             <tr key={l.nome}>
-              <td>{l.nome}</td>
+              <td>{l.href ? <Link href={l.href} className="link-detalhe">{l.nome}</Link> : l.nome}</td>
               <td data-label="R$" className="text-right tabular-nums">{reais(l.valor)}</td>
               <td data-label="R$/m²" className="text-right tabular-nums">{area ? reais(l.valor / area) : ""}</td>
               <td data-label="%" className="text-right tabular-nums">{total ? porcento(l.valor / total) : ""}</td>

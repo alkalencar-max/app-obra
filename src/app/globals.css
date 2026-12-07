@@ -65,6 +65,10 @@
   .botao-mini-neutro {
     @apply inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 shadow-sm hover:bg-stone-100 active:translate-y-px disabled:opacity-50;
   }
+  /* Nome clicável nos quadros do dashboard (etapa, grupo, apropriação): abre os lançamentos dele. No papel, texto normal. */
+  .link-detalhe {
+    @apply text-stone-800 underline decoration-amber-500/60 decoration-dotted underline-offset-2 hover:text-amber-700 hover:decoration-solid print:no-underline;
+  }
   .cartao {
     @apply rounded-xl border border-stone-300 bg-white p-3 shadow-md shadow-stone-300/40 sm:p-4;
   }
@@ -118,6 +122,22 @@
   }
   .tabela td {
     @apply border border-stone-200 px-2 py-1.5;
+  }
+  /* Clicar no título da coluna ordena a tabela (ver ordenar-tabelas.tsx). */
+  .tabela > thead > tr > th:not(:empty) {
+    @apply cursor-pointer select-none hover:bg-stone-600;
+  }
+  .tabela > thead > tr > th[aria-sort="descending"]::after {
+    content: " ▼";
+  }
+  .tabela > thead > tr > th[aria-sort="ascending"]::after {
+    content: " ▲";
+  }
+  .ordenar-celular {
+    @apply mb-2 hidden items-center gap-2 text-xs text-stone-600 print:hidden;
+  }
+  .ordenar-celular select {
+    @apply rounded-md border border-stone-300 bg-white px-2 py-1 text-xs;
   }
   .tabela > tbody > tr:nth-child(even) {
     @apply bg-stone-50;
@@ -221,6 +241,9 @@ html {
   }
   .tabela-cartoes {
     border: 0;
+  }
+  .ordenar-celular {
+    display: flex;
   }
   .tabela-cartoes > thead {
     display: none;
