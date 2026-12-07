@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { sair } from "@/app/login/acoes";
 import { exigirEmpresa } from "@/lib/sessao";
+import { OrdenarTabelas } from "@/components/ordenar-tabelas";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const { supabase, empresaNome, email, admin } = await exigirEmpresa();
@@ -15,6 +16,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   }
   return (
     <div className="min-h-screen">
+      <OrdenarTabelas />
       <header className="print:hidden border-b-4 border-amber-500 bg-stone-900 pt-[env(safe-area-inset-top)] text-stone-100">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
           <Link href="/" className="flex items-center" aria-label="App Obra · Alencar Martins Engenheiro Civil">
