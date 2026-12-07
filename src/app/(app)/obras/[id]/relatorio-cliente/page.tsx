@@ -6,6 +6,7 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { Assinatura } from "../compras/[cot]/pedido/folha";
 import { Observacoes } from "./observacoes";
+import { BarrasEtapas, COR, Legenda, Pizza } from "../graficos";
 
 export async function generateMetadata({ params }: PageProps<"/obras/[id]/relatorio-cliente">) {
   const { id } = await params;
@@ -31,9 +32,10 @@ export default async function RelatorioCliente({ params, searchParams }: PagePro
   const { supabase, empresaId } = await exigirEmpresa();
   const hoje = hojeBr();
 
-  const [{ data: obra }, { data: etapas }, { data: mensal }, { data: cronoMensal }, { data: crono }, { data: aPagarLista }, logos] = await Promise.all([
+  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: mensal }, { data: cronoMensal }, { data: crono }, { data: aPagarLista }, logos] = await Promise.all([
     supabase.from("obras").select("nome, endereco, cliente, area_m2, inicio_planejado, fim_planejado, fim_atualizado").eq("id", id).maybeSingle(),
     supabase.from("v_etapa_resumo").select("etapa_id, nome, ordem, orcado, pago, a_pagar").eq("obra_id", id).order("ordem"),
+    supabase.from("v_grupo_resumo").select("grupo, pago").eq("obra_id", id).order("pago", { ascending: false }),
     supabase.from("v_realizado_mensal").select("mes, pago").eq("obra_id", id).order("mes"),
     supabase.from("v_cronograma_mensal").select("mes, previsto").eq("obra_id", id).order("mes"),
     supabase.from("cronograma").select("etapa_id, mes, percentual").eq("obra_id", id).gt("percentual", 0),
@@ -105,6 +107,10 @@ export default async function RelatorioCliente({ params, searchParams }: PagePro
     if (e.orcado && usado > e.orcado * 1.0001) return { nome: "Acima do orçado", cor: "bg-red-100 text-red-700" };
     return { nome: "Em andamento", cor: "bg-amber-100 text-amber-800" };
   };
+
+  // Custos por grupo (material, mão de obra...) e por etapa, como no dashboard.
+  const linhasGrupo = (grupos ?? []).map((g) => ({ nome: g.grupo as string, valor: Number(g.pago) })).filter((g) => g.valor);
+  const etapasComValor = linhas.filter((e) => e.orcado || e.pago);
 
   const principais = (gastosMes ?? []).slice(0, 8);
   const termino = obra?.fim_atualizado || obra?.fim_planejado;
@@ -198,6 +204,61 @@ export default async function RelatorioCliente({ params, searchParams }: PagePro
           ))}
         </div>
       </section>
+
+      {etapasComValor.length > 0 && (
+        <section className="cartao print:break-inside-avoid">
+          <h2>Custos por etapa: orçado x investido</h2>
+          <div className="mb-3 print:mb-2 print:[&_*]:[print-color-adjust:exact]">
+            <Legenda
+              itens={[
+                { cor: COR.orcado, nome: "Orçado" },
+                { cor: COR.realizado, nome: "Investido" },
+                { cor: COR.estouro, nome: "Acima do orçado" },
+              ]}
+            />
+          </div>
+          <div className="print:[&_*]:[print-color-adjust:exact]">
+            <BarrasEtapas etapas={etapasComValor} />
+          </div>
+        </section>
+      )}
+
+      {linhasGrupo.length > 0 && (
+        <section className="cartao overflow-x-auto print:break-inside-avoid">
+          <h2>Custos por grupo</h2>
+          <div className="grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] print:[&_*]:[print-color-adjust:exact]">
+            <Pizza linhas={linhasGrupo} />
+            <table className="tabela tabela-cartoes text-sm print:text-[10px] print:[&_td]:py-0.5">
+              <thead>
+                <tr>
+                  <th>Grupo</th>
+                  <th className="text-right">Investido</th>
+                  <th className="text-right">R$/m²</th>
+                  <th className="text-right">%</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhasGrupo.map((g) => (
+                  <tr key={g.nome}>
+                    <td className="font-medium">{g.nome}</td>
+                    <td data-label="Investido" className="text-right tabular-nums">{reais(g.valor)}</td>
+                    <td data-label="R$/m²" className="text-right tabular-nums">{area ? reais(g.valor / area) : "—"}</td>
+                    <td data-label="%" className="text-right tabular-nums">{pago ? porcento(g.valor / pago) : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td data-label="Investido" className="text-right tabular-nums">{reais(pago)}</td>
+                  <td data-label="R$/m²" className="text-right tabular-nums">{area ? reais(pago / area) : "—"}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="cartao overflow-x-auto print:overflow-visible print:break-inside-auto">
         <h2>Situação por etapa</h2>
