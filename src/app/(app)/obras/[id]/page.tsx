@@ -72,7 +72,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   const lancSemMedicao = pago - somaMedicoes;
 
   const tabelaEtapas = (
-        <table className="tabela tabela-cartoes mt-2 print:text-xs">
+        <table className="tabela tabela-cartoes mt-2 print:mt-1 print:text-[9px] print:leading-tight print:[&_td]:py-px print:[&_th]:py-1">
           <thead>
             <tr>
               <th>Etapa</th>
@@ -190,7 +190,8 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
         </section>
       )}
 
-      <section className="cartao space-y-3 print:break-inside-auto">
+      {/* No papel: quadro inteiro numa página só (começa em página nova e não quebra). */}
+      <section className="cartao space-y-3 print:break-before-page print:break-inside-avoid print:space-y-1.5">
         <div className="cartao-cab">
           <h2>Orçado x realizado por etapa</h2>
           <Legenda
@@ -218,7 +219,8 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
         <Resumo titulo="Gasto por apropriação" linhas={linhasApropriacao} total={pago} area={area}>
           <Pizza linhas={linhasApropriacao} />
         </Resumo>
-        <Resumo titulo="Valor por medição mensal" comTotal linhas={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} total={pago} area={area}>
+        {/* Valor por medição só na tela; não sai no impresso. */}
+        <Resumo className="print:hidden" titulo="Valor por medição mensal" comTotal linhas={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} total={pago} area={area}>
           {(medicoes ?? []).length > 1 && <ColunasMedicao medicoes={(medicoes ?? []).map((m) => ({ nome: bm(m.numero), valor: Number(m.pago) }))} />}
         </Resumo>
         {/* Conferência interna: só para o administrador e nunca sai no PDF. */}
@@ -263,7 +265,9 @@ function Resumo({
   area,
   comTotal,
   children,
+  className,
 }: {
+  className?: string;
   titulo: string;
   comTotal?: boolean;
   linhas: { nome: string; valor: number; href?: string }[];
@@ -274,7 +278,7 @@ function Resumo({
   const max = Math.max(0, ...linhas.map((l) => l.valor));
   const soma = linhas.reduce((s, l) => s + l.valor, 0);
   return (
-    <section className="cartao overflow-x-auto">
+    <section className={`cartao overflow-x-auto ${className ?? ""}`}>
       <h2>{titulo}</h2>
       {children}
       <table className="tabela tabela-cartoes print:text-[10px]">
