@@ -15,7 +15,7 @@ export function Legenda({ itens }: { itens: { cor: string; nome: string; traceja
         <span key={i.nome} className="flex items-center gap-1.5">
           <span
             className="inline-block h-2.5 w-3 rounded-sm"
-            style={i.tracejado ? { borderTop: `2px dashed ${i.cor}`, height: 0 } : { background: i.cor }}
+            style={i.tracejado ? { borderTop: `2px dashed ${i.cor}`, height: 0 } : { background: i.cor, boxShadow: "0 0 0 1px rgb(255 255 255 / 0.7)" }}
           />
           {i.nome}
         </span>
@@ -31,7 +31,7 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
   const max = Math.max(1, ...etapas.map((e) => Math.max(e.orcado, e.pago)));
   const pct = (v: number) => `${(v / max) * 100}%`;
   return (
-    <ListaOrdenavel className="gap-2.5">
+    <ListaOrdenavel className="gap-2.5 print:gap-0.5">
       {etapas.map((e) => {
         const dentro = Math.min(e.pago, e.orcado || e.pago);
         const estouro = e.orcado ? Math.max(0, e.pago - e.orcado) : 0;
@@ -40,7 +40,7 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
           <div
             key={e.nome}
             data-valor={e.pago}
-            className="grid grid-cols-[1fr_4.5rem] items-center gap-x-2 gap-y-1 text-xs sm:grid-cols-[minmax(0,14rem)_1fr_5.5rem]"
+            className="grid grid-cols-[1fr_4.5rem] items-center gap-x-2 gap-y-1 text-xs sm:grid-cols-[minmax(0,14rem)_1fr_5.5rem] print:text-[9px] print:leading-tight"
             title={`${e.nome}\nOrçado: ${reais(e.orcado)}\nRealizado: ${reais(e.pago)}\nSaldo: ${reais(e.orcado - e.pago)}`}
           >
             {e.href ? (
@@ -48,12 +48,12 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
             ) : (
               <span className="col-span-2 truncate text-stone-700 sm:col-span-1">{e.nome}</span>
             )}
-            <div className="relative h-4">
+            <div className="relative h-4 print:h-2.5">
               <div className="absolute inset-y-0 left-0 rounded" style={{ width: pct(e.orcado), background: COR.orcado }} />
-              <div className="absolute inset-y-1 left-0 rounded" style={{ width: pct(dentro), background: COR.realizado }} />
+              <div className="absolute inset-y-1 left-0 rounded print:inset-y-0.5" style={{ width: pct(dentro), background: COR.realizado }} />
               {estouro > 0 && (
                 <div
-                  className="absolute inset-y-1 rounded-r"
+                  className="absolute inset-y-1 rounded-r print:inset-y-0.5"
                   style={{ left: `calc(${pct(e.orcado)} + 2px)`, width: `calc(${pct(estouro)} - 2px)`, background: COR.estouro }}
                 />
               )}
