@@ -45,6 +45,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     return v;
   });
   const [alterado, setAlterado] = useState(false);
+  const [verMelhor, setVerMelhor] = useState(false);
   const [, iniciar] = useTransition();
   // Salva sem deixar o React limpar o formulário: se der erro, condição, prazo, observação e fornecedor novo continuam na tela.
   function enviar(e: FormEvent<HTMLFormElement>) {
@@ -76,6 +77,31 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   );
   const completos = totais.filter((t) => t.completo && t.soma > 0).map((t) => t.total);
   const menor = completos.length ? Math.min(...completos) : null;
+  // Melhor preço de cada item entre todos os fornecedores, a soma deles e quanto o menor orçamento está acima disso.
+  const melhor = useMemo(() => {
+    const linhas = itens.map((i) => {
+      let unit: number | null = null;
+      let quem: string[] = [];
+      propostas.forEach((p) => {
+        const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
+        if (u == null || u <= 0) return;
+        if (unit == null || u < unit) { unit = u; quem = [p.fornecedor]; }
+        else if (u === unit) quem.push(p.fornecedor);
+      });
+      return { item: i, unit: unit as number | null, quem, total: unit == null ? 0 : Math.round((unit as number) * i.quantidade * 100) / 100 };
+    });
+    const soma = linhas.reduce((s, l) => s + l.total, 0);
+    const semPreco = linhas.filter((l) => l.unit == null).length;
+    let base: { n: number; soma: number } | null = null;
+    totais.forEach((t, n) => { if (t.completo && t.soma > 0 && (!base || t.soma < base.soma)) base = { n, soma: t.soma }; });
+    return { linhas, soma, semPreco, base: base as { n: number; soma: number } | null };
+  }, [itens, propostas, valores, totais]);
+  const ehMelhor = (pId: string, iId: string) => {
+    if (!verMelhor) return false;
+    const u = num(valores[`preco_${pId}_${iId}`] ?? "");
+    const l = melhor.linhas.find((x) => x.item.id === iId);
+    return u != null && l?.unit != null && u === l.unit;
+  };
   const observacoes = useMemo(() => montarObservacoes(itens, propostas, valores), [itens, propostas, valores]);
 
   // Destaque: o fornecedor escolhido no pedido; sem pedido, o menor total à vista.
@@ -169,7 +195,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
               {propostas.map((p, n) => {
                 const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
                 return [
-                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)}`}>
+                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)} ${ehMelhor(p.id, i.id) ? "outline-2 -outline-offset-2 outline-sky-500 print:outline-0" : ""}`}>
                     {campo(`preco_${p.id}_${i.id}`)}
                     {p.cotou?.[i.id] && (
                       <span className="block max-w-[9rem] truncate text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
@@ -228,6 +254,63 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
       </table>
       </div>
       <Assinatura aprovado={aprovado} assinatura={assinatura} className="hidden print:flex" />
+
+      {propostas.length > 1 && (
+        <div className="print:hidden">
+          <button type="button" className="botao-secundario" onClick={() => setVerMelhor((v) => !v)}>
+            {verMelhor ? "Esconder melhor preço por item" : "Melhor preço de cada item"}
+          </button>
+        </div>
+      )}
+      {verMelhor && (
+        <div className="overflow-x-auto rounded-md border border-sky-200 bg-sky-50 p-3 text-sm print:hidden">
+          <p className="mb-2 font-semibold text-sky-900">Melhor preço de cada item <span className="text-xs font-normal text-sky-800">(destacado em azul no mapa; não sai no PDF)</span></p>
+          <table className="w-full min-w-[560px] text-xs">
+            <thead>
+              <tr className="text-left text-sky-900">
+                <th className="py-1">Item</th>
+                <th className="text-right">Qtde</th>
+                <th className="text-right">Melhor R$ unit</th>
+                <th className="pl-3">Fornecedor</th>
+                <th className="text-right">R$ total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {melhor.linhas.map((l) => (
+                <tr key={l.item.id} className="border-t border-sky-100">
+                  <td className="py-1">{l.item.descricao}</td>
+                  <td className="text-right tabular-nums">{l.item.quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {l.item.unidade}</td>
+                  <td className="text-right tabular-nums">{l.unit == null ? "sem preço" : reais(l.unit)}</td>
+                  <td className="pl-3">{l.quem.join(", ")}</td>
+                  <td className="text-right tabular-nums">{l.unit == null ? "—" : reais(l.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="font-semibold text-sky-950">
+              <tr className="border-t-2 border-sky-300">
+                <td colSpan={4} className="py-1">Soma dos melhores preços{melhor.semPreco ? ` (${melhor.semPreco} sem preço)` : ""}</td>
+                <td className="text-right tabular-nums">{reais(melhor.soma)}</td>
+              </tr>
+              {melhor.base && (
+                <>
+                  <tr>
+                    <td colSpan={4} className="py-1">Menor orçamento completo: {propostas[melhor.base.n].fornecedor} (soma dos itens)</td>
+                    <td className="text-right tabular-nums">{reais(melhor.base.soma)}</td>
+                  </tr>
+                  <tr className="text-base text-emerald-800">
+                    <td colSpan={4} className="py-1">Diferença para pedir de desconto a {propostas[melhor.base.n].fornecedor}</td>
+                    <td className="text-right tabular-nums">
+                      {reais(melhor.base.soma - melhor.soma)}
+                      <span className="block text-[11px] font-normal">{melhor.base.soma ? `${(((melhor.base.soma - melhor.soma) / melhor.base.soma) * 100).toFixed(1).replace(".", ",")}% do orçamento dele` : ""}</span>
+                    </td>
+                  </tr>
+                </>
+              )}
+            </tfoot>
+          </table>
+          {!melhor.base && <p className="mt-1 text-xs text-sky-900">Nenhum fornecedor cotou todos os itens: a diferença aparece quando houver um orçamento completo.</p>}
+        </div>
+      )}
 
       {observacoes.length > 0 && (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm print:hidden">
