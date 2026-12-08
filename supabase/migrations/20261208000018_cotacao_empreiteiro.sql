@@ -9,7 +9,10 @@ alter table public.cotacoes add column if not exists tipo text not null default 
 do $$ begin
   alter table public.cotacoes add constraint cotacoes_tipo_check check (tipo in ('compra', 'empreiteiro'));
 exception when duplicate_object then null; end $$;
-alter table public.cotacoes add column if not exists proposta_escolhida_id uuid references public.cotacao_propostas (id) on delete set null;
+-- Sem chave estrangeira de propósito: uma segunda ligação cotacoes <-> cotacao_propostas deixa ambíguo o
+-- "cotacao_propostas(...)" das consultas (a API devolve erro e as listas de cotações ficam vazias).
+alter table public.cotacoes add column if not exists proposta_escolhida_id uuid;
+alter table public.cotacoes drop constraint if exists cotacoes_proposta_escolhida_id_fkey;
 alter table public.cotacoes add column if not exists contrato_id uuid references public.contratos (id) on delete set null;
 alter table public.cotacoes add column if not exists escopo_incluso text;
 alter table public.cotacoes add column if not exists escopo_nao_incluso text;
