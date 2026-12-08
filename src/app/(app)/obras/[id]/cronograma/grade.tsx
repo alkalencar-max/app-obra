@@ -193,7 +193,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
                       <div className="flex items-center gap-1.5">
                         <span className="w-5 shrink-0 text-right text-[10px] font-semibold text-stone-400 tabular-nums">{i + 1}</span>
                         <div className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-stone-800 print:leading-none" title={e.nome}>{e.nome}</span>
+                          <span className="block whitespace-normal break-words text-[11px] leading-tight font-semibold text-stone-800 print:text-[7px] print:leading-none" title={e.nome}>{e.nome}</span>
                           <span className="flex items-center gap-2 text-[10px] text-stone-500 tabular-nums print:text-[7px] print:leading-none">
                             {reais(e.orcado)}
                             {!ok && <button type="button" className="font-semibold text-amber-700 underline decoration-dotted hover:text-amber-900 print:hidden" onClick={() => repartir(e)}>repartir o que falta</button>}

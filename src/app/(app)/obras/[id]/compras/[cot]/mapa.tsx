@@ -198,7 +198,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
                   <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)} ${ehMelhor(p.id, i.id) ? "outline-2 -outline-offset-2 outline-sky-500 print:outline-0" : ""}`}>
                     {campo(`preco_${p.id}_${i.id}`)}
                     {p.cotou?.[i.id] && (
-                      <span className="block max-w-[9rem] truncate text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
+                      <span className="block max-w-[9rem] whitespace-normal break-words text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
                     )}
                   </td>,
                   <td key={`${p.id}t`} data-label={`${p.fornecedor} · R$ total`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,

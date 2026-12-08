@@ -224,6 +224,7 @@ export function lerPlanilhaEmpreiteiro(linhas: Celula[][]): PlanilhaEmpreiteiro 
   };
   const colUnit = mapa ? -1 : cab.cab.findIndex((c) => /^VALOR UNITARIO/.test(c));
   const colObs = mapa ? -1 : cab.cab.findIndex((c) => /^OBSERVAC/.test(c));
+  const colUnd = cab.cab.findIndex((c) => /^(UNIDADE|UND|UN)\.?$/.test(c));
   const propostas: PropostaLida[] = mapa
     ? colunasMapa.map((c) => ({ empreiteiro: c.nome, cnpj: null, contato: null, data: null, validade: null, prazo: null, condicao: null }))
     : [{
@@ -268,7 +269,7 @@ export function lerPlanilhaEmpreiteiro(linhas: Celula[][]): PlanilhaEmpreiteiro 
     if (q == null || q <= 0) continue;
     itens.push({
       descricao: limparDescricao(d),
-      unidade: unidadeDe(d),
+      unidade: (colUnd >= 0 ? texto(l[colUnd]) : null) ?? unidadeDe(d),
       quantidade: q,
       construido,
       precos: colsPreco.map((c) => (c >= 0 ? numero(l[c]) : null)),
