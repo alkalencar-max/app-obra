@@ -214,7 +214,7 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
     if (error) return { erro: error.code === "23505" ? "Esse fornecedor já está na cotação." : error.message };
   }
 
-  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+  revalidatePath(`/obras/${obraId}`, "layout"); // também aparece na aba Empreiteiro
   return {};
 }
 
@@ -230,14 +230,14 @@ export async function trocarFornecedor(obraId: string, cotacaoId: string, form: 
     .eq("id", String(form.get("proposta_id")))
     .eq("cotacao_id", cotacaoId);
   if (error) throw new Error(error.code === "23505" ? `${nome} já está nesta cotação.` : error.message);
-  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+  revalidatePath(`/obras/${obraId}`, "layout"); // também aparece na aba Empreiteiro
 }
 
 export async function removerFornecedor(obraId: string, cotacaoId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
   const { error } = await supabase.from("cotacao_propostas").delete().eq("id", String(form.get("proposta_id"))).eq("cotacao_id", cotacaoId);
   if (error) throw new Error(error.message);
-  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+  revalidatePath(`/obras/${obraId}`, "layout"); // também aparece na aba Empreiteiro
 }
 
 // Dados da cotação aberta: nome, data, apropriação e grupo (a observação fica no próprio mapa).
@@ -278,14 +278,14 @@ export async function salvarItemCotacao(obraId: string, cotacaoId: string, form:
     ({ error } = await supabase.from("cotacao_itens").insert({ ...linha, empresa_id: empresaId, cotacao_id: cotacaoId, ordem: (ultimo?.ordem ?? 0) + 1 }));
   }
   if (error) throw new Error(error.message);
-  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+  revalidatePath(`/obras/${obraId}`, "layout"); // também aparece na aba Empreiteiro
 }
 
 export async function excluirItemCotacao(obraId: string, cotacaoId: string, form: FormData) {
   const { supabase } = await exigirEmpresa();
   const { error } = await supabase.from("cotacao_itens").delete().eq("id", String(form.get("id"))).eq("cotacao_id", cotacaoId);
   if (error) throw new Error(error.message);
-  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+  revalidatePath(`/obras/${obraId}`, "layout"); // também aparece na aba Empreiteiro
 }
 
 // Itens lidos de arquivos/prints, já revisados, entrando numa cotação aberta.
@@ -358,7 +358,7 @@ export async function importarNaCotacao(obraId: string, cotacaoId: string, lotes
     }
     if (propostaId) await aplicarFreteDesconto(supabase, propostaId, lote.frete, lote.desconto);
   }
-  revalidatePath(`/obras/${obraId}/compras/${cotacaoId}`);
+  revalidatePath(`/obras/${obraId}`, "layout"); // também aparece na aba Empreiteiro
 }
 
 export async function gerarPedido(obraId: string, cotacaoId: string, _: Estado, form: FormData): Promise<Estado> {

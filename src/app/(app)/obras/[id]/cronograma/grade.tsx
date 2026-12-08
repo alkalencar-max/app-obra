@@ -31,7 +31,9 @@ const cor = (v: number) => `rgba(245, 158, 11, ${(0.18 + 0.62 * Math.min(v, 100)
 const fundo = (v: number) => (v > 0 ? { backgroundColor: cor(v) } : undefined);
 
 // Grade do cronograma físico-financeiro: % do orçado de cada etapa em cada mês.
-export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, valores: iniciais }: { obraId: string; obra: string; etapas: Etapa[]; meses: string[]; valores: Record<string, number> }) {
+type Linha = { etapa_id: string; mes: string; percentual: number };
+// salvar: outra grade com o mesmo formato (ex.: cronograma do empreiteiro, por item). nomes: rótulos da linha.
+export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, valores: iniciais, salvar: salvarOutro, nomes = { linha: "Etapa", plural: "etapas" }, nota }: { obraId: string; obra: string; etapas: Etapa[]; meses: string[]; valores: Record<string, number>; salvar?: (linhas: Linha[], meses: string[]) => Promise<{ erro?: string }>; nomes?: { linha: string; plural: string }; nota?: string }) {
   const [meses, setMeses] = useState(mesesIniciais);
   const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(iniciais).map(([k, v]) => [k, fmt(v * 100)])));
   const [msg, setMsg] = useState<{ ok?: boolean; texto: string } | null>(null);
@@ -76,7 +78,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
       meses.map((m) => ({ etapa_id: e.id, mes: m, percentual: Math.round(pct(valores[chave(e.id, m)]) * 1e8) / 1e10 })).filter((l) => l.percentual > 0),
     );
     iniciar(async () => {
-      const r = await salvarCronograma(obraId, linhas);
+      const r = salvarOutro ? await salvarOutro(linhas, meses) : await salvarCronograma(obraId, linhas);
       if (r.erro) setMsg({ texto: r.erro });
       else {
         setMsg({ ok: true, texto: "Cronograma salvo." });
@@ -132,7 +134,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
         <div className="kpi kpi-forte print:py-1">
           <p>Orçado total</p>
           <p>{reais(orcadoTotal)}</p>
-          <p className="text-xs">{etapas.length} etapas</p>
+          <p className="text-xs">{etapas.length} {nomes.plural}</p>
         </div>
         <div className="kpi border-l-stone-700 print:py-1">
           <p>Período</p>
@@ -140,7 +142,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
           <p className="text-xs text-stone-500">{meses.length} meses</p>
         </div>
         <div className={`kpi print:py-1 ${fechadas === etapas.length ? "border-l-emerald-500" : "border-l-amber-500"}`}>
-          <p>Etapas fechadas em 100%</p>
+          <p>{nomes.plural[0].toUpperCase() + nomes.plural.slice(1)} fechad{nomes.plural.endsWith("ns") ? "o" : "a"}s em 100%</p>
           <p>{fechadas} de {etapas.length}</p>
           <p className={`text-xs ${fechadas === etapas.length ? "text-emerald-700" : "text-amber-700"}`}>{fechadas === etapas.length ? "Cronograma completo" : `${etapas.length - fechadas} a ajustar`}</p>
         </div>
@@ -172,7 +174,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
             </colgroup>
             <thead>
               <tr className="bg-stone-700 text-white">
-                <th className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide print:py-1 print:text-[8px]">Etapa</th>
+                <th className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide print:py-1 print:text-[8px]">{nomes.linha}</th>
                 <th className="px-1 text-center text-[11px] font-semibold uppercase tracking-wide print:text-[8px]">Total</th>
                 {meses.map((m) => (
                   <th key={m} className={`border-l border-stone-600 px-0.5 text-center text-[11px] font-semibold print:text-[8px] ${m === mesAtual ? "bg-sky-600" : ""}`}>
@@ -260,7 +262,7 @@ export function GradeCronograma({ obraId, obra, etapas, meses: mesesIniciais, va
           </table>
         </div>
       </section>
-      <p className="text-xs text-stone-500 print:hidden">Digite o % do orçado de cada etapa em cada mês. Cada etapa deve fechar 100%. Passe o mouse numa célula para ver o valor em reais. O dashboard usa este cronograma na curva previsto x realizado. &quot;Gerar PDF&quot; abre a impressão em A4 deitado: escolha &quot;Salvar como PDF&quot;.</p>
+      <p className="text-xs text-stone-500 print:hidden">{nota ?? "Digite o % do orçado de cada etapa em cada mês. Cada etapa deve fechar 100%. Passe o mouse numa célula para ver o valor em reais. O dashboard usa este cronograma na curva previsto x realizado."} &quot;Gerar PDF&quot; abre a impressão em A4 deitado: escolha &quot;Salvar como PDF&quot;.</p>
     </div>
   );
 }
