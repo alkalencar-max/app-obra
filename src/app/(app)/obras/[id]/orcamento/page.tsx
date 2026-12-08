@@ -5,6 +5,7 @@ import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { excluirItem, salvarItem } from "./acoes";
+import { CompletarEapBase } from "./eap-base";
 import { ImportarOrcamento } from "./importar-orcamento";
 import { NomeEtapa } from "./nome-etapa";
 import { NovaEtapa } from "./nova-etapa";
@@ -21,7 +22,7 @@ const nomeTipo = (t: string) => TIPOS.find((x) => x.valor === t)?.nome ?? t;
 
 export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcamento">) {
   const { id } = await params;
-  const { supabase, empresaId } = await exigirEmpresa();
+  const { supabase, empresaId, admin } = await exigirEmpresa();
   const [{ data: obra }, { data: etapas }, { data: itens }, logos] = await Promise.all([
     supabase.from("obras").select("area_m2").eq("id", id).single(),
     supabase.from("etapas").select("id, nome, ordem, valor_orcado").eq("obra_id", id).order("ordem").order("nome"),
@@ -139,6 +140,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
       })}
       </OrdenarEtapas>
       <NovaEtapa obraId={id} />
+      {admin && <CompletarEapBase obraId={id} />}
       {(etapas ?? []).length === 0 && <p className="cartao text-sm text-stone-600">Esta obra ainda não tem etapas. Crie a primeira acima ou importe a planilha de orçamento.</p>}
       </div>
     </div>

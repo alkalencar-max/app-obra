@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { nomeSituacaoObra, reais } from "@/lib/formato";
+import { aplicarEapBase } from "@/lib/eap-base";
 import { exigirEmpresa } from "@/lib/sessao";
 
 async function novaObra(form: FormData) {
@@ -19,6 +20,10 @@ async function novaObra(form: FormData) {
     .select("id")
     .single();
   if (error) throw new Error(error.message);
+  if (form.get("eap_base")) {
+    await aplicarEapBase(supabase, empresaId, data.id);
+    redirect(`/obras/${data.id}/orcamento`);
+  }
   redirect(`/obras/${data.id}/apropriacoes`);
 }
 
@@ -111,6 +116,10 @@ export default async function Obras() {
             <label className="rotulo" htmlFor="area">Área construída (m²)</label>
             <input className="campo" id="area" name="area" inputMode="decimal" />
           </div>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-4">
+            <input type="checkbox" name="eap_base" defaultChecked />
+            Começar com a EAP base de orçamento (etapas e itens padrão, com quantidade zero para preencher)
+          </label>
           <div className="flex items-end">
             <button className="botao">Criar obra</button>
           </div>
