@@ -1,7 +1,7 @@
 // Leitura grátis do comprovante, feita no próprio navegador (sem IA e sem custo).
 // PDF com texto: lê o texto direto. Foto ou PDF escaneado: reconhece o texto com OCR (Tesseract, português).
 // As bibliotecas só são baixadas na primeira vez que alguém envia um comprovante.
-import { extrairComprovante, type Extraido } from "./extrair-comprovante";
+import { extrairComprovante, extrairVariosComprovantes, type Extraido } from "./extrair-comprovante";
 
 const PDFJS_VERSAO = "6.4.299";
 
@@ -11,36 +11,40 @@ async function abrirPdf(arquivo: File) {
   return pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
 }
 
-// Junta os pedaços de texto da página em linhas, pela posição vertical.
-async function textoDoPdf(pdf: Awaited<ReturnType<typeof abrirPdf>>, paginas = 2): Promise<string> {
+// Junta os pedaços de texto de uma página em linhas, pela posição vertical.
+async function textoDaPagina(pdf: Awaited<ReturnType<typeof abrirPdf>>, n: number): Promise<string> {
   const linhas: string[] = [];
-  for (let n = 1; n <= Math.min(pdf.numPages, paginas); n++) {
-    const pagina = await pdf.getPage(n);
-    const conteudo = await pagina.getTextContent();
-    let y: number | null = null;
-    let atual = "";
-    for (const item of conteudo.items) {
-      if (!("str" in item)) continue;
-      const yi = Math.round(item.transform[5]);
-      if (y != null && Math.abs(yi - y) > 3) {
-        linhas.push(atual);
-        atual = "";
-      }
-      atual += (atual && !atual.endsWith(" ") ? " " : "") + item.str;
-      y = yi;
-      if (item.hasEOL) {
-        linhas.push(atual);
-        atual = "";
-        y = null;
-      }
+  const pagina = await pdf.getPage(n);
+  const conteudo = await pagina.getTextContent();
+  let y: number | null = null;
+  let atual = "";
+  for (const item of conteudo.items) {
+    if (!("str" in item)) continue;
+    const yi = Math.round(item.transform[5]);
+    if (y != null && Math.abs(yi - y) > 3) {
+      linhas.push(atual);
+      atual = "";
     }
-    if (atual) linhas.push(atual);
+    atual += (atual && !atual.endsWith(" ") ? " " : "") + item.str;
+    y = yi;
+    if (item.hasEOL) {
+      linhas.push(atual);
+      atual = "";
+      y = null;
+    }
   }
+  if (atual) linhas.push(atual);
   return linhas.map((l) => l.trim()).filter(Boolean).join("\n");
 }
 
-async function primeiraPaginaComoImagem(pdf: Awaited<ReturnType<typeof abrirPdf>>): Promise<HTMLCanvasElement> {
-  const pagina = await pdf.getPage(1);
+async function textoDoPdf(pdf: Awaited<ReturnType<typeof abrirPdf>>, paginas = 2): Promise<string> {
+  const textos: string[] = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, paginas); n++) textos.push(await textoDaPagina(pdf, n));
+  return textos.filter(Boolean).join("\n");
+}
+
+async function paginaComoImagem(pdf: Awaited<ReturnType<typeof abrirPdf>>, n = 1): Promise<HTMLCanvasElement> {
+  const pagina = await pdf.getPage(n);
   const vista = pagina.getViewport({ scale: 2 });
   const canvas = document.createElement("canvas");
   canvas.width = vista.width;
@@ -105,13 +109,26 @@ export async function lerTextoLocal(arquivo: File, paginas = 2): Promise<string>
   if (arquivo.type === "application/pdf") {
     const pdf = await abrirPdf(arquivo);
     const texto = await textoDoPdf(pdf, paginas);
-    return texto.replace(/\s/g, "").length < 20 ? ocr(await primeiraPaginaComoImagem(pdf)) : texto;
+    return texto.replace(/\s/g, "").length < 20 ? ocr(await paginaComoImagem(pdf, 1)) : texto;
   }
   return ocr(arquivo);
 }
 
 export async function lerComprovanteLocal(arquivo: File): Promise<Extraido> {
   return extrairComprovante(await lerTextoLocal(arquivo));
+}
+
+// Lê o arquivo inteiro, até a última página, e devolve um resultado por comprovante encontrado.
+// Página sem texto (escaneada) passa pelo OCR. Foto: um comprovante só.
+export async function lerComprovantesLocal(arquivo: File): Promise<Extraido[]> {
+  if (arquivo.type !== "application/pdf") return [extrairComprovante(await ocr(arquivo))];
+  const pdf = await abrirPdf(arquivo);
+  const paginas: string[] = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const texto = await textoDaPagina(pdf, n);
+    paginas.push(texto.replace(/\s/g, "").length < 20 ? await ocr(await paginaComoImagem(pdf, n)) : texto);
+  }
+  return extrairVariosComprovantes(paginas);
 }
 
 // Reduz a foto no navegador (máx. 1800 px, JPEG) para subir rápido e caber no limite de envio.

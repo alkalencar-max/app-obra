@@ -121,3 +121,41 @@ export function extrairComprovante(texto: string): Extraido {
 
   return { data, valor, favorecido: acharFavorecido(linhas), descricao: tipo };
 }
+
+// Linha que abre um novo comprovante ("Comprovante de pagamento", "Comprovante PIX", "Recibo"...).
+const INICIO_COMPROVANTE = /^(comprovante|recibo\b|pix (enviado|realizado|efetuado)|transferencia (realizada|efetuada|enviada)|pagamento (realizado|efetuado))/;
+
+function temValor(linhas: string[]) {
+  return linhas.some((l) => valoresDaLinha(l).length > 0);
+}
+
+// Separa um PDF (texto de cada página) em um texto por comprovante.
+// Cada página pode ter um ou vários comprovantes; um comprovante que continua na página
+// seguinte (sem valor próprio) é juntado ao anterior. Nada é descartado.
+export function separarComprovantes(paginas: string[]): string[] {
+  const blocos: string[][] = [];
+  for (const pagina of paginas) {
+    const linhas = pagina.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!linhas.length) continue;
+    const partes: string[][] = [[]];
+    for (const l of linhas) {
+      const atual = partes[partes.length - 1];
+      // Só abre um novo pedaço se o atual já tiver um valor; senão o título é do mesmo comprovante.
+      if (atual.length && INICIO_COMPROVANTE.test(semAcento(l.toLowerCase())) && temValor(atual)) partes.push([l]);
+      else atual.push(l);
+    }
+    for (const parte of partes) {
+      // Pedaço sem valor (continuação, rodapé, autenticação) fica com o comprovante anterior.
+      if (!temValor(parte) && blocos.length) blocos[blocos.length - 1].push(...parte);
+      else blocos.push(parte);
+    }
+  }
+  // Primeiro bloco sem valor (capa, cabeçalho) vai junto do seguinte.
+  if (blocos.length > 1 && !temValor(blocos[0])) blocos.splice(0, 2, [...blocos[0], ...blocos[1]]);
+  return blocos.map((b) => b.join("\n"));
+}
+
+export function extrairVariosComprovantes(paginas: string[]): Extraido[] {
+  const textos = separarComprovantes(paginas);
+  return textos.length ? textos.map(extrairComprovante) : [extrairComprovante("")];
+}

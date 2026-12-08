@@ -44,7 +44,10 @@ export function FormLancamento({
         const faltou = [r.data ? null : "data", r.valor != null ? null : "valor", r.favorecido ? null : "favorecido"].filter(Boolean);
         setAviso({
           tipo: "ok",
-          texto: `Comprovante lido. Confira os valores${faltou.length ? ` (não achei: ${faltou.join(", ")})` : ""}, escolha a apropriação e clique em Lançar.`,
+          texto:
+            (r.comprovantes?.length ?? 0) > 1
+              ? `Este arquivo tem ${r.comprovantes!.length} comprovantes; preenchi o primeiro. Para lançar todos de uma vez, use "Vários comprovantes de uma vez".`
+              : `Comprovante lido. Confira os valores${faltou.length ? ` (não achei: ${faltou.join(", ")})` : ""}, escolha a apropriação e clique em Lançar.`,
         });
         (form.current?.elements.namedItem("apropriacao_id") as HTMLSelectElement | null)?.focus();
       }
