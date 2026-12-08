@@ -40,7 +40,7 @@ export async function salvarItem(obraId: string, form: FormData) {
   const linha = linhaItem(form);
   if (!linha.descricao) throw new Error("Informe a descrição do item.");
   const { error } = id
-    ? await supabase.from("orcamento_itens").update(linha).eq("id", id).eq("obra_id", obraId)
+    ? await supabase.from("orcamento_itens").update({ ...linha, preco_base: false }).eq("id", id).eq("obra_id", obraId)
     : await supabase.from("orcamento_itens").insert({ ...linha, empresa_id: empresaId, obra_id: obraId, etapa_id: txt(form, "etapa_id"), ordem: 999 });
   if (error) throw new Error(error.message);
   revalidatePath(`/obras/${obraId}`, "layout");

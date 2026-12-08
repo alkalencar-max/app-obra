@@ -11,7 +11,7 @@ import { NomeEtapa } from "./nome-etapa";
 import { NovaEtapa } from "./nova-etapa";
 import { OrdenarEtapas } from "./ordenar-etapas";
 
-type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number };
+type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number; preco_base: boolean };
 
 const TIPOS = [
   { valor: "material", nome: "Material" },
@@ -26,7 +26,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
   const [{ data: obra }, { data: etapas }, { data: itens }, logos] = await Promise.all([
     supabase.from("obras").select("area_m2").eq("id", id).single(),
     supabase.from("etapas").select("id, nome, ordem, valor_orcado").eq("obra_id", id).order("ordem").order("nome"),
-    supabase.from("orcamento_itens").select("id, etapa_id, descricao, tipo, quantidade, unidade, custo_unitario, total").eq("obra_id", id).order("ordem"),
+    supabase.from("orcamento_itens").select("id, etapa_id, descricao, tipo, quantidade, unidade, custo_unitario, total, preco_base").eq("obra_id", id).order("ordem"),
     carregarLogos(supabase, empresaId, id),
   ]);
   const lista = (itens ?? []) as Item[];
@@ -64,6 +64,11 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
       {/* Telas de edição: não saem no papel. */}
       <div className="space-y-4 print:hidden">
       <ImportarOrcamento obraId={id} aberto={lista.length === 0} />
+      {lista.some((i) => i.preco_base) && (
+        <p className="cartao border-l-4 border-l-sky-400 bg-sky-50 text-sm text-sky-900">
+          Itens em azul com a etiqueta <span className="rounded bg-sky-100 px-1 text-xs font-semibold text-sky-700">base</span> estão com o preço da EAP base ({lista.filter((i) => i.preco_base).length} itens, {reais(lista.filter((i) => i.preco_base).reduce((s, i) => s + Number(i.total), 0))}). Ao salvar o item com os valores desta obra, o destaque sai.
+        </p>
+      )}
 
       <OrdenarEtapas key={(etapas ?? []).map((e) => e.id).join()} obraId={id} ids={(etapas ?? []).map((e) => e.id as string)} nomes={(etapas ?? []).map((e) => e.nome as string)}>
       {(etapas ?? []).map((e) => {
@@ -96,8 +101,8 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
                 </thead>
                 <tbody>
                   {doEtapa.map((i) => (
-                    <tr key={i.id}>
-                      <td colSpan={7} className="p-0">
+                    <tr key={i.id} className={i.preco_base ? "bg-sky-50" : undefined} title={i.preco_base ? "Preço base (EAP padrão): ainda não editado nesta obra" : undefined}>
+                      <td colSpan={7} className={`p-0 ${i.preco_base ? "border-l-4 border-l-sky-400" : ""}`}>
                         <form action={salvarItem.bind(null, id)} className="grid grid-cols-3 items-center gap-1 px-1 py-2 sm:grid-cols-[1fr_7rem_5rem_4rem_6.5rem_7rem_5.5rem] sm:px-2 sm:py-1">
                           <input type="hidden" name="id" value={i.id} />
                           <input className="col-span-3 rounded border border-transparent px-1 py-0.5 font-medium hover:border-stone-200 focus:border-amber-500 max-sm:border-stone-200 sm:col-span-1 sm:font-normal" name="descricao" defaultValue={i.descricao} aria-label="Descrição" />
@@ -107,7 +112,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
                           <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="quantidade" defaultValue={Number(i.quantidade).toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
                           <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 max-sm:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
                           <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="custo_unitario" defaultValue={Number(i.custo_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Custo unitário" />
-                          <span className="text-right tabular-nums">{reais(i.total)}</span>
+                          <span className={`text-right tabular-nums ${i.preco_base ? "text-sky-700" : ""}`}>{reais(i.total)}{i.preco_base && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">base</span>}</span>
                           <span className="flex justify-end gap-2 text-xs">
                             <button className="botao-mini">salvar</button>
                             <button formAction={excluirItem.bind(null, id)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>

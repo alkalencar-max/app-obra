@@ -118,7 +118,7 @@ export default async function Obras() {
           </div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-4">
             <input type="checkbox" name="eap_base" defaultChecked />
-            Começar com a EAP base de orçamento (etapas e itens padrão, com quantidade zero para preencher)
+            Começar com a EAP base de orçamento (etapas e itens padrão com preço base, destacados até você editar)
           </label>
           <div className="flex items-end">
             <button className="botao">Criar obra</button>
