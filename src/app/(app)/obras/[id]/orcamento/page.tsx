@@ -6,6 +6,7 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { excluirItem, salvarItem } from "./acoes";
 import { CompletarEapBase } from "./eap-base";
+import { escolherEmpreiteiro } from "../empreiteiro/acoes";
 import { ImportarOrcamento } from "./importar-orcamento";
 import { NomeEtapa } from "./nome-etapa";
 import { NovaEtapa } from "./nova-etapa";
@@ -20,8 +21,9 @@ const TIPOS = [
 ];
 const nomeTipo = (t: string) => TIPOS.find((x) => x.valor === t)?.nome ?? t;
 
-export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcamento">) {
+export default async function Orcamento({ params, searchParams }: PageProps<"/obras/[id]/orcamento">) {
   const { id } = await params;
+  const { erro, ok } = await searchParams;
   const { supabase, empresaId, admin } = await exigirEmpresa();
   const [{ data: obra }, { data: etapas }, { data: itens }, logos] = await Promise.all([
     supabase.from("obras").select("area_m2").eq("id", id).single(),
@@ -29,6 +31,7 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
     supabase.from("orcamento_itens").select("id, etapa_id, descricao, tipo, quantidade, unidade, custo_unitario, total").eq("obra_id", id).order("ordem"),
     carregarLogos(supabase, empresaId, id),
   ]);
+  const empreiteiro = await cotacoesEmpreiteiro(supabase, id);
   const lista = (itens ?? []) as Item[];
   const area = Number(obra?.area_m2 ?? 0);
   const total = (etapas ?? []).reduce((s, e) => s + Number(e.valor_orcado), 0);
@@ -63,6 +66,33 @@ export default async function Orcamento({ params }: PageProps<"/obras/[id]/orcam
 
       {/* Telas de edição: não saem no papel. */}
       <div className="space-y-4 print:hidden">
+      {erro && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{String(erro)}</p>}
+      {ok && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{String(ok)}</p>}
+      {empreiteiro.map((c) => (
+        <section key={c.id} className="cartao space-y-2">
+          <h2>Mão de obra do empreiteiro</h2>
+          <p className="text-sm">
+            <Link href={`/obras/${id}/empreiteiro/${c.id}`} className="font-medium underline decoration-stone-300 hover:decoration-amber-500">COT{c.numero} · {c.titulo}</Link>
+          </p>
+          <form action={escolherEmpreiteiro.bind(null, id, c.id)} className="flex flex-wrap items-center gap-2 text-sm">
+            <input type="hidden" name="voltar" value={`/obras/${id}/orcamento`} />
+            <label className="rotulo mb-0" htmlFor={`prop-${c.id}`}>Preço de qual empreiteiro entra no orçamento</label>
+            <select className="campo w-auto py-1" id={`prop-${c.id}`} name="proposta_id" defaultValue={c.escolhida ?? ""}>
+              <option value="">nenhum (tirar do orçamento)</option>
+              {c.propostas.map((p) => (
+                <option key={p.id} value={p.id} disabled={p.faltam > 0}>
+                  {p.nome} · {reais(p.total)}{p.faltam ? ` (faltam ${p.faltam} preços)` : ""}
+                </option>
+              ))}
+            </select>
+            <button className="botao py-1">{c.escolhida ? "Aplicar / reaplicar" : "Aplicar no orçamento"}</button>
+          </form>
+          <p className="text-xs text-stone-500">
+            {c.escolhida ? `No orçamento: ${c.propostas.find((p) => p.id === c.escolhida)?.nome ?? ""}, ${reais(c.noOrcamento)} repartidos nas etapas (linhas "MO ..."). ` : "Nenhum empreiteiro no orçamento ainda. "}
+            Cada item entra na etapa do seu rateio (definido na aba Empreiteiro). Trocar de empreiteiro substitui essas linhas.
+          </p>
+        </section>
+      ))}
       <ImportarOrcamento obraId={id} aberto={lista.length === 0} />
 
       <OrdenarEtapas key={(etapas ?? []).map((e) => e.id).join()} obraId={id} ids={(etapas ?? []).map((e) => e.id as string)} nomes={(etapas ?? []).map((e) => e.nome as string)}>
@@ -199,4 +229,34 @@ function ImpressaoOrcamento({ etapas, itens, total }: { etapas: { id: string; no
       </table>
     </section>
   );
+}
+
+// Cotações de mão de obra do empreiteiro da obra, com o total de cada empreiteiro e o que está no orçamento.
+async function cotacoesEmpreiteiro(supabase: Awaited<ReturnType<typeof exigirEmpresa>>["supabase"], obraId: string) {
+  const { data: cots } = await supabase
+    .from("cotacoes")
+    .select("id, numero, titulo, proposta_escolhida_id, cotacao_itens(id), cotacao_propostas(id, ordem, fornecedores(nome))")
+    .eq("obra_id", obraId)
+    .eq("tipo", "empreiteiro")
+    .neq("status", "cancelada")
+    .order("numero");
+  if (!cots?.length) return [];
+  const ids = cots.map((c) => c.id);
+  const [{ data: totais }, { data: linhas }] = await Promise.all([
+    supabase.from("v_proposta_total").select("proposta_id, total, itens_cotados").in("cotacao_id", ids),
+    supabase.from("orcamento_itens").select("cotacao_id, total").in("cotacao_id", ids),
+  ]);
+  return cots.map((c) => ({
+    id: c.id as string,
+    numero: c.numero as number,
+    titulo: c.titulo as string,
+    escolhida: c.proposta_escolhida_id as string | null,
+    noOrcamento: (linhas ?? []).filter((l) => l.cotacao_id === c.id).reduce((s, l) => s + Number(l.total), 0),
+    propostas: ((c.cotacao_propostas ?? []) as unknown as { id: string; ordem: number; fornecedores: { nome: string } | null }[])
+      .sort((a, b) => a.ordem - b.ordem)
+      .map((p) => {
+        const t = totais?.find((x) => x.proposta_id === p.id);
+        return { id: p.id, nome: p.fornecedores?.nome ?? "", total: Number(t?.total ?? 0), faltam: (c.cotacao_itens?.length ?? 0) - Number(t?.itens_cotados ?? 0) };
+      }),
+  }));
 }

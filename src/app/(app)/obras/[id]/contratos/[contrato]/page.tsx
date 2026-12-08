@@ -7,13 +7,15 @@ import { EscolherOrcamento } from "../escolher-orcamento";
 import { carregarOrcamento } from "../orcamento";
 import { BarraInline, ColunasMedicao } from "../../graficos";
 import { montarBoletim, resumoContrato, type ItemContrato, type Medicao } from "../calculo";
+import { atualizarContratoPelaCotacao } from "../../empreiteiro/acoes";
 import { PrevistoMedido } from "../previsto-medido";
 
 const num = (v: number, casas = 4) => v.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: casas });
 const grade = "grid grid-cols-3 items-center gap-1 px-1 py-2 sm:grid-cols-[2.5rem_1fr_4rem_6rem_7rem_7.5rem_5.5rem_5.5rem] items-center gap-1 px-2 py-1";
 
-export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/contratos/[contrato]">) {
+export default async function ContratoPagina({ params, searchParams }: PageProps<"/obras/[id]/contratos/[contrato]">) {
   const { id, contrato: contratoId } = await params;
+  const { erro, ok } = await searchParams;
   const { supabase } = await exigirEmpresa();
 
   const [orcamento, { data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: apropriacoes }] = await Promise.all([
@@ -25,6 +27,8 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
   ]);
   if (!contrato) notFound();
+  // Contrato gerado da cotação de mão de obra do empreiteiro (aba Empreiteiro).
+  const { data: origem } = await supabase.from("cotacoes").select("id, numero").eq("contrato_id", contratoId).maybeSingle();
 
   const lista = (itens ?? []) as ItemContrato[];
   const meds = (medicoes ?? []) as Medicao[];
@@ -45,6 +49,18 @@ export default async function ContratoPagina({ params }: PageProps<"/obras/[id]/
         <span className="ml-auto" />
         {meds.length > 0 && <Link href={`/obras/${id}/contratos/${contratoId}/relatorio`} className="botao-secundario">📄 Relatório de medição</Link>}
       </div>
+
+      {erro && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{String(erro)}</p>}
+      {ok && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{String(ok)}</p>}
+      {origem && (
+        <section className="cartao flex flex-wrap items-center gap-2 text-sm print:hidden">
+          <span>Este contrato veio da planilha do empreiteiro <b>COT{origem.numero}</b>. Para mudar itens, quantidades, preços ou cronograma, edite a cotação e atualize aqui.</span>
+          <Link href={`/obras/${id}/empreiteiro/${origem.id}`} className="botao-secundario">Editar a cotação</Link>
+          <form action={atualizarContratoPelaCotacao.bind(null, id, origem.id, `/obras/${id}/contratos/${contratoId}`)}>
+            <button className="botao-secundario">Atualizar contrato pela cotação</button>
+          </form>
+        </section>
+      )}
 
       <section className="cartao space-y-3">
         <h2>Contrato {String(contrato.numero).padStart(2, "0")} · {contrato.empreiteiro}</h2>

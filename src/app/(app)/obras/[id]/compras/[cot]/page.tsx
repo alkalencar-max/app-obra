@@ -90,6 +90,8 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
 
   const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
   const aprovadoEm = (cotacao as { aprovado_em?: string | null }).aprovado_em;
+  const ehEmpreiteiro = (cotacao as { tipo?: string }).tipo === "empreiteiro";
+  const escolhidaEmp = ehEmpreiteiro ? ((cotacao as { proposta_escolhida_id?: string | null }).proposta_escolhida_id ?? null) : null;
 
   return (
     <div className="space-y-4">
@@ -190,7 +192,7 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}:${i.tipo}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : null} aprovado={aprovadoEm !== null} assinatura={logos.assinatura} />
+      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}:${i.tipo}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : escolhidaEmp} empreiteiro={ehEmpreiteiro} aprovado={aprovadoEm !== null} assinatura={logos.assinatura} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
@@ -210,7 +212,13 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
         </section>
       )}
 
-      {aberta && <GerarPedido obraId={id} cotacaoId={cot} opcoes={opcoes} semApropriacao={!cotacao.apropriacao_id} />}
+      {aberta && !ehEmpreiteiro && <GerarPedido obraId={id} cotacaoId={cot} opcoes={opcoes} semApropriacao={!cotacao.apropriacao_id} />}
+      {ehEmpreiteiro && (
+        <section className="cartao flex flex-wrap items-center gap-2 text-sm print:hidden">
+          <span>Esta é a cotação de mão de obra do empreiteiro: a escolha do empreiteiro, o rateio por etapa, o contrato de medição e o cronograma ficam na aba Empreiteiro.</span>
+          <Link href={`/obras/${id}/empreiteiro/${cot}`} className="botao">Abrir na aba Empreiteiro</Link>
+        </section>
+      )}
       {cotacao.status === "cancelada" && <p className="text-sm text-stone-500">Esta cotação foi cancelada.</p>}
     </div>
   );

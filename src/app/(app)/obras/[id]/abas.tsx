@@ -17,6 +17,7 @@ export function Abas({ id }: { id: string }) {
   const abas = [
     { href: `/obras/${id}`, nome: "Dashboard" },
     { href: `/obras/${id}/orcamento`, nome: "Orçamento" },
+    { href: `/obras/${id}/empreiteiro`, nome: "Empreiteiro" },
     { href: `/obras/${id}/cronograma`, nome: "Cronograma" },
     { href: `/obras/${id}/compras`, nome: "Compras" },
     { href: `/obras/${id}/contratos`, nome: "Medições de contrato" },

@@ -32,7 +32,7 @@ const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString(
 // Mapa de cotações: uma coluna por fornecedor, totais ao vivo e o menor total destacado.
 export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string; etapa?: string | null; tipo?: string | null };
 
-export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null, aprovado = true, assinatura }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null; aprovado?: boolean; assinatura?: DadosAssinatura }) {
+export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null, aprovado = true, assinatura, empreiteiro = false }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null; aprovado?: boolean; assinatura?: DadosAssinatura; empreiteiro?: boolean }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(salvarMapa.bind(null, obraId, cotacaoId), {});
   const [valores, setValores] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = {};
@@ -206,8 +206,8 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
             ))}
           </tr>
           <tr>
-            <td colSpan={3}>Prazo de entrega</td>
-            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, "ex.: 5 dias")}</td>)}
+            <td colSpan={3}>{empreiteiro ? "Prazo de execução" : "Prazo de entrega"}</td>
+            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, empreiteiro ? "ex.: 11 meses" : "ex.: 5 dias")}</td>)}
           </tr>
           <tr>
             <td colSpan={3} className="align-top">Observações</td>

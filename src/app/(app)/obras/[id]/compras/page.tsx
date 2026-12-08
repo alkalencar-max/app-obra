@@ -11,6 +11,7 @@ type Cotacao = {
   data: string;
   status: "aberta" | "pedido" | "cancelada";
   aprovado_em?: string | null;
+  tipo?: string;
   cotacao_propostas: { id: string }[];
   pedidos: Ped[] | Ped | null;
 };
@@ -100,7 +101,12 @@ export default async function Compras({ params, searchParams }: PageProps<"/obra
                       </Link>
                     </td>
                     <td data-label="Data" className="whitespace-nowrap">{dataBr(c.data)}</td>
-                    <td data-label="Descrição">{c.titulo}</td>
+                    <td data-label="Descrição">
+                      {c.titulo}
+                      {c.tipo === "empreiteiro" && (
+                        <Link href={`/obras/${id}/empreiteiro/${c.id}`} className="ml-1 rounded bg-violet-100 px-2 py-0.5 text-xs text-violet-800">empreiteiro</Link>
+                      )}
+                    </td>
                     <td data-label="Situação" className="whitespace-nowrap">
                       <span className={`rounded px-2 py-0.5 text-xs ${sit.cor}`}>{sit.nome}</span>
                       {aguardando && <span className="ml-1 rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">aguardando aprovação</span>}
