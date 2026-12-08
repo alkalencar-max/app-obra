@@ -39,6 +39,7 @@ export default async function Empreiteiro({ params }: PageProps<"/obras/[id]/emp
                 <th>Empreiteiros</th>
                 <th className="text-right">Menor total</th>
                 <th>Escolhido</th>
+                <th className="print:hidden"></th>
               </tr>
             </thead>
             <tbody>
@@ -59,6 +60,9 @@ export default async function Empreiteiro({ params }: PageProps<"/obras/[id]/emp
                     <td data-label="Escolhido">
                       {escolhido?.fornecedores?.nome ?? <span className="text-xs text-stone-500">não escolhido</span>}
                       {c.contrato_id && <span className="ml-1 rounded bg-sky-100 px-2 py-0.5 text-xs text-sky-800">com contrato</span>}
+                    </td>
+                    <td className="whitespace-nowrap print:hidden">
+                      <Link href={`/obras/${id}/empreiteiro/${c.id}/cronograma`} className="botao-mini-neutro">Cronograma do empreiteiro</Link>
                     </td>
                   </tr>
                 );
