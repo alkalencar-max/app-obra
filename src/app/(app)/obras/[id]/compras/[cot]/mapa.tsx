@@ -263,7 +263,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         </div>
       )}
       {verMelhor && (
-        <div className="overflow-x-auto rounded-md border border-sky-200 bg-sky-50 p-3 text-sm [print-color-adjust:exact] print:overflow-visible">
+        <div className="overflow-x-auto rounded-md border border-sky-200 bg-sky-50 p-3 text-sm [print-color-adjust:exact] print:overflow-visible print:break-inside-avoid">
           <p className="mb-2 font-semibold text-sky-900">Melhor preço de cada item <span className="text-xs font-normal text-sky-800">(destacado em azul no mapa; sai no PDF enquanto este modo estiver ligado)</span></p>
           <table className="w-full min-w-[560px] text-xs print:min-w-0">
             <thead>

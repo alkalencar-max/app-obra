@@ -200,6 +200,24 @@ html {
   .cartao {
     box-shadow: none !important;
   }
+  /* Títulos ficam com o conteúdo logo abaixo; cabeçalho de tabela se repete em cada página. */
+  h1,
+  h2,
+  h3,
+  .cartao-cab {
+    break-after: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  /* Blocos altos podem quebrar (marcados na hora de imprimir), para não sobrar página quase vazia. */
+  .quebra-livre {
+    break-inside: auto !important;
+  }
+  /* Na impressão nada rola de lado: tabela com rolagem vira bloco inteiro e pode pular de página. */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
   .kpi,
   .kpi-forte {
     box-shadow: none !important;
