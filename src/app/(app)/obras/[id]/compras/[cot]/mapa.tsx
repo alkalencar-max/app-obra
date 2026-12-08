@@ -195,7 +195,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
               {propostas.map((p, n) => {
                 const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
                 return [
-                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)} ${ehMelhor(p.id, i.id) ? "outline-2 -outline-offset-2 outline-sky-500 print:outline-0" : ""}`}>
+                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)} ${ehMelhor(p.id, i.id) ? "outline-2 -outline-offset-2 outline-sky-500 [print-color-adjust:exact]" : ""}`}>
                     {campo(`preco_${p.id}_${i.id}`)}
                     {p.cotou?.[i.id] && (
                       <span className="block max-w-[9rem] whitespace-normal break-words text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
@@ -263,9 +263,9 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         </div>
       )}
       {verMelhor && (
-        <div className="overflow-x-auto rounded-md border border-sky-200 bg-sky-50 p-3 text-sm print:hidden">
-          <p className="mb-2 font-semibold text-sky-900">Melhor preço de cada item <span className="text-xs font-normal text-sky-800">(destacado em azul no mapa; não sai no PDF)</span></p>
-          <table className="w-full min-w-[560px] text-xs">
+        <div className="overflow-x-auto rounded-md border border-sky-200 bg-sky-50 p-3 text-sm [print-color-adjust:exact] print:overflow-visible">
+          <p className="mb-2 font-semibold text-sky-900">Melhor preço de cada item <span className="text-xs font-normal text-sky-800">(destacado em azul no mapa; sai no PDF enquanto este modo estiver ligado)</span></p>
+          <table className="w-full min-w-[560px] text-xs print:min-w-0">
             <thead>
               <tr className="text-left text-sky-900">
                 <th className="py-1">Item</th>
