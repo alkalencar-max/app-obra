@@ -182,6 +182,12 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
         </section>
       )}
 
+      <section className="cartao flex flex-wrap items-center gap-2 text-sm print:hidden">
+        <h2 className="w-full">Cronograma físico-financeiro do empreiteiro</h2>
+        <span>Cronograma só desta planilha do empreiteiro (item por item, mês a mês), separado do cronograma geral da obra. Ao salvar, ele vira o previsto do contrato de medição.</span>
+        <Link href={`/obras/${id}/empreiteiro/${cot}/cronograma`} className="botao">Abrir cronograma do empreiteiro</Link>
+      </section>
+
       <section className="cartao print:hidden">
         <h2>Contrato de medição</h2>
         {contrato ? (
