@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { txt, valorBr } from "@/lib/campos";
 import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { normalizar, type EtapaOrcamento } from "@/lib/orcamento";
+import { aplicarEapBase } from "@/lib/eap-base";
 import { exigirEmpresa } from "@/lib/sessao";
 
 const TIPOS = ["material", "servico", "equipamento"];
@@ -96,4 +97,17 @@ export async function reordenarEtapas(obraId: string, ids: string[]): Promise<{ 
   if (falha?.error) return { erro: falha.error.message };
   revalidatePath(`/obras/${obraId}`, "layout");
   return {};
+}
+
+// Completa o orçamento com as etapas e itens da EAP base que ainda faltam (nada do que já existe muda).
+export async function completarComEapBase(obraId: string, _antes: unknown): Promise<{ erro?: string; etapas?: number; itens?: number }> {
+  const { supabase, empresaId, admin } = await exigirEmpresa();
+  if (!admin) return { erro: "Só o administrador pode aplicar a EAP base." };
+  try {
+    const r = await aplicarEapBase(supabase, empresaId, obraId);
+    revalidatePath(`/obras/${obraId}`, "layout");
+    return r;
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
 }
