@@ -6,6 +6,7 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { Assinatura } from "../../../compras/[cot]/pedido/folha";
 import { GradeCronograma } from "../../../cronograma/grade";
 import { salvarCronogramaEmpreiteiro } from "../../acoes";
+import { linhasExecucao, type Subitem } from "@/lib/empreiteiro";
 
 const somaMes = (mes: string, n: number) => {
   const [a, m] = mes.split("-").map(Number);
@@ -16,10 +17,10 @@ const somaMes = (mes: string, n: number) => {
 export default async function CronogramaEmpreiteiro({ params }: PageProps<"/obras/[id]/empreiteiro/[cot]/cronograma">) {
   const { id, cot } = await params;
   const { supabase, empresaId } = await exigirEmpresa();
-  const { data: cotacao } = await supabase.from("cotacoes").select("numero, titulo, inicio, proposta_escolhida_id, obras(nome, endereco, inicio_planejado)").eq("id", cot).eq("obra_id", id).maybeSingle();
+  const { data: cotacao } = await supabase.from("cotacoes").select("numero, titulo, inicio, proposta_escolhida_id, abertura, obras(nome, endereco, inicio_planejado)").eq("id", cot).eq("obra_id", id).maybeSingle();
   if (!cotacao) notFound();
   const [{ data: itens }, { data: props }, { data: precos }, logos] = await Promise.all([
-    supabase.from("cotacao_itens").select("id, descricao, quantidade, previsto").eq("cotacao_id", cot).order("ordem"),
+    supabase.from("cotacao_itens").select("id, descricao, unidade, quantidade, previsto, na_abertura, rateio").eq("cotacao_id", cot).order("ordem"),
     supabase.from("cotacao_propostas").select("id, fornecedores(nome)").eq("cotacao_id", cot).order("ordem"),
     supabase.from("cotacao_precos").select("proposta_id, item_id, valor_unitario").eq("cotacao_id", cot),
     carregarLogos(supabase, empresaId, id),
@@ -32,17 +33,18 @@ export default async function CronogramaEmpreiteiro({ params }: PageProps<"/obra
   const nomeBase = (props ?? []).find((p) => p.id === base)?.fornecedores as unknown as { nome: string } | null;
   const obra = cotacao.obras as unknown as { nome: string; endereco: string | null; inicio_planejado: string | null } | null;
 
-  const nMeses = Math.max(1, ...(itens ?? []).map((i) => (i.previsto as number[] | null)?.length ?? 0));
+  // Linhas: os subitens da abertura do m² (no lugar da área construída) e os demais itens.
+  const precoBase = (iid: string) => {
+    const v = precos?.find((p) => p.proposta_id === base && p.item_id === iid)?.valor_unitario;
+    return v == null ? undefined : Number(v);
+  };
+  const execucao = linhasExecucao((itens ?? []).map((i) => ({ ...i, quantidade: Number(i.quantidade) })), precoBase, (cotacao.abertura ?? []) as Subitem[]);
+  const nMeses = Math.max(1, ...execucao.map((l) => l.previsto?.length ?? 0));
   const inicio = (cotacao.inicio ?? obra?.inicio_planejado ?? hojeBr()).slice(0, 7) + "-01";
-  const meses = Array.from({ length: Math.max(nMeses, (itens ?? []).some((i) => i.previsto) ? nMeses : 11) }, (_, k) => somaMes(inicio, k));
+  const meses = Array.from({ length: execucao.some((l) => l.previsto?.length) ? Math.max(nMeses, 8) : 11 }, (_, k) => somaMes(inicio, k));
   const valores: Record<string, number> = {};
-  for (const i of itens ?? []) ((i.previsto as number[] | null) ?? []).forEach((f, k) => f && (valores[`${i.id}|${meses[k]}`] = Number(f)));
-
-  const linhas = (itens ?? []).map((i) => ({
-    id: i.id as string,
-    nome: i.descricao as string,
-    orcado: base ? Math.round(Number(precos?.find((p) => p.proposta_id === base && p.item_id === i.id)?.valor_unitario ?? 0) * Number(i.quantidade) * 100) / 100 : 0,
-  }));
+  for (const l of execucao) (l.previsto ?? []).forEach((f, k) => f && (valores[`${l.chave}|${meses[k]}`] = Number(f)));
+  const linhas = execucao.map((l) => ({ id: l.chave, nome: l.descricao, orcado: base ? Math.round(l.preco * l.quantidade * 100) / 100 : 0 }));
 
   return (
     <div className="space-y-3 print:space-y-2">
@@ -63,7 +65,7 @@ export default async function CronogramaEmpreiteiro({ params }: PageProps<"/obra
         valores={valores}
         salvar={salvarCronogramaEmpreiteiro.bind(null, id, cot)}
         nomes={{ linha: "Item", plural: "itens" }}
-        nota="Digite o % de cada item da planilha do empreiteiro em cada mês. Cada item deve fechar 100%. O mês 1 é o mês de início escolhido acima. Ao salvar, o contrato de medição gerado desta cotação recebe o mesmo previsto (medição 1 = mês 1) e mostra o previsto x medido."
+        nota="Digite o % de cada linha do empreiteiro em cada mês (os subitens da abertura do m² e os demais itens). Cada item deve fechar 100%. O mês 1 é o mês de início escolhido acima. Ao salvar, o contrato de medição gerado desta cotação recebe o mesmo previsto (medição 1 = mês 1) e mostra o previsto x medido."
       />
       <Assinatura assinatura={logos.assinatura} className="hidden print:flex print:!pt-8" />
     </div>

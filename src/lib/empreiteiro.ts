@@ -300,3 +300,76 @@ export function casarItens(lidos: { descricao: string }[], existentes: { id: str
   if (lidos.length === existentes.length) return porNome.map((id, i) => id ?? (usados.has(existentes[i].id) ? null : existentes[i].id));
   return porNome;
 }
+
+// ---------- Abertura do preço do m² em subitens ----------
+// O empreiteiro cota a área construída por m² com tudo embutido. Para medir e montar o cronograma,
+// esse preço é aberto em subitens (como o "cronograma físico-financeiro do empreiteiro"): cada subitem
+// tem um peso (o % da planilha), a etapa do orçamento e a distribuição nos meses.
+// Só entram na abertura os serviços que estão dentro do m²: cobertura, piscina, muros e caixa d'água
+// são itens próprios da cotação, então ficam fora (senão contariam duas vezes).
+
+export type Subitem = { id: string; descricao: string; peso: number; etapa: string; previsto?: number[] | null };
+
+export const ABERTURA_MODELO: Omit<Subitem, "id">[] = [
+  { descricao: "Instalação de canteiro de obras e tapume", peso: 3, etapa: "SERVIÇOS INICIAIS E PROJETOS", previsto: [1] },
+  { descricao: "Estrutural - Locação, acompanhamento e arrasamento", peso: 6, etapa: "ESTRUTURA", previsto: [1] },
+  { descricao: "Estrutural - Blocos de coroamento", peso: 5, etapa: "ESTRUTURA", previsto: [0.5, 0.5] },
+  { descricao: "Estrutural - Laje térrea", peso: 12, etapa: "ESTRUTURA", previsto: [0, 1] },
+  { descricao: "Estrutural - Laje pavimento superior", peso: 12, etapa: "ESTRUTURA", previsto: [0, 0, 1] },
+  { descricao: "Estrutural - Laje cobertura", peso: 12, etapa: "ESTRUTURA", previsto: [0, 0, 0, 1] },
+  { descricao: "Alvenaria", peso: 12, etapa: "ALVENARIA", previsto: [0, 0, 0, 0, 0.5, 0.5] },
+  { descricao: "Reboco interno", peso: 6, etapa: "FASE CINZA", previsto: [0, 0, 0, 0, 0, 0.5, 0.5] },
+  { descricao: "Reboco externo", peso: 6, etapa: "FASE CINZA", previsto: [0, 0, 0, 0, 0, 0, 1] },
+  { descricao: "Contrapiso", peso: 3, etapa: "FASE CINZA", previsto: [0, 0, 0, 0, 0, 0, 0.5, 0.5] },
+  { descricao: "Assentamento de soleiras e divisórias", peso: 1, etapa: "REVESTIMENTO EM GRANITO", previsto: [0, 0, 0, 0, 0, 0, 0, 1] },
+  { descricao: "Elétrica (infraestrutura)", peso: 6, etapa: "INSTALAÇÕES ELÉTRICAS", previsto: [0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.44] },
+  { descricao: "Hidráulica (infraestrutura)", peso: 6, etapa: "INSTALAÇÕES HIDROSSANITÁRIAS", previsto: [0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.44] },
+];
+
+// Linha de execução: o que entra no orçamento, no contrato de medição e no cronograma do empreiteiro.
+// Itens "na abertura" viram os subitens; os demais itens entram como estão.
+export type LinhaExecucao = {
+  chave: string; // "i:<id do item>" ou "s:<id do subitem>"
+  itemId: string | null;
+  subId: string | null;
+  descricao: string;
+  unidade: string | null;
+  quantidade: number;
+  preco: number;
+  rateio: Rateio;
+  previsto: number[] | null;
+};
+type ItemExec = { id: string; descricao: string; unidade: string | null; quantidade: number; rateio?: Rateio | null; na_abertura?: boolean | null; previsto?: number[] | null };
+
+export const pesoTotal = (a: Subitem[]) => a.reduce((s, x) => s + (Number(x.peso) || 0), 0);
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+export function linhasExecucao(itens: ItemExec[], preco: (itemId: string) => number | undefined, abertura: Subitem[]): LinhaExecucao[] {
+  const abre = abertura.length > 0 && itens.some((i) => i.na_abertura) && pesoTotal(abertura) > 0;
+  const base = abre ? itens.filter((i) => i.na_abertura).reduce((s, i) => s + r2(Number(i.quantidade) * (preco(i.id) ?? 0)), 0) : 0;
+  const soma = pesoTotal(abertura);
+  const subs: LinhaExecucao[] = [];
+  if (abre) {
+    let acum = 0;
+    abertura.forEach((x, k) => {
+      const v = k === abertura.length - 1 ? r2(base - acum) : r2((base * (Number(x.peso) || 0)) / soma);
+      acum += v;
+      subs.push({ chave: `s:${x.id}`, itemId: null, subId: x.id, descricao: x.descricao, unidade: "vb", quantidade: 1, preco: v, rateio: [{ etapa: x.etapa, pct: 100 }], previsto: x.previsto ?? null });
+    });
+  }
+  const linhas: LinhaExecucao[] = [];
+  let colocou = false;
+  for (const i of itens) {
+    if (abre && i.na_abertura) {
+      if (!colocou) linhas.push(...subs);
+      colocou = true;
+      continue;
+    }
+    linhas.push({ chave: `i:${i.id}`, itemId: i.id, subId: null, descricao: i.descricao, unidade: i.unidade, quantidade: Number(i.quantidade), preco: preco(i.id) ?? 0, rateio: (i.rateio ?? []) as Rateio, previsto: i.previsto ?? null });
+  }
+  return linhas;
+}
+
+// Linhas de mão de obra do empreiteiro estimadas na EAP base: saem do orçamento (quantidade zero) quando
+// entra o preço do empreiteiro escolhido nas mesmas etapas, para não contar duas vezes.
+export const ehEstimativaMoEmpreiteiro = (descricao: string) => /^MAO DE OBRA EMPREITEIRO/.test(norm(descricao));

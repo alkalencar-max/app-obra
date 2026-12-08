@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
-import { acharEtapa, rateioTexto, somaRateio, type Rateio } from "@/lib/empreiteiro";
+import { acharEtapa, linhasExecucao, pesoTotal, rateioTexto, somaRateio, type Rateio, type Subitem } from "@/lib/empreiteiro";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
 import { BotaoImprimir } from "../../compras/[cot]/imprimir";
@@ -13,7 +13,9 @@ import {
   escolherEmpreiteiro,
   excluirItemEmpreiteiro,
   gerarContratoEmpreiteiro,
+  salvarAbertura,
   salvarEscopo,
+  usarAberturaModelo,
   salvarItemEmpreiteiro,
   salvarValidade,
 } from "../acoes";
@@ -53,6 +55,8 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
     unidade: i.unidade as string | null,
     tipo: null,
     construido: !!i.construido,
+    naAbertura: !!i.na_abertura,
+    previsto: (i.previsto ?? null) as number[] | null,
     rateio: (i.rateio ?? []) as Rateio,
   }));
   const propostas: PropostaMapa[] = (props ?? []).map((p) => ({
@@ -85,6 +89,15 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
   const menor = completos.length ? Math.min(...completos) : null;
   const voltar = `/obras/${id}/empreiteiro/${cot}`;
   const nomesEtapas = (etapas ?? []).map((e) => e.nome as string);
+  const abertura = (cotacao.abertura ?? []) as Subitem[];
+  // Valores da abertura: no preço do escolhido; sem escolha, no menor orçamento completo.
+  const baseResumo = resumo.find((r) => r.p.id === escolhida) ?? resumo.filter((r) => !r.faltam && r.total > 0).sort((a, b) => a.total - b.total)[0];
+  const linhasAbertas = baseResumo
+    ? linhasExecucao(listaItens.map((i) => ({ ...i, na_abertura: i.naAbertura })), (iid) => baseResumo.p.precos[iid], abertura).filter((l) => l.subId)
+    : [];
+  const valorSub = new Map(linhasAbertas.map((l) => [l.subId!, l.preco]));
+  const totalPeso = pesoTotal(abertura);
+  const itensAbertos = listaItens.filter((i) => i.naAbertura);
 
   return (
     <div className="space-y-4">
@@ -203,6 +216,42 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
         </section>
       )}
 
+      <section className="cartao space-y-2 print:hidden">
+        <h2>Abertura do preço do m² em subitens (para medir e para o cronograma)</h2>
+        <p className="text-xs text-stone-500">
+          O empreiteiro cota a área construída por m² com tudo embutido. Aqui esse preço é aberto em subitens, cada um com o seu peso (%), a etapa do orçamento e, no cronograma, os meses. São esses subitens que entram no Orçamento, no contrato de medição e no cronograma do empreiteiro, no lugar dos itens abertos (sem duplicar). Itens abertos agora: {itensAbertos.length ? itensAbertos.map((i) => i.descricao).join("; ") : "nenhum (marque \"abrir em subitens\" na lista de itens abaixo)"}.
+          {baseResumo ? ` Valores pelo preço de ${baseResumo.p.fornecedor}.` : ""}
+        </p>
+        {abertura.length === 0 ? (
+          <form action={usarAberturaModelo.bind(null, id, cot)}>
+            <button className="botao">Abrir pelo modelo do cronograma do empreiteiro</button>
+            <span className="ml-2 text-xs text-stone-500">canteiro, locação, blocos, lajes, alvenaria, reboco, contrapiso, divisórias, elétrica e hidráulica, com os % e os meses da planilha</span>
+          </form>
+        ) : (
+          <form action={salvarAbertura.bind(null, id, cot)} className="space-y-1 text-sm">
+            <datalist id="etapas-obra">{nomesEtapas.map((n) => <option key={n} value={n} />)}</datalist>
+            <div className="grid grid-cols-[1fr_4.5rem_4rem_12rem_7rem_2rem] gap-1 text-xs font-semibold text-stone-500 max-md:hidden">
+              <span>Subitem</span><span className="text-right">Peso</span><span className="text-right">%</span><span>Etapa do orçamento</span><span className="text-right">Valor</span><span />
+            </div>
+            {[...abertura, { id: "", descricao: "", peso: 0, etapa: "" } as Subitem].map((x) => (
+              <div key={x.id || "novo"} className="grid grid-cols-2 items-start gap-1 border-b border-stone-100 py-1 md:grid-cols-[1fr_4.5rem_4rem_12rem_7rem_2rem]">
+                <input type="hidden" name="sub_id" value={x.id} />
+                <textarea className="col-span-2 rounded border border-stone-200 px-1 py-0.5 [field-sizing:content] resize-none leading-snug md:col-span-1" name="sub_descricao" rows={1} defaultValue={x.descricao} placeholder={x.id ? "" : "Novo subitem"} aria-label="Subitem" />
+                <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="sub_peso" defaultValue={x.peso ? String(x.peso).replace(".", ",") : ""} aria-label="Peso" />
+                <span className="py-0.5 text-right text-xs tabular-nums text-stone-600">{x.id && totalPeso ? `${((x.peso / totalPeso) * 100).toFixed(2).replace(".", ",")}%` : ""}</span>
+                <input className="rounded border border-stone-200 px-1 py-0.5 text-xs uppercase" name="sub_etapa" list="etapas-obra" defaultValue={x.etapa} aria-label="Etapa" />
+                <span className="py-0.5 text-right text-xs tabular-nums">{x.id && valorSub.has(x.id) ? reais(valorSub.get(x.id)!) : ""}</span>
+                <label className="flex items-center justify-center" title="Excluir subitem">{x.id && <input type="checkbox" name="sub_excluir" value={x.id} aria-label="Excluir" />}</label>
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button className="botao-secundario">Salvar abertura</button>
+              <span className="text-xs text-stone-500">Peso total {String(Math.round(totalPeso * 100) / 100).replace(".", ",")} (o % é sempre sobre a soma dos pesos). Marque a caixa da direita para excluir.{linhasAbertas.length ? ` Soma dos subitens: ${reais(linhasAbertas.reduce((s, l) => s + l.preco, 0))}.` : ""}</span>
+            </div>
+          </form>
+        )}
+      </section>
+
       <section className="cartao flex flex-wrap items-center gap-2 text-sm print:hidden">
         <h2 className="w-full">Cronograma físico-financeiro do empreiteiro</h2>
         <span>Cronograma só desta planilha do empreiteiro (item por item, mês a mês), separado do cronograma geral da obra. Ao salvar, ele vira o previsto do contrato de medição.</span>
@@ -243,8 +292,12 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
                 <textarea className="col-span-2 rounded border border-stone-200 px-1 py-0.5 md:col-span-1 [field-sizing:content] resize-none leading-snug whitespace-pre-wrap break-words" name="descricao" defaultValue={i.descricao} rows={Math.max(1, Math.ceil(String(i.descricao).length / 48))} aria-label="Descrição" required />
                 <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
                 <input className="rounded border border-stone-200 px-1 py-0.5" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
-                <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="construido" defaultChecked={i.construido} /> construído</label>
+                <span className="flex flex-col text-xs">
+                  <label className="flex items-center gap-1"><input type="checkbox" name="construido" defaultChecked={i.construido} /> construído</label>
+                  <label className="flex items-center gap-1"><input type="checkbox" name="na_abertura" defaultChecked={i.naAbertura} /> abrir em subitens</label>
+                </span>
                 <span className="col-span-2 md:col-span-1">
+                  {i.naAbertura && abertura.length > 0 && <span className="block text-[10px] text-sky-700">aberto em subitens: as etapas vêm da abertura</span>}
                   <input className="w-full rounded border border-stone-200 px-1 py-0.5 text-xs uppercase" name="rateio" defaultValue={rateioTexto(i.rateio)} aria-label="Rateio por etapa" placeholder="ESTRUTURA 100" />
                   {(Math.abs(soma - 100) > 0.01 || novas.length > 0) && (
                     <span className="block text-[10px] text-amber-700">
