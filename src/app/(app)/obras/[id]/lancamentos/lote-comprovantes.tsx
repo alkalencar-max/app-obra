@@ -57,17 +57,23 @@ export function LoteComprovantes({
     }));
     setItens((lista) => [...lista, ...novos]);
     // Um de cada vez: o leitor fica carregado e o celular não trava.
+    // Um PDF com vários comprovantes vira uma linha para cada um, todas com o mesmo arquivo anexado.
     for (let n = 0; n < arquivos.length; n++) {
       const r = await lerArquivo(obraId, arquivos[n]);
-      mudar(novos[n].chave, {
+      const lista = r.comprovantes?.length ? r.comprovantes : [r];
+      const linhas: Item[] = lista.map((c, k) => ({
+        chave: k === 0 ? novos[n].chave : crypto.randomUUID(),
+        arquivo: lista.length > 1 ? `${arquivos[n].name} · comprovante ${k + 1} de ${lista.length}` : arquivos[n].name,
         lendo: false,
         caminho: r.caminho ?? "",
-        data: r.data ?? hoje,
-        valor: valorBrTexto(r.valor),
-        fornecedor: r.favorecido?.toUpperCase() ?? "",
-        descricao: r.descricao?.toUpperCase() ?? "",
+        data: c.data ?? hoje,
+        valor: valorBrTexto(c.valor),
+        fornecedor: c.favorecido?.toUpperCase() ?? "",
+        descricao: c.descricao?.toUpperCase() ?? "",
+        apropriacao_id: "",
         aviso: r.erro,
-      });
+      }));
+      setItens((atual) => atual.flatMap((i) => (i.chave === novos[n].chave ? linhas.map((l) => ({ ...l, apropriacao_id: i.apropriacao_id })) : [i])));
     }
   }
 
@@ -116,7 +122,7 @@ export function LoteComprovantes({
           />
         </label>
         <span className="text-sm text-stone-600">
-          Selecione vários PIX, boletos ou recibos. Cada um vira uma linha: confira e escolha a apropriação.
+          Selecione vários PIX, boletos ou recibos (ou um PDF com vários dentro). Cada comprovante vira uma linha: confira e escolha a apropriação.
         </span>
         {resumo && <span className="text-sm font-medium text-emerald-700">{resumo}</span>}
       </div>
