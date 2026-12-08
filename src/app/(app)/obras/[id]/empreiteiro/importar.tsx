@@ -9,7 +9,7 @@ import { importarPlanilhaEmpreiteiro } from "./acoes";
 
 // Importa a planilha de cotação do empreiteiro (.xlsx): a aba "Empreiteiro" preenchida por ele
 // ou o "Mapa de Cotações" com vários empreiteiros. Os preços vão para a coluna de cada um.
-export function ImportarPlanilha({ obraId, cotacaoId, aberto = false }: { obraId: string; cotacaoId: string | null; aberto?: boolean }) {
+export function ImportarPlanilha({ obraId, cotacaoId, aberto = false, titulo = "Importar planilha do empreiteiro (.xlsx)" }: { obraId: string; cotacaoId: string | null; aberto?: boolean; titulo?: string }) {
   const [lida, setLida] = useState<PlanilhaEmpreiteiro | null>(null);
   const [abas, setAbas] = useState<{ sheet: string; data: Celula[][] }[]>([]);
   const [aba, setAba] = useState("");
@@ -55,8 +55,8 @@ export function ImportarPlanilha({ obraId, cotacaoId, aberto = false }: { obraId
   const totais = lida?.propostas.map((_, n) => lida.itens.reduce((s, i) => s + (i.precos[n] ?? 0) * i.quantidade, 0)) ?? [];
 
   return (
-    <details className="cartao print:hidden" open={aberto}>
-      <summary className="cursor-pointer text-sm font-semibold">Importar planilha do empreiteiro (.xlsx)</summary>
+    <details className={cotacaoId ? "rounded-md border border-stone-200 p-3 print:hidden" : "cartao print:hidden"} open={aberto}>
+      <summary className="cursor-pointer text-sm font-semibold">{titulo}</summary>
       <p className="mt-2 text-xs text-stone-500">
         Aceita a aba &quot;Empreiteiro&quot; preenchida por um empreiteiro ou a aba &quot;Mapa de Cotações&quot; com vários. {cotacaoId ? "Os preços entram na coluna de cada empreiteiro deste orçamento (os itens são casados pela descrição ou pela posição)." : "Cria o orçamento do empreiteiro com os itens e os preços da planilha."}
       </p>

@@ -101,6 +101,27 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
       {ok && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">{String(ok)}</p>}
       <FaixaAprovacao tabela="cotacoes" id={cot} obraId={id} aprovadoEm={cotacao.aprovado_em} admin={admin} />
 
+      <section className="cartao space-y-2 print:hidden">
+        <h2>Enviar ao empreiteiro e importar de volta</h2>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <a href={`/obras/${id}/empreiteiro/${cot}/planilha`} className="botao" download>⬇ Baixar planilha em branco para o empreiteiro</a>
+          {propostas.length > 0 && (
+            <details className="relative">
+              <summary className="botao-secundario cursor-pointer list-none">Planilha já preenchida de um empreiteiro</summary>
+              <div className="absolute z-10 mt-1 flex min-w-64 flex-col gap-1 rounded-md border border-stone-200 bg-white p-2 shadow">
+                {propostas.map((p) => (
+                  <a key={p.id} href={`/obras/${id}/empreiteiro/${cot}/planilha?proposta=${p.id}`} download className="rounded px-2 py-1 hover:bg-amber-50">{p.fornecedor}</a>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+        <p className="text-xs text-stone-500">
+          A planilha vai com os itens, quantidades e o escopo desta cotação. O empreiteiro preenche só as células amarelas (dados dele, valor unitário e observações) e as fórmulas somam sozinhas. Mande pelo WhatsApp ou e-mail e, quando voltar, importe aqui embaixo: os preços dele entram direto na coluna dele no mapa.
+        </p>
+        <ImportarPlanilha obraId={id} cotacaoId={cot} aberto titulo="Importar planilha preenchida pelo empreiteiro (.xlsx)" />
+      </section>
+
       <Mapa
         key={[...listaItens.map((i) => `${i.id}:${i.quantidade}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")}
         obraId={id}
@@ -219,7 +240,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
             return (
               <form key={i.id} action={salvarItemEmpreiteiro.bind(null, id, cot)} className="grid grid-cols-2 items-center gap-1 border-b border-stone-100 py-1.5 md:grid-cols-[1fr_5.5rem_3.5rem_6rem_1fr_6rem]">
                 <input type="hidden" name="id" value={i.id} />
-                <input className="col-span-2 rounded border border-stone-200 px-1 py-0.5 md:col-span-1" name="descricao" defaultValue={i.descricao} aria-label="Descrição" required />
+                <textarea className="col-span-2 rounded border border-stone-200 px-1 py-0.5 md:col-span-1 [field-sizing:content] resize-none leading-snug whitespace-pre-wrap break-words" name="descricao" defaultValue={i.descricao} rows={Math.max(1, Math.ceil(String(i.descricao).length / 48))} aria-label="Descrição" required />
                 <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
                 <input className="rounded border border-stone-200 px-1 py-0.5" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
                 <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="construido" defaultChecked={i.construido} /> construído</label>
@@ -300,7 +321,6 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
         </section>
       )}
 
-      <ImportarPlanilha obraId={id} cotacaoId={cot} />
     </div>
   );
 }

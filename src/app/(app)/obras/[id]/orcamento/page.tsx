@@ -135,7 +135,7 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
                       <td colSpan={7} className={`p-0 ${i.preco_base ? "border-l-4 border-l-sky-400" : ""}`}>
                         <form action={salvarItem.bind(null, id)} className="grid grid-cols-3 items-center gap-1 px-1 py-2 sm:grid-cols-[1fr_7rem_5rem_4rem_6.5rem_7rem_5.5rem] sm:px-2 sm:py-1">
                           <input type="hidden" name="id" value={i.id} />
-                          <input className="col-span-3 rounded border border-transparent px-1 py-0.5 font-medium hover:border-stone-200 focus:border-amber-500 max-sm:border-stone-200 sm:col-span-1 sm:font-normal" name="descricao" defaultValue={i.descricao} aria-label="Descrição" />
+                          <textarea className="col-span-3 rounded border border-transparent px-1 py-0.5 font-medium hover:border-stone-200 focus:border-amber-500 max-sm:border-stone-200 sm:col-span-1 sm:font-normal [field-sizing:content] resize-none leading-snug whitespace-pre-wrap break-words" name="descricao" defaultValue={i.descricao} rows={Math.max(1, Math.ceil(String(i.descricao).length / 48))} aria-label="Descrição" />
                           <select className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs hover:border-stone-200" name="tipo" defaultValue={i.tipo} aria-label="Tipo">
                             {TIPOS.map((t) => <option key={t.valor} value={t.valor}>{t.nome}</option>)}
                           </select>

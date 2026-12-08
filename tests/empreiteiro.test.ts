@@ -77,3 +77,20 @@ test("casa itens pela descrição ou pela posição", () => {
   assert.deepEqual(casarItens([{ descricao: "Área térreo (inclui garagem)" }, { descricao: "dreno" }], existentes), ["a", "b"]);
   assert.deepEqual(casarItens([{ descricao: "outro" }], existentes), [null]);
 });
+
+test("a planilha gerada para o empreiteiro volta lida com os mesmos itens e preços", async () => {
+  const { gerarPlanilhaEmpreiteiro } = await import("../src/lib/planilha-empreiteiro.ts");
+  const { default: ler } = await import("read-excel-file/node");
+  const itens = [
+    { descricao: "ÁREA CONSTRUÍDA – TÉRREO", unidade: "m²", quantidade: 127.32, construido: true },
+    { descricao: "DRENO", unidade: "m", quantidade: 75, construido: false },
+  ];
+  const buf = await gerarPlanilhaEmpreiteiro({ empresa: "Teste", obra: "Obra", titulo: "MO", numero: 1, itens, incluso: "Alvenaria", naoIncluso: "Materiais", empreiteiro: { nome: "FJA", prazo: "11 MESES", condicao: null, validade: null, precos: [1392, 90] } });
+  const abas = (await ler(buf)) as unknown as { data: unknown[][] }[];
+  const r = lerPlanilhaEmpreiteiro(abas[0].data as never);
+  assert.equal(r.propostas[0].empreiteiro, "FJA");
+  assert.deepEqual(r.itens.map((i) => [i.descricao, i.unidade, i.quantidade, i.construido, i.precos[0]]), [
+    ["ÁREA CONSTRUÍDA – TÉRREO", "m²", 127.32, true, 1392],
+    ["DRENO", "m", 75, false, 90],
+  ]);
+});

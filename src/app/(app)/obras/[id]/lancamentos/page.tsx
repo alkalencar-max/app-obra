@@ -252,7 +252,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
               {porApropriacao.map(([nome, valor]) => (
                 <li key={nome} className="flex justify-between gap-3 border-b border-amber-100">
-                  <span className="truncate">{nome}</span>
+                  <span className="break-words">{nome}</span>
                   <span className="tabular-nums">{reais(valor)}</span>
                 </li>
               ))}

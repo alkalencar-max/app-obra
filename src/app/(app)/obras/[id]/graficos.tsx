@@ -44,9 +44,9 @@ export function BarrasEtapas({ etapas }: { etapas: Etapa[] }) {
             title={`${e.nome}\nOrçado: ${reais(e.orcado)}\nRealizado: ${reais(e.pago)}\nSaldo: ${reais(e.orcado - e.pago)}`}
           >
             {e.href ? (
-              <Link href={e.href} className="link-detalhe col-span-2 truncate sm:col-span-1">{e.nome}</Link>
+              <Link href={e.href} className="link-detalhe col-span-2 break-words sm:col-span-1">{e.nome}</Link>
             ) : (
-              <span className="col-span-2 truncate text-stone-700 sm:col-span-1">{e.nome}</span>
+              <span className="col-span-2 break-words text-stone-700 sm:col-span-1">{e.nome}</span>
             )}
             <div className="relative h-4 print:h-2.5">
               <div className="absolute inset-y-0 left-0 rounded" style={{ width: pct(e.orcado), background: COR.orcado }} />
@@ -156,7 +156,7 @@ export function Pizza({ linhas }: { linhas: { nome: string; valor: number }[] })
         {fatias.map((f) => (
           <li key={f.nome} className="flex items-center gap-2">
             <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: f.cor }} />
-            <span className="flex-1 truncate text-stone-700">{f.nome}</span>
+            <span className="flex-1 break-words text-stone-700">{f.nome}</span>
             <span className="tabular-nums text-stone-600">{porcento(f.valor / total)}</span>
           </li>
         ))}
