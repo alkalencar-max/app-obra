@@ -115,7 +115,7 @@ export async function importarPlanilhaEmpreiteiro(obraId: string, cotacaoId: str
     }
     const { data, error } = await supabase
       .from("cotacao_itens")
-      .insert({ empresa_id: empresaId, cotacao_id: cotId, ordem: ++ordem, descricao: it.descricao.replace(/\.$/, "").toUpperCase(), quantidade: it.quantidade, unidade: it.unidade, tipo: "servico", construido: it.construido, rateio: rateioPadrao(it.descricao) })
+      .insert({ empresa_id: empresaId, cotacao_id: cotId, ordem: ++ordem, descricao: it.descricao.replace(/\.$/, "").toUpperCase(), quantidade: it.quantidade, unidade: it.unidade, tipo: "servico", construido: it.construido, ...(it.coeficiente != null ? { coeficiente: it.coeficiente } : {}), rateio: rateioPadrao(it.descricao) })
       .select("id")
       .single();
     if (error) return { erro: error.message };
@@ -174,6 +174,7 @@ export async function salvarItemEmpreiteiro(obraId: string, cotacaoId: string, f
   if (!txt(form, "orcamento_item_id") && rateio.length && Math.abs(somaRateio(rateio) - 100) > 0.01) throw new Error(`O rateio por etapa deve somar 100% (está em ${somaRateio(rateio)}%).`);
   const linha = {
     descricao, quantidade, unidade: txt(form, "unidade"), construido: form.get("construido") === "on", na_abertura: form.get("na_abertura") === "on",
+    ...(form.has("coeficiente") ? { coeficiente: Number.isFinite(valorBr(txt(form, "coeficiente"))) && valorBr(txt(form, "coeficiente")) >= 0 ? valorBr(txt(form, "coeficiente")) : 1 } : {}),
     ...(form.has("rateio") || !id ? { rateio } : {}),
     ...(form.has("orcamento_item_id") ? { orcamento_item_id: txt(form, "orcamento_item_id") } : {}),
   };

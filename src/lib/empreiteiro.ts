@@ -140,7 +140,7 @@ export function lerRateioTexto(s: string): Rateio {
 
 // ---------- Leitura da planilha ----------
 
-export type ItemLido = { descricao: string; unidade: string; quantidade: number; construido: boolean; precos: (number | null)[]; obs: (string | null)[] };
+export type ItemLido = { descricao: string; unidade: string; quantidade: number; construido: boolean; coeficiente?: number | null; precos: (number | null)[]; obs: (string | null)[] };
 export type PropostaLida = { empreiteiro: string; cnpj: string | null; contato: string | null; data: string | null; validade: string | null; prazo: string | null; condicao: string | null };
 export type PlanilhaEmpreiteiro = { obra: string | null; itens: ItemLido[]; propostas: PropostaLida[]; incluso: string | null; naoIncluso: string | null; avisos: string[] };
 
@@ -225,6 +225,7 @@ export function lerPlanilhaEmpreiteiro(linhas: Celula[][]): PlanilhaEmpreiteiro 
   const colUnit = mapa ? -1 : cab.cab.findIndex((c) => /^VALOR UNITARIO/.test(c));
   const colObs = mapa ? -1 : cab.cab.findIndex((c) => /^OBSERVAC/.test(c));
   const colUnd = cab.cab.findIndex((c) => /^(UNIDADE|UND|UN)\.?$/.test(c));
+  const colCoef = cab.cab.findIndex((c) => /^COEF/.test(c));
   const propostas: PropostaLida[] = mapa
     ? colunasMapa.map((c) => ({ empreiteiro: c.nome, cnpj: null, contato: null, data: null, validade: null, prazo: null, condicao: null }))
     : [{
@@ -272,6 +273,7 @@ export function lerPlanilhaEmpreiteiro(linhas: Celula[][]): PlanilhaEmpreiteiro 
       unidade: (colUnd >= 0 ? texto(l[colUnd]) : null) ?? unidadeDe(d),
       quantidade: q,
       construido,
+      coeficiente: colCoef >= 0 ? numero(l[colCoef]) : null,
       precos: colsPreco.map((c) => (c >= 0 ? numero(l[c]) : null)),
       obs: colsPreco.map(() => (colObs >= 0 ? texto(l[colObs]) : null)),
     });
@@ -420,4 +422,22 @@ export function ligarModelo<E extends { id: string; nome: string }, I extends { 
       criar: !item && etapa && m.item ? m.item : null,
     };
   });
+}
+
+// ---------- Casa - Geral x Demais elementos ----------
+// Casa - Geral (construido): pacote de preço fechado, com área equivalente = área bruta x coeficiente.
+// Demais elementos: sem equivalência. R$/m² da casa = total geral / área equivalente da Casa - Geral.
+export type ItemGrupo = { id: string; quantidade: number; construido: boolean; coeficiente?: number | null };
+export const coef = (i: { coeficiente?: number | null }) => (i.coeficiente == null ? 1 : Number(i.coeficiente));
+export const areaEquivalente = (i: ItemGrupo) => Number(i.quantidade) * coef(i);
+export function resumoGrupos(itens: ItemGrupo[], preco: (itemId: string) => number | null | undefined) {
+  const tot = (lista: ItemGrupo[]) => lista.reduce((s, i) => { const u = preco(i.id); return s + (u == null ? 0 : r2(u * Number(i.quantidade))); }, 0);
+  const casa = itens.filter((i) => i.construido);
+  const demais = itens.filter((i) => !i.construido);
+  const areaBruta = casa.reduce((s, i) => s + Number(i.quantidade), 0);
+  const areaEq = casa.reduce((s, i) => s + areaEquivalente(i), 0);
+  const totalCasa = r2(tot(casa));
+  const totalDemais = r2(tot(demais));
+  const total = r2(totalCasa + totalDemais);
+  return { areaBruta, areaEq, totalCasa, totalDemais, total, m2Casa: areaEq ? totalCasa / areaEq : null, m2Total: areaEq ? total / areaEq : null };
 }

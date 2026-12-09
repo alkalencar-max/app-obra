@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MODELO_PADRAO, acharEtapa, casarItens, lerPlanilhaEmpreiteiro, lerRateioTexto, ligarModelo, linhasExecucao, precosNaEap, rateioPadrao, somaRateio } from "../src/lib/empreiteiro.ts";
+import { MODELO_PADRAO, resumoGrupos, acharEtapa, casarItens, lerPlanilhaEmpreiteiro, lerRateioTexto, ligarModelo, linhasExecucao, precosNaEap, rateioPadrao, somaRateio } from "../src/lib/empreiteiro.ts";
 
 // Aba "Empreiteiro" preenchida por um empreiteiro (como a da FJA).
 const planilhaEmpreiteiro = [
@@ -83,15 +83,17 @@ test("a planilha gerada para o empreiteiro volta lida com os mesmos itens e pre�
   const { default: ler } = await import("read-excel-file/node");
   const itens = [
     { descricao: "ÁREA CONSTRUÍDA – TÉRREO", unidade: "m²", quantidade: 127.32, construido: true },
+    { descricao: "CAIXA D'ÁGUA", unidade: "m²", quantidade: 12.47, construido: true, coeficiente: 0.75 },
     { descricao: "DRENO", unidade: "m", quantidade: 75, construido: false },
   ];
-  const buf = await gerarPlanilhaEmpreiteiro({ empresa: "Teste", obra: "Obra", titulo: "MO", numero: 1, itens, incluso: "Alvenaria", naoIncluso: "Materiais", empreiteiro: { nome: "FJA", prazo: "11 MESES", condicao: null, validade: null, precos: [1392, 90] } });
+  const buf = await gerarPlanilhaEmpreiteiro({ empresa: "Teste", obra: "Obra", titulo: "MO", numero: 1, itens, incluso: "Alvenaria", naoIncluso: "Materiais", empreiteiro: { nome: "FJA", prazo: "11 MESES", condicao: null, validade: null, precos: [1392, 754, 90] } });
   const abas = (await ler(buf)) as unknown as { data: unknown[][] }[];
   const r = lerPlanilhaEmpreiteiro(abas[0].data as never);
   assert.equal(r.propostas[0].empreiteiro, "FJA");
-  assert.deepEqual(r.itens.map((i) => [i.descricao, i.unidade, i.quantidade, i.construido, i.precos[0]]), [
-    ["ÁREA CONSTRUÍDA – TÉRREO", "m²", 127.32, true, 1392],
-    ["DRENO", "m", 75, false, 90],
+  assert.deepEqual(r.itens.map((i) => [i.descricao, i.unidade, i.quantidade, i.construido, i.coeficiente, i.precos[0]]), [
+    ["ÁREA CONSTRUÍDA – TÉRREO", "m²", 127.32, true, 1, 1392],
+    ["CAIXA D'ÁGUA", "m²", 12.47, true, 0.75, 754],
+    ["DRENO", "m", 75, false, null, 90],
   ]);
 });
 
@@ -136,4 +138,24 @@ test("modelo de abertura liga pelo nome da etapa e do item; o que falta é criad
   assert.equal(r[2].etapaId, null);
   assert.equal(r[2].criar, null);
   assert.equal(MODELO_PADRAO.length, 13);
+});
+
+test("Casa - Geral com área equivalente, demais elementos e R$/m² pela área equivalente (FJA na Dubai)", () => {
+  const casa = [
+    ["t", 127.32, 1, 1392], ["s", 97.67, 1, 1392], ["cx", 12.47, 0.75, 754], ["cob", 128.68, 0, 255.2], ["pd", 31.04, 0.75, 522],
+    ["mq", 30.91, 0.25, 522], ["bei", 48.71, 0.25, 406], ["pil", 1.84, 0.25, 1392], ["pis", 20.06, 1, 2088],
+  ] as const;
+  const demais = [["cont", 238.05, 640], ["calc", 75.47, 208.8], ["dreno", 75, 208.8], ["muros", 97.2, 324.8]] as const;
+  const itens = [
+    ...casa.map(([id, q, c]) => ({ id, quantidade: q, coeficiente: c, construido: true })),
+    ...demais.map(([id, q]) => ({ id, quantidade: q, construido: false })),
+  ];
+  const preco = Object.fromEntries([...casa.map((x) => [x[0], x[3]]), ...demais.map((x) => [x[0], x[2]])]) as Record<string, number>;
+  const r = resumoGrupos(itens, (id) => preco[id]);
+  assert.equal(Math.round(r.areaBruta * 100) / 100, 498.7);
+  assert.equal(Math.round(r.areaEq * 100) / 100, 298.05);
+  assert.equal(r.totalCasa, 451988.32);
+  assert.equal(r.totalDemais, 215340.7);
+  assert.equal(r.total, 667329.02);
+  assert.equal(Math.round(r.m2Total! * 100) / 100, 2239.0);
 });
