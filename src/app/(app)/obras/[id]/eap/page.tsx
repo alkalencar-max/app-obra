@@ -5,7 +5,7 @@ import { excluirEtapa } from "../orcamento/acoes";
 import { CompletarEapBase } from "../orcamento/eap-base";
 import { NomeEtapa } from "../orcamento/nome-etapa";
 import { NovaEtapa } from "../orcamento/nova-etapa";
-import { OrdenarEtapas } from "../orcamento/ordenar-etapas";
+import { ListaEtapas } from "./lista-etapas";
 
 export const metadata = { title: "EAP" };
 
@@ -37,14 +37,14 @@ export default async function Eap({ params }: PageProps<"/obras/[id]/eap">) {
         <p className="text-xs text-stone-500">{lista.length} etapas · orçamento {reais(total)}</p>
       </section>
 
-      <OrdenarEtapas key={lista.map((e) => e.id).join()} obraId={id} ids={lista.map((e) => e.id as string)} nomes={lista.map((e) => e.nome as string)}>
-        {lista.map((e, n) => {
+      <ListaEtapas key={lista.map((e) => e.id).join()} obraId={id} ids={lista.map((e) => e.id as string)} nomes={lista.map((e) => e.nome as string)}>
+        {lista.map((e) => {
           const itensEtapa = nItens.get(e.id) ?? 0;
           const meses = nMeses.get(e.id) ?? 0;
           return (
             <div key={e.id} id={`etapa-${e.id}`} className="cartao space-y-2 scroll-mt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-semibold">{n + 1}. {e.nome}</span>
+                <span className="font-semibold">{e.nome}</span>
                 <span className="flex flex-wrap items-center gap-3 text-xs text-stone-500">
                   <Link href={`/obras/${id}/orcamento#etapa-${e.id}`} className="underline decoration-stone-300">{itensEtapa} {itensEtapa === 1 ? "item" : "itens"} no orçamento</Link>
                   <span className={meses ? "" : "text-red-700"}>{meses ? `${meses} ${meses > 1 ? "meses" : "mês"} no cronograma` : "sem cronograma"}</span>
@@ -64,8 +64,8 @@ export default async function Eap({ params }: PageProps<"/obras/[id]/eap">) {
             </div>
           );
         })}
-      </OrdenarEtapas>
-      <NovaEtapa obraId={id} />
+      </ListaEtapas>
+      <NovaEtapa obraId={id} proxima={lista.length + 1} />
       {admin && <CompletarEapBase obraId={id} />}
     </div>
   );
