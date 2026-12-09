@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
-import { acharEtapa, linhasExecucao, pesoTotal, rateioTexto, resumoGrupos, somaRateio, type Rateio, type Subitem } from "@/lib/empreiteiro";
+import { acharEtapa, rateioTexto, resumoGrupos, somaRateio, type Rateio, type Subitem } from "@/lib/empreiteiro";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
 import { BotaoImprimir } from "../../compras/[cot]/imprimir";
@@ -21,6 +21,7 @@ import {
   salvarValidade,
 } from "../acoes";
 import { ImportarPlanilha } from "../importar";
+import { FormAbertura } from "./abertura";
 
 export async function generateMetadata({ params }: PageProps<"/obras/[id]/empreiteiro/[cot]">) {
   const { cot } = await params;
@@ -64,7 +65,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
     tipo: null,
     construido: !!i.construido,
     coeficiente: i.coeficiente == null ? 1 : Number(i.coeficiente),
-    naAbertura: !!i.na_abertura,
+    naAbertura: !!i.construido, // a abertura vale para todo o grupo Casa - Geral
     previsto: (i.previsto ?? null) as number[] | null,
     rateio: (i.rateio ?? []) as Rateio,
     orcamentoItemId: (i.orcamento_item_id ?? null) as string | null,
@@ -99,12 +100,9 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
   const abertura = (cotacao.abertura ?? []) as Subitem[];
   // Valores da abertura: no preço do escolhido; sem escolha, no menor orçamento completo.
   const baseResumo = resumo.find((r) => r.p.id === escolhida) ?? resumo.filter((r) => !r.faltam && r.total > 0).sort((a, b) => a.total - b.total)[0];
-  const linhasAbertas = baseResumo
-    ? linhasExecucao(listaItens.map((i) => ({ ...i, na_abertura: i.naAbertura, orcamento_item_id: i.orcamentoItemId })), (iid) => baseResumo.p.precos[iid], abertura).filter((l) => l.subId)
-    : [];
-  const valorSub = new Map(linhasAbertas.map((l) => [l.subId!, l.preco]));
-  const totalPeso = pesoTotal(abertura);
-  const itensAbertos = listaItens.filter((i) => i.naAbertura);
+  // Valor a abrir = subtotal Casa - Geral do empreiteiro base (os demais elementos vão direto na etapa).
+  const baseCasa = baseResumo ? listaItens.filter((i) => i.construido).reduce((s, i) => s + Math.round(i.quantidade * (baseResumo.p.precos[i.id] ?? 0) * 100) / 100, 0) : 0;
+  const itensAbertos = listaItens.filter((i) => i.construido);
 
   return (
     <div className="space-y-4">
@@ -226,7 +224,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
       <section className="cartao space-y-2 print:hidden">
         <h2>Abertura do preço do m² em subitens (para medir e para o cronograma)</h2>
         <p className="text-xs text-stone-500">
-          O empreiteiro cota a área construída por m² com tudo embutido. Aqui esse preço é aberto em subitens, cada um com o seu peso (%), a etapa do orçamento e, no cronograma, os meses. São esses subitens que entram no Orçamento, no contrato de medição e no cronograma do empreiteiro, no lugar dos itens abertos (sem duplicar). Itens abertos agora: {itensAbertos.length ? itensAbertos.map((i) => i.descricao).join("; ") : "nenhum (marque \"abrir em subitens\" na lista de itens abaixo)"}.
+          O empreiteiro cota a área construída por m² com tudo embutido. Aqui o subtotal do grupo Casa - Geral é aberto em subitens, cada um com o seu % (a soma tem que dar 100%), o item da EAP e, no cronograma, os meses. Os demais elementos não entram na abertura: vão direto para a etapa de cada um. São esses subitens que entram no Orçamento, no contrato de medição e no cronograma do empreiteiro, no lugar dos itens abertos (sem duplicar). Itens abertos agora: {itensAbertos.length ? itensAbertos.map((i) => i.descricao).join("; ") : "nenhum (marque \"Casa - Geral\" na lista de itens abaixo)"}.
           {baseResumo ? ` Valores pelo preço de ${baseResumo.p.fornecedor}.` : ""}
         </p>
         <form action={usarAberturaModelo.bind(null, id, cot)} className="flex flex-wrap items-center gap-2 text-sm">
@@ -237,40 +235,17 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
           <button className={abertura.length ? "botao-secundario" : "botao"}>{abertura.length ? "Trocar pelo modelo" : "Abrir pelo modelo"}</button>
           <span className="text-xs text-stone-500">cada subitem já vem ligado ao item da EAP com o mesmo nome na etapa (se faltar, o item é criado)</span>
         </form>
-        {abertura.length > 0 && (
-          <form action={salvarAbertura.bind(null, id, cot)} className="space-y-1 text-sm">
-            <div className="grid grid-cols-[1fr_4.5rem_4rem_16rem_7rem_2rem] gap-1 text-xs font-semibold text-stone-500 max-md:hidden">
-              <span>Subitem</span><span className="text-right">Peso</span><span className="text-right">%</span><span>Vai para o item da EAP</span><span className="text-right">Valor</span><span />
-            </div>
-            {[...abertura, { id: "", descricao: "", peso: 0, etapa: "" } as Subitem].map((x) => {
-              const ligado = x.item && nomeItemEap.has(x.item);
-              const atual = ligado ? `i:${x.item}` : x.id ? `e:${x.etapa}` : "";
-              return (
-                <div key={x.id || "novo"} className="grid grid-cols-2 items-start gap-1 border-b border-stone-100 py-1 md:grid-cols-[1fr_4.5rem_4rem_16rem_7rem_2rem]">
-                  <input type="hidden" name="sub_id" value={x.id} />
-                  <textarea className="col-span-2 rounded border border-stone-200 px-1 py-0.5 [field-sizing:content] resize-none leading-snug md:col-span-1" name="sub_descricao" rows={1} defaultValue={x.descricao} placeholder={x.id ? "" : "Novo subitem"} aria-label="Subitem" />
-                  <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="sub_peso" defaultValue={x.peso ? String(x.peso).replace(".", ",") : ""} aria-label="Peso" />
-                  <span className="py-0.5 text-right text-xs tabular-nums text-stone-600">{x.id && totalPeso ? `${((x.peso / totalPeso) * 100).toFixed(2).replace(".", ",")}%` : ""}</span>
-                  <select className={`col-span-2 rounded border px-1 py-0.5 text-xs md:col-span-1 ${ligado ? "border-emerald-300 bg-emerald-50" : "border-amber-300"}`} name="sub_destino" defaultValue={atual} aria-label="Item da EAP">
-                    {!x.id && <option value="">escolha o item da EAP…</option>}
-                    {x.id && !ligado && <option value={`e:${x.etapa}`}>sem vínculo: linha própria em {x.etapa}</option>}
-                    {eapPorEtapa.map(({ etapa, itens: its }) => (
-                      <optgroup key={etapa.id} label={etapa.nome}>
-                        {its.map((i) => <option key={i.id} value={`i:${i.id}`}>{i.descricao}</option>)}
-                        <option value={`n:${etapa.id}`}>+ criar item novo em {etapa.nome}</option>
-                      </optgroup>
-                    ))}
-                  </select>
-                  <span className="py-0.5 text-right text-xs tabular-nums">{x.id && valorSub.has(x.id) ? reais(valorSub.get(x.id)!) : ""}</span>
-                  <label className="flex items-center justify-center" title="Excluir subitem">{x.id && <input type="checkbox" name="sub_excluir" value={x.id} aria-label="Excluir" />}</label>
-                </div>
-              );
+        {(abertura.length > 0 || itensAbertos.length > 0) && (
+          <FormAbertura
+            acao={salvarAbertura.bind(null, id, cot)}
+            base={baseCasa}
+            fornecedor={baseResumo?.p.fornecedor ?? null}
+            grupos={eapPorEtapa.map(({ etapa, itens: its }) => ({ etapaId: etapa.id as string, etapaNome: etapa.nome as string, itens: its.map((i) => ({ id: i.id as string, descricao: i.descricao as string })) }))}
+            linhas={abertura.map((x) => {
+              const ligado = !!x.item && nomeItemEap.has(x.item);
+              return { id: x.id, descricao: x.descricao, peso: Number(x.peso) || 0, etapa: x.etapa, ligado, destino: ligado ? `i:${x.item}` : `e:${x.etapa}` };
             })}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button className="botao-secundario">Salvar abertura</button>
-              <span className="text-xs text-stone-500">Peso total {String(Math.round(totalPeso * 100) / 100).replace(".", ",")} (o % é sempre sobre a soma dos pesos). Verde = ligado a um item da EAP (o preço do empreiteiro escolhido vai para esse item, sem criar linha nova). Marque a caixa da direita para excluir.{linhasAbertas.length ? ` Soma dos subitens: ${reais(linhasAbertas.reduce((s, l) => s + l.preco, 0))}.` : ""}</span>
-            </div>
-          </form>
+          />
         )}
         {abertura.length > 0 && (
           <form action={salvarModeloAbertura.bind(null, id, cot)} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2 text-sm">
@@ -325,7 +300,6 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
                 <span className="flex flex-col text-xs">
                   <label className="flex items-center gap-1" title="Pacote de preço fechado da casa (entra na área equivalente)"><input type="checkbox" name="construido" defaultChecked={i.construido} /> Casa - Geral</label>
                   <label className="flex items-center gap-1" title="Coeficiente de equivalência: área equivalente = quantidade × coeficiente">coef. <input className="w-14 rounded border border-stone-200 px-1 text-right tabular-nums" name="coeficiente" defaultValue={i.coeficiente.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} aria-label="Coeficiente de equivalência" /></label>
-                  <label className="flex items-center gap-1"><input type="checkbox" name="na_abertura" defaultChecked={i.naAbertura} /> abrir em subitens</label>
                 </span>
                 <span className="col-span-2 md:col-span-1">
                   {i.naAbertura && abertura.length > 0 && <span className="block text-[10px] text-sky-700">aberto em subitens: os itens da EAP vêm da abertura</span>}

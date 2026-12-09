@@ -14,7 +14,6 @@ import {
   type SubitemModelo,
   ehEstimativaMoEmpreiteiro,
   linhasExecucao,
-  norm,
   type Subitem,
   ESCOPO_NAO_INCLUSO,
   MODELO_EMPREITEIRO,
@@ -116,7 +115,7 @@ export async function importarPlanilhaEmpreiteiro(obraId: string, cotacaoId: str
     }
     const { data, error } = await supabase
       .from("cotacao_itens")
-      .insert({ empresa_id: empresaId, cotacao_id: cotId, ordem: ++ordem, descricao: it.descricao.replace(/\.$/, "").toUpperCase(), quantidade: it.quantidade, unidade: it.unidade, tipo: "servico", construido: it.construido, ...(it.coeficiente != null ? { coeficiente: it.coeficiente } : {}), rateio: rateioPadrao(it.descricao) })
+      .insert({ empresa_id: empresaId, cotacao_id: cotId, ordem: ++ordem, descricao: it.descricao.replace(/\.$/, "").toUpperCase(), quantidade: it.quantidade, unidade: it.unidade, tipo: "servico", construido: it.construido, na_abertura: it.construido, ...(it.coeficiente != null ? { coeficiente: it.coeficiente } : {}), rateio: rateioPadrao(it.descricao) })
       .select("id")
       .single();
     if (error) return { erro: error.message };
@@ -179,7 +178,7 @@ export async function salvarItemEmpreiteiro(obraId: string, cotacaoId: string, f
   const rateio: Rateio = form.has("rateio") ? lerRateioTexto(String(form.get("rateio"))) : rateioPadrao(descricao);
   if (!txt(form, "orcamento_item_id") && rateio.length && Math.abs(somaRateio(rateio) - 100) > 0.01) throw new Error(`O rateio por etapa deve somar 100% (está em ${somaRateio(rateio)}%).`);
   const linha = {
-    descricao, quantidade, unidade: txt(form, "unidade"), construido: form.get("construido") === "on", na_abertura: form.get("na_abertura") === "on",
+    descricao, quantidade, unidade: txt(form, "unidade"), construido: form.get("construido") === "on", na_abertura: form.get("construido") === "on", // abertura = grupo Casa - Geral
     ...(form.has("coeficiente") ? { coeficiente: Number.isFinite(valorBr(txt(form, "coeficiente"))) && valorBr(txt(form, "coeficiente")) >= 0 ? valorBr(txt(form, "coeficiente")) : 1 } : {}),
     ...(form.has("rateio") || !id ? { rateio } : {}),
     ...(form.has("orcamento_item_id") ? { orcamento_item_id: txt(form, "orcamento_item_id") } : {}),
@@ -493,9 +492,21 @@ export async function salvarAbertura(obraId: string, cotacaoId: string, form: Fo
     } else if (destino.startsWith("e:")) etapa = destino.slice(2).trim().toUpperCase() || etapa;
     nova.push({ id: id || crypto.randomUUID(), descricao, peso: Number.isFinite(peso) && peso > 0 ? peso : 0, etapa, item, previsto: antes.find((a) => a.id === id)?.previsto ?? null });
   }
+  const soma = Math.round(nova.reduce((s, x) => s + x.peso, 0) * 100) / 100;
+  if (Math.abs(soma - 100) > 0.005) throw new Error(`A abertura precisa somar 100% (está em ${String(soma).replace(".", ",")}%).`);
   const { error } = await supabase.from("cotacoes").update({ abertura: nova }).eq("id", cotacaoId);
   if (error) throw new Error(error.message);
+  await sincronizarAbertura(supabase, cotacaoId);
+  // Com empreiteiro escolhido, o orçamento já recebe os novos valores dos subitens.
+  const r = await reaplicarEmpreiteiro(obraId, cotacaoId);
+  if (r.erro) throw new Error(r.erro);
   atualizar(obraId);
+}
+
+// A abertura em subitens vale para todo o grupo Casa - Geral: na_abertura acompanha construido.
+async function sincronizarAbertura(supabase: Supa, cotacaoId: string) {
+  await supabase.from("cotacao_itens").update({ na_abertura: true }).eq("cotacao_id", cotacaoId).eq("construido", true).eq("na_abertura", false);
+  await supabase.from("cotacao_itens").update({ na_abertura: false }).eq("cotacao_id", cotacaoId).eq("construido", false).eq("na_abertura", true);
 }
 
 // Preenche a abertura com um modelo (o padrão do cronograma do empreiteiro ou um salvo) e marca a área construída para ser aberta.
@@ -529,9 +540,7 @@ export async function usarAberturaModelo(obraId: string, cotacaoId: string, form
     .eq("id", cotacaoId)
     .eq("obra_id", obraId);
   if (error) throw new Error(error.message);
-  const { data: itens } = await supabase.from("cotacao_itens").select("id, descricao, na_abertura").eq("cotacao_id", cotacaoId);
-  const area = (itens ?? []).filter((i) => /AREA CONSTRUIDA/.test(norm(i.descricao)));
-  if (area.length && !(itens ?? []).some((i) => i.na_abertura)) await supabase.from("cotacao_itens").update({ na_abertura: true }).in("id", area.map((i) => i.id));
+  await sincronizarAbertura(supabase, cotacaoId);
   atualizar(obraId);
 }
 
