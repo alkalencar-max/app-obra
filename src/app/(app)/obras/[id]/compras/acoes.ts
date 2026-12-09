@@ -1,5 +1,6 @@
 "use server";
 
+import { avisoBasico, faltaBasico } from "@/lib/cotacao-basico";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dividirParcelas, txt, valorBr } from "@/lib/campos";
@@ -166,8 +167,22 @@ export async function criarCotacao(obraId: string, _: Estado, form: FormData): P
 export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, form: FormData): Promise<Estado> {
   const { supabase, empresaId } = await exigirEmpresa();
 
-  const { data: propostas } = await supabase.from("cotacao_propostas").select("id").eq("cotacao_id", cotacaoId);
+  const { data: propostas } = await supabase.from("cotacao_propostas").select("id, fornecedores(nome)").eq("cotacao_id", cotacaoId);
   const { data: itens } = await supabase.from("cotacao_itens").select("id").eq("cotacao_id", cotacaoId);
+  const { data: cotacao } = await supabase.from("cotacoes").select("tipo").eq("id", cotacaoId).single();
+
+  // Quem tem preço na tela precisa ter condição de pagamento e prazo: sem isso nada é salvo.
+  const aviso = avisoBasico(
+    (propostas ?? [])
+      .filter((p) => form.has(`frete_${p.id}`) && (itens ?? []).some((i) => txt(form, `preco_${p.id}_${i.id}`)))
+      .map((p) => ({
+        fornecedor: String((p.fornecedores as unknown as { nome?: string } | null)?.nome ?? "fornecedor"),
+        condicao: txt(form, `condicao_${p.id}`),
+        prazo: txt(form, `prazo_${p.id}`),
+      })),
+    cotacao?.tipo === "empreiteiro",
+  );
+  if (aviso) return { erro: aviso };
 
   const precos: { empresa_id: string; cotacao_id: string; proposta_id: string; item_id: string; valor_unitario: number }[] = [];
   const apagar: { proposta_id: string; item_id: string }[] = [];
@@ -369,6 +384,9 @@ export async function gerarPedido(obraId: string, cotacaoId: string, _: Estado, 
   const intervalo = Math.max(0, Number(txt(form, "intervalo")) || 30);
   if (!propostaId) return { erro: "Escolha o fornecedor vencedor." };
   if (!primeiro) return { erro: "Informe o vencimento da 1ª parcela." };
+  const { data: basico } = await supabase.from("cotacao_propostas").select("condicao_pagamento, prazo_entrega").eq("id", propostaId).single();
+  const falta = faltaBasico({ condicao: basico?.condicao_pagamento, prazo: basico?.prazo_entrega });
+  if (falta.length) return { erro: `Antes de fechar, preencha no mapa ${falta.join(" e ")} do fornecedor escolhido e salve.` };
 
   const avista = txt(form, "avista") !== "0";
   const { data: tot } = await supabase.from("v_proposta_total").select("*").eq("proposta_id", propostaId).single();

@@ -1,5 +1,6 @@
 "use server";
 
+import { avisoBasico, faltaBasico } from "@/lib/cotacao-basico";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { txt, valorBr } from "@/lib/campos";
@@ -159,7 +160,12 @@ export async function importarPlanilhaEmpreiteiro(obraId: string, cotacaoId: str
     nomes.push(`${p.empreiteiro.toUpperCase()} (${precos.length} preços)`);
   }
   atualizar(obraId);
-  return { id: cotId, resumo: `${nomes.join(", ") || "Nenhum empreiteiro com preço"}${novos ? ` · ${novos} itens novos` : ""}.` };
+  const { data: depois } = await supabase.from("cotacao_propostas").select("condicao_pagamento, prazo_entrega, fornecedores(nome)").eq("cotacao_id", cotId);
+  const aviso = avisoBasico(
+    (depois ?? []).map((x) => ({ fornecedor: String((x.fornecedores as unknown as { nome?: string } | null)?.nome ?? ""), condicao: x.condicao_pagamento, prazo: x.prazo_entrega })),
+    true,
+  ).replace("Preencha antes de salvar. Falta", " Atenção, falta preencher no mapa");
+  return { id: cotId, resumo: `${nomes.join(", ") || "Nenhum empreiteiro com preço"}${novos ? ` · ${novos} itens novos` : ""}.${aviso}` };
 }
 
 // Item do orçamento do empreiteiro: descrição, quantidade, unidade, se é área construída e o rateio por etapa.
@@ -217,7 +223,16 @@ export async function salvarValidade(obraId: string, cotacaoId: string, form: Fo
 // Escolhe o empreiteiro da cotação e lança os preços dele no Orçamento, já repartidos nas etapas.
 // Trocar de empreiteiro (ou reaplicar depois de mudar preços) substitui as linhas que vieram desta cotação.
 export async function escolherEmpreiteiro(obraId: string, cotacaoId: string, form: FormData) {
-  const r = await aplicarNoOrcamento(obraId, cotacaoId, txt(form, "proposta_id"));
+  const propostaId = txt(form, "proposta_id");
+  let r: { erro?: string; ok?: string } = {};
+  if (propostaId) {
+    // Só fecha com condição de pagamento e prazo preenchidos no mapa.
+    const { supabase } = await exigirEmpresa();
+    const { data: b } = await supabase.from("cotacao_propostas").select("condicao_pagamento, prazo_entrega").eq("id", propostaId).single();
+    const falta = faltaBasico({ condicao: b?.condicao_pagamento, prazo: b?.prazo_entrega }, true);
+    if (falta.length) r = { erro: `Antes de escolher, preencha no mapa ${falta.join(" e ")} desse empreiteiro e salve.` };
+  }
+  if (!r.erro) r = await aplicarNoOrcamento(obraId, cotacaoId, propostaId);
   const voltar = txt(form, "voltar") ?? `/obras/${obraId}/empreiteiro/${cotacaoId}`;
   const sep = voltar.includes("?") ? "&" : "?";
   redirect(`${voltar}${sep}${r.erro ? `erro=${encodeURIComponent(r.erro)}` : `ok=${encodeURIComponent(r.ok ?? "")}`}`);
