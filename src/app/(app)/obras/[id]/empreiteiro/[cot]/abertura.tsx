@@ -42,6 +42,18 @@ export function FormAbertura({
       return n;
     });
   const muda = (chave: string, texto: string) => setRows((o) => o.map((r) => (r.chave === chave ? { ...r, texto } : r)));
+  const mudaDestino = (chave: string, destino: string) => setRows((o) => o.map((r) => (r.chave === chave ? { ...r, destino } : r)));
+  // Etapa de cada linha pelo destino escolhido (item da EAP, item novo na etapa ou linha própria na etapa).
+  const etapaDe = (r: Linha) => {
+    if (r.destino.startsWith("i:")) return grupos.find((g) => g.itens.some((i) => i.id === r.destino.slice(2)))?.etapaNome ?? r.etapa;
+    if (r.destino.startsWith("n:")) return grupos.find((g) => g.etapaId === r.destino.slice(2))?.etapaNome ?? r.etapa;
+    if (r.destino.startsWith("e:")) return r.destino.slice(2);
+    return r.etapa;
+  };
+  const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+  const estrutural = (r: Linha) => semAcento(etapaDe(r)).startsWith("ESTRUTUR") || semAcento(String(r.descricao)).startsWith("ESTRUTUR");
+  const somaEstr = Math.round(rows.filter(estrutural).reduce((s, r) => s + num(r.texto), 0) * 100) / 100;
+  const temEstr = rows.some(estrutural);
 
   const soma = Math.round(rows.reduce((s, r) => s + num(r.texto), 0) * 100) / 100;
   const falta = Math.round((100 - soma) * 100) / 100;
@@ -74,7 +86,7 @@ export function FormAbertura({
             aria-label="%"
             onChange={(e) => muda(x.chave, e.target.value)}
           />
-          <select className={`col-span-2 rounded border px-1 py-0.5 text-xs md:col-span-1 ${x.ligado ? "border-emerald-300 bg-emerald-50" : "border-amber-300"}`} name="sub_destino" defaultValue={x.destino} aria-label="Item da EAP" required>
+          <select className={`col-span-2 rounded border px-1 py-0.5 text-xs md:col-span-1 ${x.ligado ? "border-emerald-300 bg-emerald-50" : "border-amber-300"}`} name="sub_destino" defaultValue={x.destino} aria-label="Item da EAP" required onChange={(e) => mudaDestino(x.chave, e.target.value)}>
             {!x.id && <option value="">escolha o item da EAP…</option>}
             {x.id && !x.ligado && <option value={`e:${x.etapa}`}>sem vínculo: linha própria em {x.etapa}</option>}
             {grupos.map((g) => (
@@ -93,8 +105,17 @@ export function FormAbertura({
         </div>
       ))}
       <button type="button" className="botao-secundario !py-1 text-xs" onClick={() => setRows((o) => [...o, nova()])}>+ Incluir subitem</button>
+      {temEstr && (
+        <div className="grid grid-cols-2 gap-1 border-t border-stone-300 bg-stone-50 py-1 font-semibold md:grid-cols-[1fr_5rem_16rem_8rem_4.5rem]">
+          <span>Subtotal fase estrutural</span>
+          <span className="text-right tabular-nums">{pct(somaEstr)}</span>
+          <span />
+          <span className="text-right tabular-nums">{base ? reais(Math.round(base * somaEstr) / 100) : "—"}</span>
+          <span />
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-1 border-t-2 border-stone-300 py-1 font-bold md:grid-cols-[1fr_5rem_16rem_8rem_4.5rem]">
-        <span>Total {fornecedor ? <span className="text-xs font-normal text-stone-500">(subtotal Casa - Geral de {fornecedor}: {reais(base)})</span> : null}</span>
+        <span>Total geral {fornecedor ? <span className="text-xs font-normal text-stone-500">(subtotal Casa - Geral de {fornecedor}: {reais(base)})</span> : null}</span>
         <span className={`text-right tabular-nums ${ok ? "text-emerald-700" : "text-red-700"}`}>{pct(soma)}</span>
         <span className={`text-xs font-semibold ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "✓ 100% distribuído" : falta > 0 ? `faltam ${pct(falta)}` : `passou ${pct(-falta)}`}</span>
         <span className="text-right tabular-nums">{base ? reais(Math.round(base * soma) / 100) : "—"}</span>
