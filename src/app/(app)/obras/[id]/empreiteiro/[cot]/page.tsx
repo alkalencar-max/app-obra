@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dataBr, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
-import { acharEtapa, linhasExecucao, pesoTotal, rateioTexto, somaRateio, type Rateio, type Subitem } from "@/lib/empreiteiro";
+import { acharEtapa, linhasExecucao, pesoTotal, rateioTexto, resumoGrupos, somaRateio, type Rateio, type Subitem } from "@/lib/empreiteiro";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
 import { BotaoImprimir } from "../../compras/[cot]/imprimir";
@@ -63,6 +63,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
     unidade: i.unidade as string | null,
     tipo: null,
     construido: !!i.construido,
+    coeficiente: i.coeficiente == null ? 1 : Number(i.coeficiente),
     naAbertura: !!i.na_abertura,
     previsto: (i.previsto ?? null) as number[] | null,
     rateio: (i.rateio ?? []) as Rateio,
@@ -82,17 +83,14 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
   const aberta = cotacao.status === "aberta";
   const escolhida = cotacao.proposta_escolhida_id as string | null;
 
-  // Resumo como na planilha: subtotal construído, R$/m² construído, demais itens e total.
-  const areaConstruida = listaItens.filter((i) => i.construido).reduce((s, i) => s + i.quantidade, 0);
+  // Resumo como na planilha: subtotal da Casa - Geral (com área equivalente), demais elementos e total.
+  const areaConstruida = listaItens.filter((i) => i.construido).reduce((s, i) => s + i.quantidade * i.coeficiente, 0);
   const resumo = propostas.map((p) => {
-    const parte = (filtro: (i: (typeof listaItens)[number]) => boolean) =>
-      listaItens.filter(filtro).reduce((s, i) => s + (p.precos[i.id] != null ? Math.round(p.precos[i.id] * i.quantidade * 100) / 100 : 0), 0);
-    const construido = parte((i) => i.construido);
-    const demais = parte((i) => !i.construido);
-    const total = construido + demais + p.frete - p.descontoInicial - p.desconto;
+    const g = resumoGrupos(listaItens, (iid) => p.precos[iid]);
+    const total = g.total + p.frete - p.descontoInicial - p.desconto;
     const faltam = listaItens.filter((i) => p.precos[i.id] == null).length;
     const validade = (props ?? []).find((x) => x.id === p.id)?.validade as string | null;
-    return { p, construido, demais, total, faltam, validade };
+    return { p, construido: g.totalCasa, demais: g.totalDemais, total, faltam, validade };
   });
   const completos = resumo.filter((r) => !r.faltam && r.total > 0).map((r) => r.total);
   const menor = completos.length ? Math.min(...completos) : null;
@@ -168,9 +166,9 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
             <thead>
               <tr>
                 <th>Empreiteiro</th>
-                <th className="text-right">Subtotal construído</th>
-                <th className="text-right">R$/m² construído</th>
-                <th className="text-right">Demais itens</th>
+                <th className="text-right">Casa - Geral</th>
+                <th className="text-right">R$/m² médio (casa)</th>
+                <th className="text-right">Demais elementos</th>
                 <th className="text-right">Total</th>
                 <th className="text-right">R$/m² (total)</th>
                 <th>Validade</th>
@@ -188,9 +186,9 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
                       {!eh && menor != null && r.total === menor && !r.faltam && <span className="ml-1 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">menor preço</span>}
                       {r.faltam > 0 && <span className="ml-1 text-xs text-red-700">faltam {r.faltam} itens</span>}
                     </td>
-                    <td data-label="Subtotal construído" className="text-right tabular-nums">{reais(r.construido)}</td>
-                    <td data-label="R$/m² construído" className="text-right tabular-nums">{areaConstruida ? reais(r.construido / areaConstruida) : "—"}</td>
-                    <td data-label="Demais itens" className="text-right tabular-nums">{reais(r.demais)}</td>
+                    <td data-label="Casa - Geral" className="text-right tabular-nums">{reais(r.construido)}</td>
+                    <td data-label="R$/m² médio (casa)" className="text-right tabular-nums">{areaConstruida ? reais(r.construido / areaConstruida) : "—"}</td>
+                    <td data-label="Demais elementos" className="text-right tabular-nums">{reais(r.demais)}</td>
                     <td data-label="Total" className="text-right font-bold tabular-nums">{reais(r.total)}</td>
                     <td data-label="R$/m² (total)" className="text-right tabular-nums">{areaConstruida ? reais(r.total / areaConstruida) : "—"}</td>
                     <td data-label="Validade">
@@ -215,7 +213,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
             </tbody>
           </table>
           <p className="mt-2 text-xs text-stone-500 print:hidden">
-            Área construída considerada: {m2(areaConstruida)} m² (itens marcados como &quot;construído&quot; abaixo). Escolher o empreiteiro lança os preços dele no Orçamento, repartidos pelas etapas de cada item; trocar de empreiteiro substitui essas linhas. Também dá para escolher na aba Orçamento.
+            Área equivalente considerada: {m2(areaConstruida)} m² (itens da Casa - Geral × coeficiente de equivalência). O R$/m² total é o valor total ÷ essa área. Escolher o empreiteiro lança os preços dele no Orçamento, repartidos pelas etapas de cada item; trocar de empreiteiro substitui essas linhas. Também dá para escolher na aba Orçamento.
           </p>
           {escolhida && (
             <form action={escolherEmpreiteiro.bind(null, id, cot)} className="mt-1 print:hidden">
@@ -325,7 +323,8 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
                 <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
                 <input className="rounded border border-stone-200 px-1 py-0.5" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
                 <span className="flex flex-col text-xs">
-                  <label className="flex items-center gap-1"><input type="checkbox" name="construido" defaultChecked={i.construido} /> construído</label>
+                  <label className="flex items-center gap-1" title="Pacote de preço fechado da casa (entra na área equivalente)"><input type="checkbox" name="construido" defaultChecked={i.construido} /> Casa - Geral</label>
+                  <label className="flex items-center gap-1" title="Coeficiente de equivalência: área equivalente = quantidade × coeficiente">coef. <input className="w-14 rounded border border-stone-200 px-1 text-right tabular-nums" name="coeficiente" defaultValue={i.coeficiente.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} aria-label="Coeficiente de equivalência" /></label>
                   <label className="flex items-center gap-1"><input type="checkbox" name="na_abertura" defaultChecked={i.naAbertura} /> abrir em subitens</label>
                 </span>
                 <span className="col-span-2 md:col-span-1">
@@ -357,7 +356,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
             <input className="campo col-span-2 !py-1 md:col-span-1" name="descricao" placeholder="Novo item: descrição" aria-label="Descrição do novo item" required />
             <input className="campo !py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
             <input className="campo !py-1" name="unidade" placeholder="m²" aria-label="Unidade" />
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="construido" /> construído</label>
+            <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="construido" /> Casa - Geral</label>
             <span className="text-xs text-stone-500 col-span-2 md:col-span-1">etapa sugerida pela descrição</span>
             <button className="botao !px-2 !py-1 text-xs">+ incluir</button>
           </form>

@@ -7,7 +7,8 @@ import { gerarPedido, salvarMapa, type Estado } from "../acoes";
 import { Assinatura } from "./pedido/folha";
 import type { DadosAssinatura } from "@/lib/logos";
 
-export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null; tipo?: string | null };
+// construido/coeficiente: só na cotação do empreiteiro (grupo "Casa - Geral" com área equivalente = quantidade x coeficiente).
+export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null; tipo?: string | null; construido?: boolean; coeficiente?: number | null };
 const NOME_TIPO: Record<string, string> = { material: "Material", servico: "Serviço", equipamento: "Equipamento" };
 export type PropostaMapa = {
   id: string;
@@ -75,6 +76,14 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
       }),
     [propostas, itens, valores],
   );
+  // Empreiteiro: dois grupos (Casa - Geral com área equivalente, e Demais elementos), cada um com o seu subtotal.
+  const casa = empreiteiro ? itens.filter((i) => i.construido) : [];
+  const demais = empreiteiro ? itens.filter((i) => !i.construido) : itens;
+  const coefDe = (i: ItemMapa) => (i.coeficiente == null ? 1 : Number(i.coeficiente));
+  const areaBruta = casa.reduce((s, i) => s + i.quantidade, 0);
+  const areaEq = casa.reduce((s, i) => s + i.quantidade * coefDe(i), 0);
+  const somaGrupo = (p: PropostaMapa, lista: ItemMapa[]) =>
+    lista.reduce((s, i) => { const u = num(valores[`preco_${p.id}_${i.id}`] ?? ""); return s + (u == null ? 0 : Math.round(u * i.quantidade * 100) / 100); }, 0);
   const completos = totais.filter((t) => t.completo && t.soma > 0).map((t) => t.total);
   const menor = completos.length ? Math.min(...completos) : null;
   // Melhor preço de cada item entre todos os fornecedores, a soma deles e quanto o menor orçamento está acima disso.
@@ -143,14 +152,41 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
       <span className="uppercase">{inicial}</span>
     );
 
+  const C = empreiteiro ? 5 : 3;
+  const qtd = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const linhaValor = (rotulo: string, chave: string) => (
     <tr>
-      <td colSpan={3}>{rotulo}</td>
+      <td colSpan={C}>{rotulo}</td>
       {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={cor(n)}>{campo(`${chave}_${p.id}`, "0,00")}</td>)}
     </tr>
   );
   // Cabeçalho do fornecedor: escuro como o resto; o destacado fica verde claro.
   const thForn = (n: number) => (vence(n) ? "!border-emerald-200 !bg-emerald-100 !text-emerald-900" : "");
+
+  const linhaItem = (i: ItemMapa) => (
+            <tr key={i.id}>
+              <td className="min-w-[14rem]">
+                {i.descricao}
+                {i.tipo && <span className="ml-1 text-[10px] uppercase text-stone-400 print:text-[7px]">· {NOME_TIPO[i.tipo] ?? i.tipo}</span>}
+              </td>
+              <td data-label="Qtde" className="text-right tabular-nums">{qtd(i.quantidade)}</td>
+              <td data-label="Un">{i.unidade}</td>
+              {empreiteiro && <td data-label="Coef." className="text-right tabular-nums">{i.construido ? coefDe(i).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : ""}</td>}
+              {empreiteiro && <td data-label="Área equiv." className="text-right tabular-nums">{i.construido ? qtd(i.quantidade * coefDe(i)) : ""}</td>}
+              {propostas.map((p, n) => {
+                const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
+                return [
+                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)} ${ehMelhor(p.id, i.id) ? "outline-2 -outline-offset-2 outline-sky-500 [print-color-adjust:exact]" : ""}`}>
+                    {campo(`preco_${p.id}_${i.id}`)}
+                    {p.cotou?.[i.id] && (
+                      <span className="block max-w-[9rem] whitespace-normal break-words text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
+                    )}
+                  </td>,
+                  <td key={`${p.id}t`} data-label={`${p.fornecedor} · R$ total`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
+                ];
+              })}
+            </tr>
+          );
 
   return (
     <form action={acao} className="cartao space-y-3 print:shadow-none" onSubmit={enviar}>
@@ -170,8 +206,10 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
         <thead>
           <tr>
             <th rowSpan={2}>Descrição</th>
-            <th rowSpan={2} className="text-right">Qtde</th>
+            <th rowSpan={2} className="text-right">{empreiteiro ? "Área bruta / Qtde" : "Qtde"}</th>
             <th rowSpan={2}>Un</th>
+            {empreiteiro && <th rowSpan={2} className="text-right">Coef. equiv.</th>}
+            {empreiteiro && <th rowSpan={2} className="text-right">Área equiv.</th>}
             {propostas.map((p, n) => (
               <th key={p.id} colSpan={2} className={`text-center !text-sm print:!text-[9px] ${thForn(n)}`}>{p.fornecedor}</th>
             ))}
@@ -184,45 +222,60 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
           </tr>
         </thead>
         <tbody>
-          {itens.map((i) => (
-            <tr key={i.id}>
-              <td className="min-w-[14rem]">
-                {i.descricao}
-                {i.tipo && <span className="ml-1 text-[10px] uppercase text-stone-400 print:text-[7px]">· {NOME_TIPO[i.tipo] ?? i.tipo}</span>}
-              </td>
-              <td data-label="Qtde" className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
-              <td data-label="Un">{i.unidade}</td>
-              {propostas.map((p, n) => {
-                const u = num(valores[`preco_${p.id}_${i.id}`] ?? "");
-                return [
-                  <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$ unit`} className={`min-w-[6.5rem] ${cor(n)} ${ehMelhor(p.id, i.id) ? "outline-2 -outline-offset-2 outline-sky-500 [print-color-adjust:exact]" : ""}`}>
-                    {campo(`preco_${p.id}_${i.id}`)}
-                    {p.cotou?.[i.id] && (
-                      <span className="block max-w-[9rem] whitespace-normal break-words text-[10px] text-amber-700 print:hidden" title={`Fornecedor cotou: ${difCotacao(i, p.cotou[i.id])}`}>≠ {difCotacao(i, p.cotou[i.id])}</span>
-                    )}
-                  </td>,
-                  <td key={`${p.id}t`} data-label={`${p.fornecedor} · R$ total`} className={`min-w-[6.5rem] ${cor(n)}`}>{moeda(u == null ? null : Math.round(u * i.quantidade * 100) / 100)}</td>,
-                ];
-              })}
-            </tr>
-          ))}
-          <tr className="font-semibold">
-            <td colSpan={3}>Soma</td>
-            {totais.map((t, n) => <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={cor(n)}>{moeda(t.soma)}</td>)}
+          {!empreiteiro && itens.map(linhaItem)}
+          {empreiteiro && casa.length > 0 && (
+            <>
+              <tr className="!bg-stone-200 font-bold"><td colSpan={C + propostas.length * 2}>Casa - Geral <span className="text-xs font-normal text-stone-600">(pacote de preço fechado)</span></td></tr>
+              {casa.map(linhaItem)}
+              <tr className="!bg-stone-100 font-bold">
+                <td>Subtotal Casa - Geral</td>
+                <td className="text-right tabular-nums">{qtd(areaBruta)}</td>
+                <td>m²</td>
+                <td />
+                <td className="text-right tabular-nums">{qtd(areaEq)}</td>
+                {propostas.map((p, n) => {
+                  const t = somaGrupo(p, casa);
+                  return [
+                    <td key={`${p.id}u`} data-label={`${p.fornecedor} · R$/m² médio`} className={cor(n)} title="Preço médio: subtotal ÷ área equivalente">{moeda(areaEq && t ? Math.round((t / areaEq) * 100) / 100 : null)}</td>,
+                    <td key={`${p.id}t`} data-label={`${p.fornecedor} · subtotal`} className={cor(n)}>{moeda(t, true)}</td>,
+                  ];
+                })}
+              </tr>
+            </>
+          )}
+          {empreiteiro && demais.length > 0 && (
+            <>
+              <tr className="!bg-stone-200 font-bold"><td colSpan={C + propostas.length * 2}>Demais elementos</td></tr>
+              {demais.map(linhaItem)}
+              <tr className="!bg-stone-100 font-bold">
+                <td colSpan={C}>Subtotal demais itens</td>
+                {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={cor(n)}>{moeda(somaGrupo(p, demais), true)}</td>)}
+              </tr>
+            </>
+          )}
+          <tr className={empreiteiro ? "!bg-amber-200 font-bold text-stone-900 [print-color-adjust:exact]" : "font-semibold"}>
+            <td colSpan={C}>{empreiteiro ? "VALOR TOTAL DA PROPOSTA (R$)" : "Soma"}</td>
+            {totais.map((t, n) => <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={empreiteiro ? "" : cor(n)}>{moeda(t.soma, empreiteiro)}</td>)}
           </tr>
+          {empreiteiro && areaEq > 0 && (
+            <tr className="!bg-amber-100 font-bold text-stone-900 [print-color-adjust:exact]">
+              <td colSpan={C}>Valor por m² construído (R$/m²) <span className="text-xs font-normal">· total ÷ {qtd(areaEq)} m² de área equivalente</span></td>
+              {totais.map((t, n) => <td key={n} data-label={propostas[n].fornecedor} colSpan={2}>{moeda(t.soma ? Math.round((t.soma / areaEq) * 100) / 100 : null, true)}</td>)}
+            </tr>
+          )}
           {linhaValor("Adicional de frete", "frete")}
           {linhaValor("Desconto inicial", "descini")}
           <tr className="!bg-stone-200 font-bold text-stone-900">
-            <td colSpan={3}>Subtotal <span className="text-xs font-medium text-stone-500 print:text-[8px]">(valor normal)</span></td>
+            <td colSpan={C}>Subtotal <span className="text-xs font-medium text-stone-500 print:text-[8px]">(valor normal)</span></td>
             {totais.map((t, n) => <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={corFinal(n)}>{moeda(t.subtotal, true)}</td>)}
           </tr>
           <tr>
-            <td colSpan={3}>Condição de pagamento</td>
+            <td colSpan={C}>Condição de pagamento</td>
             {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
           </tr>
           {linhaValor("Desconto à vista ou PIX", "desconto")}
           <tr className="!bg-stone-300 text-base font-bold text-stone-900 print:text-[11px]">
-            <td colSpan={3}>Total à vista ou PIX</td>
+            <td colSpan={C}>Total à vista ou PIX</td>
             {totais.map((t, n) => (
               <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={corFinal(n)}>
                 {moeda(t.total, true)}
@@ -232,11 +285,11 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
             ))}
           </tr>
           <tr>
-            <td colSpan={3}>{empreiteiro ? "Prazo de execução" : "Prazo de entrega"}</td>
+            <td colSpan={C}>{empreiteiro ? "Prazo de execução" : "Prazo de entrega"}</td>
             {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, empreiteiro ? "ex.: 11 meses" : "ex.: 5 dias")}</td>)}
           </tr>
           <tr>
-            <td colSpan={3} className="align-top">Observações</td>
+            <td colSpan={C} className="align-top">Observações</td>
             {propostas.map((p, n) => (
               <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`align-top text-xs print:text-[10px] ${cor(n)}`}>
                 {editavel ? (

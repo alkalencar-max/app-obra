@@ -7,7 +7,7 @@ export async function GET(req: Request, ctx: RouteContext<"/obras/[id]/empreitei
   const { supabase, empresaNome } = await exigirEmpresa();
   const { data: cotacao } = await supabase.from("cotacoes").select("numero, titulo, escopo_incluso, escopo_nao_incluso, obras(nome, endereco)").eq("id", cot).eq("obra_id", id).maybeSingle();
   if (!cotacao) return new Response("Cotação não encontrada", { status: 404 });
-  const { data: itens } = await supabase.from("cotacao_itens").select("id, descricao, unidade, quantidade, construido").eq("cotacao_id", cot).order("ordem");
+  const { data: itens } = await supabase.from("cotacao_itens").select("id, descricao, unidade, quantidade, construido, coeficiente").eq("cotacao_id", cot).order("ordem");
   const propostaId = new URL(req.url).searchParams.get("proposta");
   let empreiteiro = null;
   if (propostaId) {
@@ -33,7 +33,7 @@ export async function GET(req: Request, ctx: RouteContext<"/obras/[id]/empreitei
     obra: [obra?.nome, obra?.endereco].filter(Boolean).join(" – "),
     titulo: cotacao.titulo,
     numero: cotacao.numero,
-    itens: (itens ?? []).map((i) => ({ descricao: i.descricao, unidade: i.unidade, quantidade: Number(i.quantidade), construido: !!i.construido })),
+    itens: (itens ?? []).map((i) => ({ descricao: i.descricao, unidade: i.unidade, quantidade: Number(i.quantidade), construido: !!i.construido, coeficiente: i.coeficiente == null ? 1 : Number(i.coeficiente) })),
     incluso: cotacao.escopo_incluso,
     naoIncluso: cotacao.escopo_nao_incluso,
     empreiteiro,

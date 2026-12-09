@@ -9,7 +9,7 @@ export type DadosPlanilha = {
   obra: string;
   titulo: string;
   numero: number;
-  itens: { descricao: string; unidade: string | null; quantidade: number; construido: boolean }[];
+  itens: { descricao: string; unidade: string | null; quantidade: number; construido: boolean; coeficiente?: number | null }[];
   incluso: string | null;
   naoIncluso: string | null;
   empreiteiro?: { nome: string; prazo: string | null; condicao: string | null; validade: string | null; precos: (number | null)[] } | null;
@@ -24,7 +24,7 @@ const MOEDA = '"R$" #,##0.00';
 export async function gerarPlanilhaEmpreiteiro(d: DadosPlanilha): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Empreiteiro", { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  ws.columns = [{ width: 2 }, { width: 62 }, { width: 9 }, { width: 13 }, { width: 18 }, { width: 18 }, { width: 36 }];
+  ws.columns = [{ width: 2 }, { width: 58 }, { width: 9 }, { width: 12 }, { width: 10 }, { width: 12 }, { width: 16 }, { width: 18 }, { width: 34 }];
 
   ws.getCell("B1").value = d.empresa.toUpperCase();
   ws.getCell("B1").font = { bold: true, size: 14, color: { argb: "FF12283F" } };
@@ -37,7 +37,7 @@ export async function gerarPlanilhaEmpreiteiro(d: DadosPlanilha): Promise<Buffer
   // Dados do empreiteiro (preencher)
   ws.getCell("B6").value = "Dados do empreiteiro (preencher)";
   ws.getCell("B6").font = { bold: true, color: { argb: "FFFFFFFF" } };
-  for (let c = 2; c <= 7; c++) ws.getCell(6, c).fill = ESCURO;
+  for (let c = 2; c <= 9; c++) ws.getCell(6, c).fill = ESCURO;
   const e = d.empreiteiro;
   const dados: [string, string | null | undefined][] = [
     ["Empreiteiro / empresa", e?.nome],
@@ -52,7 +52,7 @@ export async function gerarPlanilhaEmpreiteiro(d: DadosPlanilha): Promise<Buffer
     const r = 7 + k;
     ws.getCell(`B${r}`).value = rotulo;
     ws.getCell(`B${r}`).border = borda;
-    ws.mergeCells(`C${r}:F${r}`);
+    ws.mergeCells(`C${r}:H${r}`);
     const c = ws.getCell(`C${r}`);
     c.value = valor ?? null;
     c.fill = AMARELO;
@@ -64,9 +64,9 @@ export async function gerarPlanilhaEmpreiteiro(d: DadosPlanilha): Promise<Buffer
   let r = 15;
   ws.getCell(`B${r}`).value = "Quantitativos e preços (preencher o valor unitário nas células amarelas)";
   ws.getCell(`B${r}`).font = { bold: true, color: { argb: "FFFFFFFF" } };
-  for (let c = 2; c <= 7; c++) ws.getCell(r, c).fill = ESCURO;
+  for (let c = 2; c <= 9; c++) ws.getCell(r, c).fill = ESCURO;
   r++;
-  const cab = ["Item", "Unidade", "Quantidade", "Valor unitário (R$)", "Total (R$)", "Observações do empreiteiro"];
+  const cab = ["Item", "Unidade", "Quantidade", "Coef. equivalência", "Área equivalente", "Valor unitário (R$)", "Total (R$)", "Observações do empreiteiro"];
   cab.forEach((t, k) => {
     const c = ws.getCell(r, 2 + k);
     c.value = t;
@@ -77,57 +77,89 @@ export async function gerarPlanilhaEmpreiteiro(d: DadosPlanilha): Promise<Buffer
   });
   r++;
 
-  const ordem = [...d.itens.map((it, k) => ({ it, k })).filter((x) => x.it.construido), ...d.itens.map((it, k) => ({ it, k })).filter((x) => !x.it.construido)];
-  const temConstruido = ordem.some((x) => x.it.construido);
-  let inicioConstruido = r;
-  let fimConstruido = r - 1;
-  const linhaItem = (x: (typeof ordem)[number]) => {
+  // Dois grupos, como no mapa: "Casa - Geral" (preço fechado, com área equivalente) e "Demais elementos".
+  // Colunas: B item, C unidade, D quantidade (área bruta), E coeficiente, F área equivalente, G unitário, H total, I observações.
+  const ordem = d.itens.map((it, k) => ({ it, k }));
+  const casa = ordem.filter((x) => x.it.construido);
+  const demais = ordem.filter((x) => !x.it.construido);
+  const titulo = (t: string) => {
+    ws.getCell(`B${r}`).value = t;
+    for (let c = 2; c <= 9; c++) { ws.getCell(r, c).font = { bold: true }; ws.getCell(r, c).fill = CINZA; ws.getCell(r, c).border = borda; }
+    r++;
+  };
+  const linhaItem = (x: (typeof ordem)[number], grupoCasa: boolean) => {
     ws.getCell(`B${r}`).value = x.it.descricao;
     ws.getCell(`C${r}`).value = x.it.unidade ?? "";
     ws.getCell(`D${r}`).value = x.it.quantidade;
     ws.getCell(`D${r}`).numFmt = "#,##0.00";
-    const u = ws.getCell(`E${r}`);
+    if (grupoCasa) {
+      ws.getCell(`E${r}`).value = x.it.coeficiente == null ? 1 : Number(x.it.coeficiente);
+      ws.getCell(`E${r}`).numFmt = "0.00";
+      ws.getCell(`F${r}`).value = { formula: `D${r}*E${r}` };
+      ws.getCell(`F${r}`).numFmt = "#,##0.00";
+    }
+    const u = ws.getCell(`G${r}`);
     u.value = e?.precos[x.k] ?? null;
     u.numFmt = MOEDA;
     u.fill = AMARELO;
     u.protection = { locked: false };
-    ws.getCell(`F${r}`).value = { formula: `IF(E${r}="","",D${r}*E${r})` };
-    ws.getCell(`F${r}`).numFmt = MOEDA;
-    const o = ws.getCell(`G${r}`);
+    ws.getCell(`H${r}`).value = { formula: `IF(G${r}="","",D${r}*G${r})` };
+    ws.getCell(`H${r}`).numFmt = MOEDA;
+    const o = ws.getCell(`I${r}`);
     o.fill = AMARELO;
     o.protection = { locked: false };
     o.alignment = { wrapText: true };
     ws.getCell(`B${r}`).alignment = { wrapText: true, vertical: "middle" };
-    for (let c = 2; c <= 7; c++) ws.getCell(r, c).border = borda;
+    for (let c = 2; c <= 9; c++) ws.getCell(r, c).border = borda;
     r++;
   };
-  ordem.filter((x) => x.it.construido).forEach(linhaItem);
-  if (temConstruido) {
-    fimConstruido = r - 1;
-    ws.getCell(`B${r}`).value = "Subtotal construído";
-    ws.getCell(`D${r}`).value = { formula: `SUM(D${inicioConstruido}:D${fimConstruido})` };
-    ws.getCell(`D${r}`).numFmt = "#,##0.00";
-    ws.getCell(`F${r}`).value = { formula: `SUM(F${inicioConstruido}:F${fimConstruido})` };
-    ws.getCell(`F${r}`).numFmt = MOEDA;
-    for (let c = 2; c <= 7; c++) { ws.getCell(r, c).font = { bold: true }; ws.getCell(r, c).fill = CINZA; ws.getCell(r, c).border = borda; }
+  const subtotal = (rotulo: string, ini: number, fim: number, casaGrupo: boolean) => {
+    ws.getCell(`B${r}`).value = rotulo;
+    if (casaGrupo) {
+      ws.getCell(`D${r}`).value = { formula: `SUM(D${ini}:D${fim})` };
+      ws.getCell(`D${r}`).numFmt = "#,##0.00";
+      ws.getCell(`F${r}`).value = { formula: `SUM(F${ini}:F${fim})` };
+      ws.getCell(`F${r}`).numFmt = "#,##0.00";
+      ws.getCell(`G${r}`).value = { formula: `IF(F${r}=0,"",H${r}/F${r})` };
+      ws.getCell(`G${r}`).numFmt = MOEDA;
+    }
+    ws.getCell(`H${r}`).value = { formula: `SUM(H${ini}:H${fim})` };
+    ws.getCell(`H${r}`).numFmt = MOEDA;
+    for (let c = 2; c <= 9; c++) { ws.getCell(r, c).font = { bold: true }; ws.getCell(r, c).fill = CINZA; ws.getCell(r, c).border = borda; }
     r++;
-  } else inicioConstruido = r;
-  const linhaSubtotal = temConstruido ? r - 1 : null;
-  const inicioDemais = r;
-  ordem.filter((x) => !x.it.construido).forEach(linhaItem);
-  const fimDemais = r - 1;
+  };
+  let linhaCasa: number | null = null;
+  let linhaDemais: number | null = null;
+  if (casa.length) {
+    titulo("Casa - Geral (pacote de preço fechado)");
+    const ini = r;
+    casa.forEach((x) => linhaItem(x, true));
+    linhaCasa = r;
+    // "Subtotal construído" é o marcador que a importação usa para separar os grupos.
+    subtotal("Subtotal construído (Casa - Geral)", ini, r - 1, true);
+    r++;
+  }
+  if (demais.length) {
+    titulo("Demais elementos");
+    const ini = r;
+    demais.forEach((x) => linhaItem(x, false));
+    linhaDemais = r;
+    subtotal("Subtotal demais itens", ini, r - 1, false);
+  }
   r++;
-  const totalFormula = [linhaSubtotal ? `F${linhaSubtotal}` : null, fimDemais >= inicioDemais ? `SUM(F${inicioDemais}:F${fimDemais})` : null].filter(Boolean).join("+") || "0";
-  ws.getCell(`B${r}`).value = "VALOR TOTAL DA PROPOSTA";
-  ws.getCell(`F${r}`).value = { formula: totalFormula };
-  ws.getCell(`F${r}`).numFmt = MOEDA;
-  for (let c = 2; c <= 7; c++) { ws.getCell(r, c).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getCell(r, c).fill = ESCURO; }
+  const totalFormula = [linhaCasa ? `H${linhaCasa}` : null, linhaDemais ? `H${linhaDemais}` : null].filter(Boolean).join("+") || "0";
+  const AMARELO_FORTE = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFFFD966" } };
+  ws.getCell(`B${r}`).value = "VALOR TOTAL DA PROPOSTA (R$)";
+  ws.getCell(`H${r}`).value = { formula: totalFormula };
+  ws.getCell(`H${r}`).numFmt = MOEDA;
+  for (let c = 2; c <= 9; c++) { ws.getCell(r, c).font = { bold: true }; ws.getCell(r, c).fill = AMARELO_FORTE; ws.getCell(r, c).border = borda; }
   const linhaTotal = r;
   r++;
-  if (linhaSubtotal) {
-    ws.getCell(`B${r}`).value = "Valor por m² construído (R$/m²)";
-    ws.getCell(`F${r}`).value = { formula: `IF(D${linhaSubtotal}=0,"",F${linhaTotal}/D${linhaSubtotal})` };
-    ws.getCell(`F${r}`).numFmt = MOEDA;
+  if (linhaCasa) {
+    ws.getCell(`B${r}`).value = "Valor por m² construído (R$/m²) – total ÷ área equivalente";
+    ws.getCell(`H${r}`).value = { formula: `IF(F${linhaCasa}=0,"",H${linhaTotal}/F${linhaCasa})` };
+    ws.getCell(`H${r}`).numFmt = MOEDA;
+    for (let c = 2; c <= 9; c++) { ws.getCell(r, c).font = { bold: true }; ws.getCell(r, c).fill = AMARELO_FORTE; ws.getCell(r, c).border = borda; }
     r++;
   }
 
@@ -139,7 +171,7 @@ export async function gerarPlanilhaEmpreiteiro(d: DadosPlanilha): Promise<Buffer
     r++;
     for (const l of texto.split("\n").map((x) => x.trim()).filter(Boolean)) {
       ws.getCell(`B${r}`).value = `•  ${l}`;
-      ws.mergeCells(`B${r}:G${r}`);
+      ws.mergeCells(`B${r}:I${r}`);
       r++;
     }
   };
