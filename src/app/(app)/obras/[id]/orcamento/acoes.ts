@@ -69,6 +69,15 @@ export async function novaEtapa(obraId: string, _antes: unknown, form: FormData)
     { empresa_id: empresaId, obra_id: obraId, nome, etapa_id: etapa.id },
     { onConflict: "obra_id,nome", ignoreDuplicates: true },
   );
+  // Número da etapa na EAP: entra nessa posição e as seguintes descem uma.
+  const posicao = Math.round(Number(txt(form, "posicao")));
+  if (posicao >= 1) {
+    const { data: todas } = await supabase.from("etapas").select("id").eq("obra_id", obraId).order("ordem").order("nome");
+    const ids = (todas ?? []).map((e) => e.id as string).filter((x) => x !== etapa.id);
+    ids.splice(Math.min(posicao - 1, ids.length), 0, etapa.id);
+    const r = await reordenarEtapas(obraId, ids);
+    if (r.erro) return { erro: r.erro };
+  }
   revalidatePath(`/obras/${obraId}`, "layout");
   return { id: etapa.id, nome };
 }
