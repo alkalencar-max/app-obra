@@ -19,8 +19,8 @@ export function NovaEtapa({ obraId }: { obraId: string }) {
       </div>
       <button className="botao" disabled={enviando}>{enviando ? "Criando..." : "+ Criar etapa"}</button>
       {estado.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
-      {estado.nome && <p className="w-full text-sm text-emerald-700">✓ Etapa {estado.nome} criada. Agora inclua os itens dela.</p>}
-      <p className="w-full text-xs text-stone-500">Depois de criar, inclua os materiais, serviços e equipamentos dentro dela.</p>
+      {estado.nome && <p className="w-full text-sm text-emerald-700">✓ Etapa {estado.nome} criada. Os itens dela são incluídos no Orçamento.</p>}
+      <p className="w-full text-xs text-stone-500">Depois de criar, inclua os materiais, serviços e equipamentos da etapa na aba Orçamento.</p>
     </form>
   );
 }
