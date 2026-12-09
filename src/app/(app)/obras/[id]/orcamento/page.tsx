@@ -5,12 +5,8 @@ import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { BotaoImprimir } from "../compras/[cot]/imprimir";
 import { excluirItem, salvarItem } from "./acoes";
-import { CompletarEapBase } from "./eap-base";
 import { escolherEmpreiteiro } from "../empreiteiro/acoes";
 import { ImportarOrcamento } from "./importar-orcamento";
-import { NomeEtapa } from "./nome-etapa";
-import { NovaEtapa } from "./nova-etapa";
-import { OrdenarEtapas } from "./ordenar-etapas";
 
 type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number; preco_base: boolean; preco_cotacao_id: string | null };
 
@@ -24,7 +20,7 @@ const nomeTipo = (t: string) => TIPOS.find((x) => x.valor === t)?.nome ?? t;
 export default async function Orcamento({ params, searchParams }: PageProps<"/obras/[id]/orcamento">) {
   const { id } = await params;
   const { erro, ok } = await searchParams;
-  const { supabase, empresaId, admin } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
   const [{ data: obra }, { data: etapas }, { data: itens }, logos] = await Promise.all([
     supabase.from("obras").select("area_m2").eq("id", id).single(),
     supabase.from("etapas").select("id, nome, ordem, valor_orcado").eq("obra_id", id).order("ordem").order("nome"),
@@ -103,7 +99,9 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
         </p>
       )}
 
-      <OrdenarEtapas key={(etapas ?? []).map((e) => e.id).join()} obraId={id} ids={(etapas ?? []).map((e) => e.id as string)} nomes={(etapas ?? []).map((e) => e.nome as string)}>
+      <p className="text-xs text-stone-500">
+        As etapas (EAP) são criadas, renomeadas e ordenadas só na aba <Link href={`/obras/${id}/eap`} className="font-semibold underline">EAP</Link>. Aqui você inclui e edita os itens de cada etapa.
+      </p>
       {(etapas ?? []).map((e) => {
         const doEtapa = lista.filter((i) => i.etapa_id === e.id);
         return (
@@ -115,9 +113,6 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
                 <span className="ml-2 text-xs text-stone-500">{doEtapa.length} itens{total ? ` · ${porcento(Number(e.valor_orcado) / total)}` : ""}</span>
               </span>
             </summary>
-            <div className="mt-2">
-              <NomeEtapa obraId={id} id={e.id} nome={e.nome} />
-            </div>
             <p className="mt-3 text-xs text-stone-500 sm:hidden">Em cada item: descrição, tipo, quantidade, unidade, custo unitário e total.</p>
             <div className="mt-3 overflow-x-auto">
               <table className="tabela sm:min-w-[720px]">
@@ -182,10 +177,7 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
           </details>
         );
       })}
-      </OrdenarEtapas>
-      <NovaEtapa obraId={id} />
-      {admin && <CompletarEapBase obraId={id} />}
-      {(etapas ?? []).length === 0 && <p className="cartao text-sm text-stone-600">Esta obra ainda não tem etapas. Crie a primeira acima ou importe a planilha de orçamento.</p>}
+      {(etapas ?? []).length === 0 && <p className="cartao text-sm text-stone-600">Esta obra ainda não tem etapas. Crie a EAP na aba <Link href={`/obras/${id}/eap`} className="font-semibold underline">EAP</Link> ou importe a planilha de orçamento.</p>}
       </div>
     </div>
   );

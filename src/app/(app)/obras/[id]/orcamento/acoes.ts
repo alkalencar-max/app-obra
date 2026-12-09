@@ -111,3 +111,26 @@ export async function completarComEapBase(obraId: string, _antes: unknown): Prom
     return { erro: (e as Error).message };
   }
 }
+
+// Exclui uma etapa da EAP. Só sai etapa vazia: sem itens no orçamento e sem lançamentos nas apropriações dela.
+// As apropriações sem uso da etapa saem junto; o cronograma da etapa também.
+export async function excluirEtapa(obraId: string, form: FormData) {
+  const { supabase } = await exigirEmpresa();
+  const id = String(form.get("id"));
+  const [{ count: itens }, { data: aprops }] = await Promise.all([
+    supabase.from("orcamento_itens").select("id", { count: "exact", head: true }).eq("etapa_id", id),
+    supabase.from("apropriacoes").select("id").eq("etapa_id", id),
+  ]);
+  if (itens) throw new Error("A etapa tem itens no orçamento. Exclua ou mova os itens antes.");
+  const ids = (aprops ?? []).map((a) => a.id as string);
+  if (ids.length) {
+    const { count } = await supabase.from("lancamentos").select("id", { count: "exact", head: true }).in("apropriacao_id", ids);
+    if (count) throw new Error("A etapa tem lançamentos. Mude a etapa das apropriações dela antes de excluir.");
+    const { count: cots } = await supabase.from("cotacoes").select("id", { count: "exact", head: true }).in("apropriacao_id", ids);
+    if (cots) throw new Error("A etapa tem cotações. Mude a apropriação das cotações antes de excluir.");
+    await supabase.from("apropriacoes").delete().in("id", ids);
+  }
+  const { error } = await supabase.from("etapas").delete().eq("id", id).eq("obra_id", obraId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}`, "layout");
+}

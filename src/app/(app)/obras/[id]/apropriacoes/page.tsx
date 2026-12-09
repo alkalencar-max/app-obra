@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 import { definirEtapa, novaApropriacao, renomearApropriacao, salvarEtapa } from "../acoes";
@@ -27,7 +28,8 @@ export default async function Apropriacoes({ params }: PageProps<"/obras/[id]/ap
                 <td colSpan={3} className="!p-0">
                   <form action={salvarEtapa.bind(null, id)} className="flex items-center gap-2 px-2 py-1">
                     <input type="hidden" name="id" value={e.id} />
-                    <input name="nome" defaultValue={e.nome} className="campo !py-1" aria-label="Nome da etapa" />
+                    <input type="hidden" name="nome" value={e.nome} />
+                    <span className="flex-1 text-sm">{e.nome}</span>
                     <input
                       name="valor_orcado"
                       defaultValue={Number(e.valor_orcado).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
@@ -42,12 +44,9 @@ export default async function Apropriacoes({ params }: PageProps<"/obras/[id]/ap
             ))}
           </tbody>
         </table>
-        <form action={salvarEtapa.bind(null, id)} className="mt-3 flex gap-2">
-          <input name="nome" required placeholder="Nova etapa" className="campo" />
-          <input name="valor_orcado" placeholder="Orçado" className="campo !w-36 text-right" inputMode="decimal" />
-          <input type="hidden" name="ordem" value={(etapas?.length ?? 0) + 1} />
-          <button className="botao-secundario">Adicionar</button>
-        </form>
+        <p className="mt-3 text-xs text-stone-500">
+          Para criar, renomear, ordenar ou excluir etapas, use a aba <Link href={`/obras/${id}/eap`} className="font-semibold underline">EAP</Link>. Aqui só dá para ajustar o valor orçado de etapas sem itens.
+        </p>
       </section>
 
       <section className="cartao overflow-x-auto">
