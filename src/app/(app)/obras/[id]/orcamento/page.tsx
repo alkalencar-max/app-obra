@@ -12,7 +12,7 @@ import { NomeEtapa } from "./nome-etapa";
 import { NovaEtapa } from "./nova-etapa";
 import { OrdenarEtapas } from "./ordenar-etapas";
 
-type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number; preco_base: boolean };
+type Item = { id: string; etapa_id: string; descricao: string; tipo: string; quantidade: number; unidade: string | null; custo_unitario: number; total: number; preco_base: boolean; preco_cotacao_id: string | null };
 
 const TIPOS = [
   { valor: "material", nome: "Material" },
@@ -28,9 +28,12 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
   const [{ data: obra }, { data: etapas }, { data: itens }, logos] = await Promise.all([
     supabase.from("obras").select("area_m2").eq("id", id).single(),
     supabase.from("etapas").select("id, nome, ordem, valor_orcado").eq("obra_id", id).order("ordem").order("nome"),
-    supabase.from("orcamento_itens").select("id, etapa_id, descricao, tipo, quantidade, unidade, custo_unitario, total, preco_base").eq("obra_id", id).order("ordem"),
+    supabase.from("orcamento_itens").select("id, etapa_id, descricao, tipo, quantidade, unidade, custo_unitario, total, preco_base, preco_cotacao_id").eq("obra_id", id).order("ordem"),
     carregarLogos(supabase, empresaId, id),
   ]);
+  // Itens com a quantidade vinda do Quantitativo (fonte única).
+  const { data: qtds } = await supabase.from("quantitativo_linhas").select("orcamento_item_id").eq("obra_id", id).not("orcamento_item_id", "is", null);
+  const doQuantitativo = new Set((qtds ?? []).map((q) => q.orcamento_item_id as string));
   const empreiteiro = await cotacoesEmpreiteiro(supabase, id);
   const lista = (itens ?? []) as Item[];
   const area = Number(obra?.area_m2 ?? 0);
@@ -88,8 +91,8 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
             <button className="botao py-1">{c.escolhida ? "Aplicar / reaplicar" : "Aplicar no orçamento"}</button>
           </form>
           <p className="text-xs text-stone-500">
-            {c.escolhida ? `No orçamento: ${c.propostas.find((p) => p.id === c.escolhida)?.nome ?? ""}, ${reais(c.noOrcamento)} repartidos nas etapas (linhas "MO ..."). ` : "Nenhum empreiteiro no orçamento ainda. "}
-            Cada item entra na etapa do seu rateio (definido na aba Empreiteiro). Trocar de empreiteiro substitui essas linhas.
+            {c.escolhida ? `No orçamento: ${c.propostas.find((p) => p.id === c.escolhida)?.nome ?? ""}, ${reais(c.noOrcamento)} nos itens da EAP ligados (ou em linhas "MO ..." quando não há vínculo). ` : "Nenhum empreiteiro no orçamento ainda. "}
+            Cada item vai para o item da EAP ligado na aba Empreiteiro (ou pelo rateio). Trocar de empreiteiro só troca os preços.
           </p>
         </section>
       ))}
@@ -142,7 +145,13 @@ export default async function Orcamento({ params, searchParams }: PageProps<"/ob
                           <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="quantidade" defaultValue={Number(i.quantidade).toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
                           <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 max-sm:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
                           <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200 max-sm:border-stone-200" name="custo_unitario" defaultValue={Number(i.custo_unitario).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })} aria-label="Custo unitário" />
-                          <span className={`text-right tabular-nums ${i.preco_base ? "text-sky-700" : ""}`}>{reais(i.total)}{i.preco_base && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">base</span>}</span>
+                          <span className={`text-right tabular-nums ${i.preco_base ? "text-sky-700" : ""}`}>{reais(i.total)}{i.preco_base && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">base</span>}
+                            {i.preco_cotacao_id && (() => {
+                              const c = empreiteiro.find((x) => x.id === i.preco_cotacao_id);
+                              const nome = c?.propostas.find((p) => p.id === c.escolhida)?.nome;
+                              return <Link href={`/obras/${id}/empreiteiro/${i.preco_cotacao_id}`} className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-semibold text-emerald-800" title="Preço do empreiteiro escolhido na cotação">{nome ?? "empreiteiro"}</Link>;
+                            })()}
+                            {doQuantitativo.has(i.id) && <Link href={`/obras/${id}/quantitativo`} className="ml-1 rounded bg-violet-100 px-1 text-[10px] font-semibold text-violet-800" title="Quantidade vem do Quantitativo">qtd</Link>}</span>
                           <span className="flex justify-end gap-2 text-xs">
                             <button className="botao-mini">salvar</button>
                             <button formAction={excluirItem.bind(null, id)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>
@@ -249,14 +258,14 @@ async function cotacoesEmpreiteiro(supabase: Awaited<ReturnType<typeof exigirEmp
   const ids = cots.map((c) => c.id);
   const [{ data: totais }, { data: linhas }] = await Promise.all([
     supabase.from("v_proposta_total").select("proposta_id, total, itens_cotados").in("cotacao_id", ids),
-    supabase.from("orcamento_itens").select("cotacao_id, total").in("cotacao_id", ids),
+    supabase.from("orcamento_itens").select("cotacao_id, preco_cotacao_id, total").or(`cotacao_id.in.(${ids.join(",")}),preco_cotacao_id.in.(${ids.join(",")})`),
   ]);
   return cots.map((c) => ({
     id: c.id as string,
     numero: c.numero as number,
     titulo: c.titulo as string,
     escolhida: c.proposta_escolhida_id as string | null,
-    noOrcamento: (linhas ?? []).filter((l) => l.cotacao_id === c.id).reduce((s, l) => s + Number(l.total), 0),
+    noOrcamento: (linhas ?? []).filter((l) => l.cotacao_id === c.id || l.preco_cotacao_id === c.id).reduce((s, l) => s + Number(l.total), 0),
     propostas: ((c.cotacao_propostas ?? []) as unknown as { id: string; ordem: number; fornecedores: { nome: string } | null }[])
       .sort((a, b) => a.ordem - b.ordem)
       .map((p) => {

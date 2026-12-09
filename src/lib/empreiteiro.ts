@@ -308,7 +308,8 @@ export function casarItens(lidos: { descricao: string }[], existentes: { id: str
 // Só entram na abertura os serviços que estão dentro do m²: cobertura, piscina, muros e caixa d'água
 // são itens próprios da cotação, então ficam fora (senão contariam duas vezes).
 
-export type Subitem = { id: string; descricao: string; peso: number; etapa: string; previsto?: number[] | null };
+// item: id do item do orçamento (EAP) que recebe o valor do subitem. Sem item, entra como linha própria "MO ..." na etapa.
+export type Subitem = { id: string; descricao: string; peso: number; etapa: string; previsto?: number[] | null; item?: string | null };
 
 export const ABERTURA_MODELO: Omit<Subitem, "id">[] = [
   { descricao: "Instalação de canteiro de obras e tapume", peso: 3, etapa: "SERVIÇOS INICIAIS E PROJETOS", previsto: [1] },
@@ -338,8 +339,9 @@ export type LinhaExecucao = {
   preco: number;
   rateio: Rateio;
   previsto: number[] | null;
+  orcamentoItemId: string | null; // item da EAP que recebe o preço (fonte única); null = linhas próprias pelo rateio
 };
-type ItemExec = { id: string; descricao: string; unidade: string | null; quantidade: number; rateio?: Rateio | null; na_abertura?: boolean | null; previsto?: number[] | null };
+type ItemExec = { id: string; descricao: string; unidade: string | null; quantidade: number; rateio?: Rateio | null; na_abertura?: boolean | null; previsto?: number[] | null; orcamento_item_id?: string | null };
 
 export const pesoTotal = (a: Subitem[]) => a.reduce((s, x) => s + (Number(x.peso) || 0), 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -354,7 +356,7 @@ export function linhasExecucao(itens: ItemExec[], preco: (itemId: string) => num
     abertura.forEach((x, k) => {
       const v = k === abertura.length - 1 ? r2(base - acum) : r2((base * (Number(x.peso) || 0)) / soma);
       acum += v;
-      subs.push({ chave: `s:${x.id}`, itemId: null, subId: x.id, descricao: x.descricao, unidade: "vb", quantidade: 1, preco: v, rateio: [{ etapa: x.etapa, pct: 100 }], previsto: x.previsto ?? null });
+      subs.push({ chave: `s:${x.id}`, itemId: null, subId: x.id, descricao: x.descricao, unidade: "vb", quantidade: 1, preco: v, rateio: [{ etapa: x.etapa, pct: 100 }], previsto: x.previsto ?? null, orcamentoItemId: x.item ?? null });
     });
   }
   const linhas: LinhaExecucao[] = [];
@@ -365,7 +367,7 @@ export function linhasExecucao(itens: ItemExec[], preco: (itemId: string) => num
       colocou = true;
       continue;
     }
-    linhas.push({ chave: `i:${i.id}`, itemId: i.id, subId: null, descricao: i.descricao, unidade: i.unidade, quantidade: Number(i.quantidade), preco: preco(i.id) ?? 0, rateio: (i.rateio ?? []) as Rateio, previsto: i.previsto ?? null });
+    linhas.push({ chave: `i:${i.id}`, itemId: i.id, subId: null, descricao: i.descricao, unidade: i.unidade, quantidade: Number(i.quantidade), preco: preco(i.id) ?? 0, rateio: (i.rateio ?? []) as Rateio, previsto: i.previsto ?? null, orcamentoItemId: i.orcamento_item_id ?? null });
   }
   return linhas;
 }
@@ -373,3 +375,49 @@ export function linhasExecucao(itens: ItemExec[], preco: (itemId: string) => num
 // Linhas de mão de obra do empreiteiro estimadas na EAP base: saem do orçamento (quantidade zero) quando
 // entra o preço do empreiteiro escolhido nas mesmas etapas, para não contar duas vezes.
 export const ehEstimativaMoEmpreiteiro = (descricao: string) => /^MAO DE OBRA EMPREITEIRO/.test(norm(descricao));
+
+// ---------- EAP como fonte única ----------
+// Valor que cada item da EAP recebe das linhas ligadas a ele (vários subitens podem cair no mesmo item).
+// Um só vínculo: o item fica com a quantidade, a unidade e o preço da linha. Vários: 1 vb com a soma.
+export type PrecoEap = { orcamentoItemId: string; quantidade: number; unidade: string | null; custo: number };
+export function precosNaEap(linhas: LinhaExecucao[]): PrecoEap[] {
+  const grupos = new Map<string, LinhaExecucao[]>();
+  for (const l of linhas) if (l.orcamentoItemId) grupos.set(l.orcamentoItemId, [...(grupos.get(l.orcamentoItemId) ?? []), l]);
+  return [...grupos].map(([orcamentoItemId, ls]) =>
+    ls.length === 1
+      ? { orcamentoItemId, quantidade: ls[0].quantidade, unidade: ls[0].unidade, custo: ls[0].preco }
+      : { orcamentoItemId, quantidade: 1, unidade: "vb", custo: r2(ls.reduce((s, l) => s + r2(l.quantidade * l.preco), 0)) },
+  );
+}
+
+// Modelo de abertura salvo (reaproveitado em outras obras): o vínculo vai pelo nome da etapa e do item da EAP.
+export type SubitemModelo = { descricao: string; peso: number; etapa: string; previsto?: number[] | null; item?: string | null };
+
+// Nome do item criado na EAP para um subitem sem item correspondente.
+export const nomeItemEap = (descricao: string) => `Mão de obra empreiteiro - ${descricao}`;
+// Modelo padrão (planilha do cronograma do empreiteiro): cada subitem cai na linha de mão de obra do empreiteiro que a
+// EAP base já tem na etapa (vários subitens no mesmo item somam). Sem a linha na obra, ela é criada.
+const ITEM_PADRAO: Record<string, string> = {
+  "Reboco interno": "Mão de obra empreiteiro - reboco",
+  "Reboco externo": "Mão de obra empreiteiro - reboco",
+  Contrapiso: "Mão de obra empreiteiro - contrapiso",
+  "Elétrica (infraestrutura)": "Mão de obra empreiteiro (infra)",
+};
+export const MODELO_PADRAO: SubitemModelo[] = ABERTURA_MODELO.map((s) => ({ ...s, item: ITEM_PADRAO[s.descricao] ?? "Mão de obra empreiteiro" }));
+
+// Liga cada subitem do modelo ao item da obra (mesma etapa e mesma descrição, sem acento). O que não achar fica sem vínculo.
+export function ligarModelo<E extends { id: string; nome: string }, I extends { id: string; etapa_id: string; descricao: string }>(
+  modelo: SubitemModelo[],
+  etapas: E[],
+  itens: I[],
+): { sub: Omit<Subitem, "id">; etapaId: string | null; criar: string | null }[] {
+  return modelo.map((m) => {
+    const etapa = acharEtapa(m.etapa, etapas);
+    const item = etapa && m.item ? itens.find((i) => i.etapa_id === etapa.id && norm(i.descricao) === norm(m.item)) : undefined;
+    return {
+      sub: { descricao: m.descricao, peso: m.peso, etapa: etapa?.nome ?? m.etapa, previsto: m.previsto ?? null, item: item?.id ?? null },
+      etapaId: etapa?.id ?? null,
+      criar: !item && etapa && m.item ? m.item : null,
+    };
+  });
+}

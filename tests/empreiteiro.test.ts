@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acharEtapa, casarItens, lerPlanilhaEmpreiteiro, lerRateioTexto, rateioPadrao, somaRateio } from "../src/lib/empreiteiro.ts";
+import { MODELO_PADRAO, acharEtapa, casarItens, lerPlanilhaEmpreiteiro, lerRateioTexto, ligarModelo, linhasExecucao, precosNaEap, rateioPadrao, somaRateio } from "../src/lib/empreiteiro.ts";
 
 // Aba "Empreiteiro" preenchida por um empreiteiro (como a da FJA).
 const planilhaEmpreiteiro = [
@@ -93,4 +93,47 @@ test("a planilha gerada para o empreiteiro volta lida com os mesmos itens e pre�
     ["ÁREA CONSTRUÍDA – TÉRREO", "m²", 127.32, true, 1392],
     ["DRENO", "m", 75, false, 90],
   ]);
+});
+
+test("EAP fonte única: subitens ligados vão para o item da EAP, somando quando caem no mesmo item", () => {
+  const itens = [
+    { id: "a", descricao: "ÁREA CONSTRUÍDA TÉRREO", unidade: "m²", quantidade: 100, na_abertura: true },
+    { id: "b", descricao: "COBERTURA", unidade: "m²", quantidade: 10, rateio: [{ etapa: "COBERTURA", pct: 100 }], orcamento_item_id: "eap-cob" },
+    { id: "c", descricao: "DRENO", unidade: "m", quantidade: 5, rateio: [{ etapa: "MUROS E CALÇADAS", pct: 100 }] },
+  ];
+  const abertura = [
+    { id: "s1", descricao: "Laje", peso: 60, etapa: "ESTRUTURA", item: "eap-est" },
+    { id: "s2", descricao: "Blocos", peso: 20, etapa: "ESTRUTURA", item: "eap-est" },
+    { id: "s3", descricao: "Alvenaria", peso: 20, etapa: "ALVENARIA", item: null },
+  ];
+  const preco = { a: 1000, b: 200, c: 50 } as Record<string, number>;
+  const linhas = linhasExecucao(itens, (id) => preco[id], abertura);
+  assert.deepEqual(linhas.map((l) => l.orcamentoItemId), ["eap-est", "eap-est", null, "eap-cob", null]);
+  const eap = precosNaEap(linhas);
+  assert.deepEqual(eap, [
+    { orcamentoItemId: "eap-est", quantidade: 1, unidade: "vb", custo: 80000 },
+    { orcamentoItemId: "eap-cob", quantidade: 10, unidade: "m²", custo: 200 },
+  ]);
+});
+
+test("modelo de abertura liga pelo nome da etapa e do item; o que falta é criado", () => {
+  const etapas = [{ id: "e1", nome: "ESTRUTURA" }, { id: "e2", nome: "FASE CINZA" }];
+  const itens = [{ id: "i1", etapa_id: "e1", descricao: "Mão de obra empreiteiro" }];
+  const r = ligarModelo(
+    [
+      { descricao: "Laje", peso: 10, etapa: "Estrutura", item: "MAO DE OBRA EMPREITEIRO" },
+      { descricao: "Reboco", peso: 5, etapa: "FASE CINZA", item: "Mão de obra empreiteiro - reboco" },
+      { descricao: "Piscina", peso: 5, etapa: "PISCINA", item: "Mão de obra" },
+    ],
+    etapas,
+    itens,
+  );
+  assert.equal(r[0].sub.item, "i1");
+  assert.equal(r[0].criar, null);
+  assert.equal(r[1].sub.item, null);
+  assert.equal(r[1].criar, "Mão de obra empreiteiro - reboco");
+  assert.equal(r[1].etapaId, "e2");
+  assert.equal(r[2].etapaId, null);
+  assert.equal(r[2].criar, null);
+  assert.equal(MODELO_PADRAO.length, 13);
 });

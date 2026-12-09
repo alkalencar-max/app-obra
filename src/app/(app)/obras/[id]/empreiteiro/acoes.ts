@@ -5,8 +5,12 @@ import { redirect } from "next/navigation";
 import { txt, valorBr } from "@/lib/campos";
 import { garantirApropriacoes } from "@/lib/apropriacoes";
 import {
-  ABERTURA_MODELO,
   ESCOPO_INCLUSO,
+  MODELO_PADRAO,
+  ligarModelo,
+  nomeItemEap,
+  precosNaEap,
+  type SubitemModelo,
   ehEstimativaMoEmpreiteiro,
   linhasExecucao,
   norm,
@@ -167,8 +171,12 @@ export async function salvarItemEmpreiteiro(obraId: string, cotacaoId: string, f
   if (!descricao) throw new Error("Informe a descrição do item.");
   if (!(quantidade > 0)) throw new Error("A quantidade precisa ser maior que zero.");
   const rateio: Rateio = form.has("rateio") ? lerRateioTexto(String(form.get("rateio"))) : rateioPadrao(descricao);
-  if (rateio.length && Math.abs(somaRateio(rateio) - 100) > 0.01) throw new Error(`O rateio por etapa deve somar 100% (está em ${somaRateio(rateio)}%).`);
-  const linha = { descricao, quantidade, unidade: txt(form, "unidade"), construido: form.get("construido") === "on", na_abertura: form.get("na_abertura") === "on", rateio };
+  if (!txt(form, "orcamento_item_id") && rateio.length && Math.abs(somaRateio(rateio) - 100) > 0.01) throw new Error(`O rateio por etapa deve somar 100% (está em ${somaRateio(rateio)}%).`);
+  const linha = {
+    descricao, quantidade, unidade: txt(form, "unidade"), construido: form.get("construido") === "on", na_abertura: form.get("na_abertura") === "on",
+    ...(form.has("rateio") || !id ? { rateio } : {}),
+    ...(form.has("orcamento_item_id") ? { orcamento_item_id: txt(form, "orcamento_item_id") } : {}),
+  };
   let error;
   if (id) ({ error } = await supabase.from("cotacao_itens").update(linha).eq("id", id).eq("cotacao_id", cotacaoId));
   else {
@@ -214,18 +222,28 @@ export async function escolherEmpreiteiro(obraId: string, cotacaoId: string, for
   redirect(`${voltar}${sep}${r.erro ? `erro=${encodeURIComponent(r.erro)}` : `ok=${encodeURIComponent(r.ok ?? "")}`}`);
 }
 
+// Reaplica no orçamento o empreiteiro já escolhido (ex.: a quantidade mudou no Quantitativo). Sem escolhido, não faz nada.
+export async function reaplicarEmpreiteiro(obraId: string, cotacaoId: string): Promise<{ erro?: string; ok?: string }> {
+  const { supabase } = await exigirEmpresa();
+  const { data: cot } = await supabase.from("cotacoes").select("proposta_escolhida_id").eq("id", cotacaoId).eq("obra_id", obraId).maybeSingle();
+  if (!cot?.proposta_escolhida_id) return {};
+  return aplicarNoOrcamento(obraId, cotacaoId, cot.proposta_escolhida_id);
+}
+
 async function aplicarNoOrcamento(obraId: string, cotacaoId: string, propostaId: string | null): Promise<{ erro?: string; ok?: string }> {
   const { supabase, empresaId } = await exigirEmpresa();
   if (!propostaId) {
     const { error } = await supabase.from("orcamento_itens").delete().eq("cotacao_id", cotacaoId).eq("obra_id", obraId);
     if (error) return { erro: error.message };
+    // Itens da EAP com o preço desta cotação continuam no orçamento, só com a quantidade zerada.
+    await supabase.from("orcamento_itens").update({ quantidade: 0, preco_cotacao_id: null }).eq("preco_cotacao_id", cotacaoId).eq("obra_id", obraId);
     await supabase.from("cotacoes").update({ proposta_escolhida_id: null }).eq("id", cotacaoId);
     atualizar(obraId);
     return { ok: "Mão de obra do empreiteiro retirada do orçamento." };
   }
   const [{ data: cot }, { data: itens }, { data: precos }, { data: prop }, { data: etapas }] = await Promise.all([
     supabase.from("cotacoes").select("abertura").eq("id", cotacaoId).single(),
-    supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade, rateio, ordem, na_abertura, previsto").eq("cotacao_id", cotacaoId).order("ordem"),
+    supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade, rateio, ordem, na_abertura, previsto, orcamento_item_id").eq("cotacao_id", cotacaoId).order("ordem"),
     supabase.from("cotacao_precos").select("item_id, valor_unitario").eq("proposta_id", propostaId),
     supabase.from("cotacao_propostas").select("id, fornecedores(nome)").eq("id", propostaId).eq("cotacao_id", cotacaoId).maybeSingle(),
     supabase.from("etapas").select("id, nome, ordem").eq("obra_id", obraId).order("ordem"),
@@ -235,7 +253,13 @@ async function aplicarNoOrcamento(obraId: string, cotacaoId: string, propostaId:
   const preco = new Map((precos ?? []).map((p) => [p.item_id as string, Number(p.valor_unitario)]));
   const faltam = (itens ?? []).filter((i) => !preco.has(i.id));
   if (faltam.length) return { erro: `${nome} não tem preço em ${faltam.length} ${faltam.length > 1 ? "itens" : "item"} (${faltam.map((i) => i.descricao).slice(0, 3).join("; ")}). Preencha no mapa ou zere o item.` };
-  const linhasExec = linhasExecucao(itens ?? [], (id) => preco.get(id), (cot?.abertura ?? []) as Subitem[]);
+  const todasExec = linhasExecucao(itens ?? [], (id) => preco.get(id), (cot?.abertura ?? []) as Subitem[]);
+  // Linhas ligadas a um item da EAP: o preço vai para esse item. As demais viram linhas "MO ..." pelo rateio (como antes).
+  const { data: itensEap } = await supabase.from("orcamento_itens").select("id, etapa_id").eq("obra_id", obraId);
+  const daObra = new Map((itensEap ?? []).map((i) => [i.id as string, i.etapa_id as string]));
+  todasExec.forEach((l) => { if (l.orcamentoItemId && !daObra.has(l.orcamentoItemId)) l.orcamentoItemId = null; });
+  const naEap = precosNaEap(todasExec);
+  const linhasExec = todasExec.filter((l) => !l.orcamentoItemId);
   const semRateio = linhasExec.filter((l) => !l.rateio.length);
   if (semRateio.length) return { erro: `Escolha a etapa de: ${semRateio.map((l) => l.descricao).join("; ")}.` };
 
@@ -268,18 +292,34 @@ async function aplicarNoOrcamento(obraId: string, cotacaoId: string, propostaId:
   );
   const { error: e1 } = await supabase.from("orcamento_itens").delete().eq("cotacao_id", cotacaoId).eq("obra_id", obraId);
   if (e1) return { erro: e1.message };
-  const { error: e2 } = await supabase.from("orcamento_itens").insert(linhas);
-  if (e2) return { erro: e2.message };
+  if (linhas.length) {
+    const { error: e2 } = await supabase.from("orcamento_itens").insert(linhas);
+    if (e2) return { erro: e2.message };
+  }
+
+  // EAP fonte única: o item ligado recebe o preço do empreiteiro escolhido. Itens que saíram do vínculo ficam zerados.
+  const ligados = new Set(naEap.map((p) => p.orcamentoItemId));
+  const { data: antigos } = await supabase.from("orcamento_itens").select("id").eq("obra_id", obraId).eq("preco_cotacao_id", cotacaoId);
+  const soltar = (antigos ?? []).map((a) => a.id as string).filter((x) => !ligados.has(x));
+  if (soltar.length) await supabase.from("orcamento_itens").update({ quantidade: 0, preco_cotacao_id: null }).in("id", soltar);
+  for (const p of naEap) {
+    const { error } = await supabase
+      .from("orcamento_itens")
+      .update({ quantidade: p.quantidade, unidade: p.unidade, custo_unitario: p.custo, preco_cotacao_id: cotacaoId, preco_base: false })
+      .eq("id", p.orcamentoItemId)
+      .eq("obra_id", obraId);
+    if (error) return { erro: error.message };
+  }
 
   // Sem duplicar: a "Mão de obra empreiteiro" estimada (EAP base) nas mesmas etapas fica com quantidade zero.
-  const usadas = [...new Set(linhas.map((l) => l.etapa_id))];
-  const { data: estimadas } = await supabase.from("orcamento_itens").select("id, descricao, quantidade").eq("obra_id", obraId).is("cotacao_id", null).in("etapa_id", usadas);
+  const usadas = [...new Set([...linhas.map((l) => l.etapa_id), ...naEap.map((p) => daObra.get(p.orcamentoItemId)!)])];
+  const { data: estimadas } = await supabase.from("orcamento_itens").select("id, descricao, quantidade").eq("obra_id", obraId).is("cotacao_id", null).is("preco_cotacao_id", null).in("etapa_id", usadas);
   const zerar = (estimadas ?? []).filter((x) => Number(x.quantidade) !== 0 && ehEstimativaMoEmpreiteiro(x.descricao));
   if (zerar.length) await supabase.from("orcamento_itens").update({ quantidade: 0 }).in("id", zerar.map((x) => x.id));
 
   await supabase.from("cotacoes").update({ proposta_escolhida_id: propostaId }).eq("id", cotacaoId);
   atualizar(obraId);
-  const total = linhas.reduce((s, l) => s + Math.round(l.quantidade * l.custo_unitario * 100) / 100, 0);
+  const total = linhas.reduce((s, l) => s + Math.round(l.quantidade * l.custo_unitario * 100) / 100, 0) + naEap.reduce((s, p) => s + Math.round(p.quantidade * p.custo * 100) / 100, 0);
   return {
     ok: `${nome} no orçamento: ${total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} em ${usadas.length} etapas.${zerar.length ? ` ${zerar.length} ${zerar.length > 1 ? "linhas estimadas" : "linha estimada"} de "Mão de obra empreiteiro" ficaram com quantidade zero para não contar duas vezes.` : ""}`,
   };
@@ -334,7 +374,7 @@ export async function atualizarContratoPelaCotacao(obraId: string, cotacaoId: st
 async function sincronizarContrato(supabase: Supa, empresaId: string, cotacaoId: string, contratoId: string, propostaId: string): Promise<string | null> {
   const [{ data: cot }, { data: itens }, { data: precos }, { data: atuais }] = await Promise.all([
     supabase.from("cotacoes").select("abertura").eq("id", cotacaoId).single(),
-    supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade, ordem, rateio, na_abertura, previsto").eq("cotacao_id", cotacaoId).order("ordem"),
+    supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade, ordem, rateio, na_abertura, previsto, orcamento_item_id").eq("cotacao_id", cotacaoId).order("ordem"),
     supabase.from("cotacao_precos").select("item_id, valor_unitario").eq("proposta_id", propostaId),
     supabase.from("contrato_itens").select("id, cotacao_item_id, cotacao_sub").eq("contrato_id", contratoId),
   ]);
@@ -342,7 +382,7 @@ async function sincronizarContrato(supabase: Supa, empresaId: string, cotacaoId:
   const linhas = linhasExecucao(itens ?? [], (id) => preco.get(id), (cot?.abertura ?? []) as Subitem[]);
   const usados = new Set<string>();
   for (const [k, l] of linhas.entries()) {
-    const linha = { descricao: l.descricao.toUpperCase(), unidade: l.unidade?.toUpperCase() ?? null, quantidade: l.quantidade, preco_unitario: l.preco, previsto: l.previsto, ordem: k + 1 };
+    const linha = { descricao: l.descricao.toUpperCase(), unidade: l.unidade?.toUpperCase() ?? null, quantidade: l.quantidade, preco_unitario: l.preco, previsto: l.previsto, ordem: k + 1, orcamento_item_id: l.orcamentoItemId };
     const existe = atuais?.find((a) => (l.itemId ? a.cotacao_item_id === l.itemId : a.cotacao_sub === l.subId));
     if (existe) usados.add(existe.id);
     const { error } = existe
@@ -396,41 +436,102 @@ export async function salvarCronogramaEmpreiteiro(
   return {};
 }
 
-// Abertura do preço do m² em subitens: descrição, peso (%), etapa. O cronograma de cada subitem é mantido.
+// Abertura do preço do m² em subitens: descrição, peso (%) e destino na EAP. O cronograma de cada subitem é mantido.
+// Destino (sub_destino): "i:<id>" = item do orçamento que recebe o valor; "n:<etapa_id>" = cria o item nessa etapa
+// (com o nome do subitem) e liga; "e:<ETAPA>" = sem vínculo, vira linha própria "MO ..." na etapa (como antes).
 export async function salvarAbertura(obraId: string, cotacaoId: string, form: FormData) {
-  const { supabase } = await exigirEmpresa();
-  const { data: cot } = await supabase.from("cotacoes").select("abertura").eq("id", cotacaoId).eq("obra_id", obraId).single();
+  const { supabase, empresaId } = await exigirEmpresa();
+  const [{ data: cot }, { data: etapas }, { data: itensEap }] = await Promise.all([
+    supabase.from("cotacoes").select("abertura").eq("id", cotacaoId).eq("obra_id", obraId).single(),
+    supabase.from("etapas").select("id, nome").eq("obra_id", obraId),
+    supabase.from("orcamento_itens").select("id, etapa_id").eq("obra_id", obraId),
+  ]);
   const antes = (cot?.abertura ?? []) as Subitem[];
   const ids = form.getAll("sub_id").map(String);
+  const excluir = form.getAll("sub_excluir").map(String);
   const nova: Subitem[] = [];
-  ids.forEach((id, k) => {
+  for (const [k, id] of ids.entries()) {
     const descricao = String(form.getAll("sub_descricao")[k] ?? "").trim();
-    if (!descricao || form.getAll("sub_excluir").map(String).includes(id)) return;
+    if (!descricao || excluir.includes(id)) continue;
     const peso = valorBr(String(form.getAll("sub_peso")[k] ?? ""));
-    nova.push({
-      id: id || crypto.randomUUID(),
-      descricao,
-      peso: Number.isFinite(peso) && peso > 0 ? peso : 0,
-      etapa: String(form.getAll("sub_etapa")[k] ?? "").trim().toUpperCase() || "ESTRUTURA",
-      previsto: antes.find((a) => a.id === id)?.previsto ?? null,
-    });
-  });
+    const destino = String(form.getAll("sub_destino")[k] ?? "");
+    let etapa = "ESTRUTURA";
+    let item: string | null = null;
+    if (destino.startsWith("i:")) {
+      item = destino.slice(2);
+      const etapaId = itensEap?.find((i) => i.id === item)?.etapa_id;
+      etapa = etapas?.find((e) => e.id === etapaId)?.nome ?? etapa;
+      if (!etapaId) item = null;
+    } else if (destino.startsWith("n:")) {
+      const e = etapas?.find((x) => x.id === destino.slice(2));
+      if (e) {
+        etapa = e.nome;
+        const { data, error } = await supabase
+          .from("orcamento_itens")
+          .insert({ empresa_id: empresaId, obra_id: obraId, etapa_id: e.id, ordem: 800 + k, descricao: nomeItemEap(descricao), tipo: "servico", quantidade: 0, unidade: "vb", custo_unitario: 0 })
+          .select("id")
+          .single();
+        if (error) throw new Error(error.message);
+        item = data.id as string;
+      }
+    } else if (destino.startsWith("e:")) etapa = destino.slice(2).trim().toUpperCase() || etapa;
+    nova.push({ id: id || crypto.randomUUID(), descricao, peso: Number.isFinite(peso) && peso > 0 ? peso : 0, etapa, item, previsto: antes.find((a) => a.id === id)?.previsto ?? null });
+  }
   const { error } = await supabase.from("cotacoes").update({ abertura: nova }).eq("id", cotacaoId);
   if (error) throw new Error(error.message);
   atualizar(obraId);
 }
 
-// Preenche a abertura com o modelo (cronograma físico-financeiro do empreiteiro) e marca a área construída para ser aberta.
-export async function usarAberturaModelo(obraId: string, cotacaoId: string) {
-  const { supabase } = await exigirEmpresa();
+// Preenche a abertura com um modelo (o padrão do cronograma do empreiteiro ou um salvo) e marca a área construída para ser aberta.
+// Cada subitem é ligado ao item da EAP de mesmo nome na etapa; se a obra não tiver o item, ele é criado (zerado) na etapa.
+export async function usarAberturaModelo(obraId: string, cotacaoId: string, form?: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const modeloId = form ? txt(form, "modelo_id") : null;
+  let modelo: SubitemModelo[] = MODELO_PADRAO;
+  if (modeloId) {
+    const { data } = await supabase.from("modelos_abertura").select("subitens").eq("id", modeloId).maybeSingle();
+    if (data) modelo = data.subitens as SubitemModelo[];
+  }
+  const [{ data: etapas }, { data: itensEap }] = await Promise.all([
+    supabase.from("etapas").select("id, nome").eq("obra_id", obraId),
+    supabase.from("orcamento_itens").select("id, etapa_id, descricao").eq("obra_id", obraId),
+  ]);
+  const ligados = ligarModelo(modelo, etapas ?? [], itensEap ?? []);
+  for (const [k, l] of ligados.entries()) {
+    if (!l.criar || !l.etapaId) continue;
+    const { data, error } = await supabase
+      .from("orcamento_itens")
+      .insert({ empresa_id: empresaId, obra_id: obraId, etapa_id: l.etapaId, ordem: 800 + k, descricao: l.criar, tipo: "servico", quantidade: 0, unidade: "vb", custo_unitario: 0 })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    l.sub.item = data.id as string;
+  }
   const { error } = await supabase
     .from("cotacoes")
-    .update({ abertura: ABERTURA_MODELO.map((s) => ({ ...s, id: crypto.randomUUID() })) })
+    .update({ abertura: ligados.map((l) => ({ ...l.sub, id: crypto.randomUUID() })) })
     .eq("id", cotacaoId)
     .eq("obra_id", obraId);
   if (error) throw new Error(error.message);
   const { data: itens } = await supabase.from("cotacao_itens").select("id, descricao, na_abertura").eq("cotacao_id", cotacaoId);
   const area = (itens ?? []).filter((i) => /AREA CONSTRUIDA/.test(norm(i.descricao)));
   if (area.length && !(itens ?? []).some((i) => i.na_abertura)) await supabase.from("cotacao_itens").update({ na_abertura: true }).in("id", area.map((i) => i.id));
+  atualizar(obraId);
+}
+
+// Salva a abertura desta cotação como modelo da empresa (mesmo nome substitui). O vínculo vai pelo nome do item da EAP.
+export async function salvarModeloAbertura(obraId: string, cotacaoId: string, form: FormData) {
+  const { supabase, empresaId } = await exigirEmpresa();
+  const nome = up(txt(form, "nome_modelo"));
+  if (!nome) throw new Error("Dê um nome ao modelo.");
+  const [{ data: cot }, { data: itensEap }] = await Promise.all([
+    supabase.from("cotacoes").select("abertura").eq("id", cotacaoId).eq("obra_id", obraId).single(),
+    supabase.from("orcamento_itens").select("id, descricao").eq("obra_id", obraId),
+  ]);
+  const subitens: SubitemModelo[] = ((cot?.abertura ?? []) as Subitem[]).map((x) => ({
+    descricao: x.descricao, peso: x.peso, etapa: x.etapa, previsto: x.previsto ?? null, item: itensEap?.find((i) => i.id === x.item)?.descricao ?? null,
+  }));
+  const { error } = await supabase.from("modelos_abertura").upsert({ empresa_id: empresaId, nome, subitens }, { onConflict: "empresa_id,nome" });
+  if (error) throw new Error(error.message);
   atualizar(obraId);
 }
