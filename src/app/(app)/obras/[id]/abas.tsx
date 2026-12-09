@@ -16,8 +16,12 @@ export function Abas({ id }: { id: string }) {
   }, [caminho]);
   const abas = [
     { href: `/obras/${id}`, nome: "Dashboard" },
-    { href: `/obras/${id}/orcamento`, nome: "Orçamento" },
+    // Mesma sequência da planilha: cabeçalho → EAP → quantitativo → empreiteiro → orçamento → cronograma...
+    { href: `/obras/${id}/cabecalho`, nome: "Cabeçalho" },
+    { href: `/obras/${id}/eap`, nome: "EAP" },
+    { href: `/obras/${id}/quantitativo`, nome: "Quantitativo" },
     { href: `/obras/${id}/empreiteiro`, nome: "Empreiteiro" },
+    { href: `/obras/${id}/orcamento`, nome: "Orçamento" },
     { href: `/obras/${id}/cronograma`, nome: "Cronograma" },
     { href: `/obras/${id}/compras`, nome: "Compras" },
     { href: `/obras/${id}/contratos`, nome: "Medições de contrato" },

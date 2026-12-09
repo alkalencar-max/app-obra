@@ -15,6 +15,7 @@ import {
   gerarContratoEmpreiteiro,
   salvarAbertura,
   salvarEscopo,
+  salvarModeloAbertura,
   usarAberturaModelo,
   salvarItemEmpreiteiro,
   salvarValidade,
@@ -47,6 +48,13 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
     cotacao.contrato_id ? supabase.from("contratos").select("id, numero, empreiteiro").eq("id", cotacao.contrato_id).maybeSingle() : Promise.resolve({ data: null }),
     carregarLogos(supabase, empresaId, id),
   ]);
+  // EAP (itens do orçamento) para ligar subitens e itens; e os modelos de abertura salvos da empresa.
+  const [{ data: itensEap }, { data: modelos }] = await Promise.all([
+    supabase.from("orcamento_itens").select("id, etapa_id, descricao").eq("obra_id", id).is("cotacao_id", null).order("ordem"),
+    supabase.from("modelos_abertura").select("id, nome").order("nome"),
+  ]);
+  const eapPorEtapa = (etapas ?? []).map((e) => ({ etapa: e, itens: (itensEap ?? []).filter((i) => i.etapa_id === e.id) }));
+  const nomeItemEap = new Map((itensEap ?? []).map((i) => [i.id as string, i.descricao as string]));
 
   const listaItens = (itens ?? []).map((i) => ({
     id: i.id as string,
@@ -58,6 +66,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
     naAbertura: !!i.na_abertura,
     previsto: (i.previsto ?? null) as number[] | null,
     rateio: (i.rateio ?? []) as Rateio,
+    orcamentoItemId: (i.orcamento_item_id ?? null) as string | null,
   }));
   const propostas: PropostaMapa[] = (props ?? []).map((p) => ({
     id: p.id,
@@ -93,7 +102,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
   // Valores da abertura: no preço do escolhido; sem escolha, no menor orçamento completo.
   const baseResumo = resumo.find((r) => r.p.id === escolhida) ?? resumo.filter((r) => !r.faltam && r.total > 0).sort((a, b) => a.total - b.total)[0];
   const linhasAbertas = baseResumo
-    ? linhasExecucao(listaItens.map((i) => ({ ...i, na_abertura: i.naAbertura })), (iid) => baseResumo.p.precos[iid], abertura).filter((l) => l.subId)
+    ? linhasExecucao(listaItens.map((i) => ({ ...i, na_abertura: i.naAbertura, orcamento_item_id: i.orcamentoItemId })), (iid) => baseResumo.p.precos[iid], abertura).filter((l) => l.subId)
     : [];
   const valorSub = new Map(linhasAbertas.map((l) => [l.subId!, l.preco]));
   const totalPeso = pesoTotal(abertura);
@@ -222,32 +231,55 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
           O empreiteiro cota a área construída por m² com tudo embutido. Aqui esse preço é aberto em subitens, cada um com o seu peso (%), a etapa do orçamento e, no cronograma, os meses. São esses subitens que entram no Orçamento, no contrato de medição e no cronograma do empreiteiro, no lugar dos itens abertos (sem duplicar). Itens abertos agora: {itensAbertos.length ? itensAbertos.map((i) => i.descricao).join("; ") : "nenhum (marque \"abrir em subitens\" na lista de itens abaixo)"}.
           {baseResumo ? ` Valores pelo preço de ${baseResumo.p.fornecedor}.` : ""}
         </p>
-        {abertura.length === 0 ? (
-          <form action={usarAberturaModelo.bind(null, id, cot)}>
-            <button className="botao">Abrir pelo modelo do cronograma do empreiteiro</button>
-            <span className="ml-2 text-xs text-stone-500">canteiro, locação, blocos, lajes, alvenaria, reboco, contrapiso, divisórias, elétrica e hidráulica, com os % e os meses da planilha</span>
-          </form>
-        ) : (
+        <form action={usarAberturaModelo.bind(null, id, cot)} className="flex flex-wrap items-center gap-2 text-sm">
+          <select name="modelo_id" className="campo !w-auto !py-1" aria-label="Modelo de abertura" defaultValue="">
+            <option value="">Modelo padrão (cronograma do empreiteiro)</option>
+            {(modelos ?? []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </select>
+          <button className={abertura.length ? "botao-secundario" : "botao"}>{abertura.length ? "Trocar pelo modelo" : "Abrir pelo modelo"}</button>
+          <span className="text-xs text-stone-500">cada subitem já vem ligado ao item da EAP com o mesmo nome na etapa (se faltar, o item é criado)</span>
+        </form>
+        {abertura.length > 0 && (
           <form action={salvarAbertura.bind(null, id, cot)} className="space-y-1 text-sm">
-            <datalist id="etapas-obra">{nomesEtapas.map((n) => <option key={n} value={n} />)}</datalist>
-            <div className="grid grid-cols-[1fr_4.5rem_4rem_12rem_7rem_2rem] gap-1 text-xs font-semibold text-stone-500 max-md:hidden">
-              <span>Subitem</span><span className="text-right">Peso</span><span className="text-right">%</span><span>Etapa do orçamento</span><span className="text-right">Valor</span><span />
+            <div className="grid grid-cols-[1fr_4.5rem_4rem_16rem_7rem_2rem] gap-1 text-xs font-semibold text-stone-500 max-md:hidden">
+              <span>Subitem</span><span className="text-right">Peso</span><span className="text-right">%</span><span>Vai para o item da EAP</span><span className="text-right">Valor</span><span />
             </div>
-            {[...abertura, { id: "", descricao: "", peso: 0, etapa: "" } as Subitem].map((x) => (
-              <div key={x.id || "novo"} className="grid grid-cols-2 items-start gap-1 border-b border-stone-100 py-1 md:grid-cols-[1fr_4.5rem_4rem_12rem_7rem_2rem]">
-                <input type="hidden" name="sub_id" value={x.id} />
-                <textarea className="col-span-2 rounded border border-stone-200 px-1 py-0.5 [field-sizing:content] resize-none leading-snug md:col-span-1" name="sub_descricao" rows={1} defaultValue={x.descricao} placeholder={x.id ? "" : "Novo subitem"} aria-label="Subitem" />
-                <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="sub_peso" defaultValue={x.peso ? String(x.peso).replace(".", ",") : ""} aria-label="Peso" />
-                <span className="py-0.5 text-right text-xs tabular-nums text-stone-600">{x.id && totalPeso ? `${((x.peso / totalPeso) * 100).toFixed(2).replace(".", ",")}%` : ""}</span>
-                <input className="rounded border border-stone-200 px-1 py-0.5 text-xs uppercase" name="sub_etapa" list="etapas-obra" defaultValue={x.etapa} aria-label="Etapa" />
-                <span className="py-0.5 text-right text-xs tabular-nums">{x.id && valorSub.has(x.id) ? reais(valorSub.get(x.id)!) : ""}</span>
-                <label className="flex items-center justify-center" title="Excluir subitem">{x.id && <input type="checkbox" name="sub_excluir" value={x.id} aria-label="Excluir" />}</label>
-              </div>
-            ))}
+            {[...abertura, { id: "", descricao: "", peso: 0, etapa: "" } as Subitem].map((x) => {
+              const ligado = x.item && nomeItemEap.has(x.item);
+              const atual = ligado ? `i:${x.item}` : x.id ? `e:${x.etapa}` : "";
+              return (
+                <div key={x.id || "novo"} className="grid grid-cols-2 items-start gap-1 border-b border-stone-100 py-1 md:grid-cols-[1fr_4.5rem_4rem_16rem_7rem_2rem]">
+                  <input type="hidden" name="sub_id" value={x.id} />
+                  <textarea className="col-span-2 rounded border border-stone-200 px-1 py-0.5 [field-sizing:content] resize-none leading-snug md:col-span-1" name="sub_descricao" rows={1} defaultValue={x.descricao} placeholder={x.id ? "" : "Novo subitem"} aria-label="Subitem" />
+                  <input className="rounded border border-stone-200 px-1 py-0.5 text-right tabular-nums" name="sub_peso" defaultValue={x.peso ? String(x.peso).replace(".", ",") : ""} aria-label="Peso" />
+                  <span className="py-0.5 text-right text-xs tabular-nums text-stone-600">{x.id && totalPeso ? `${((x.peso / totalPeso) * 100).toFixed(2).replace(".", ",")}%` : ""}</span>
+                  <select className={`col-span-2 rounded border px-1 py-0.5 text-xs md:col-span-1 ${ligado ? "border-emerald-300 bg-emerald-50" : "border-amber-300"}`} name="sub_destino" defaultValue={atual} aria-label="Item da EAP">
+                    {!x.id && <option value="">escolha o item da EAP…</option>}
+                    {x.id && !ligado && <option value={`e:${x.etapa}`}>sem vínculo: linha própria em {x.etapa}</option>}
+                    {eapPorEtapa.map(({ etapa, itens: its }) => (
+                      <optgroup key={etapa.id} label={etapa.nome}>
+                        {its.map((i) => <option key={i.id} value={`i:${i.id}`}>{i.descricao}</option>)}
+                        <option value={`n:${etapa.id}`}>+ criar item novo em {etapa.nome}</option>
+                      </optgroup>
+                    ))}
+                  </select>
+                  <span className="py-0.5 text-right text-xs tabular-nums">{x.id && valorSub.has(x.id) ? reais(valorSub.get(x.id)!) : ""}</span>
+                  <label className="flex items-center justify-center" title="Excluir subitem">{x.id && <input type="checkbox" name="sub_excluir" value={x.id} aria-label="Excluir" />}</label>
+                </div>
+              );
+            })}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button className="botao-secundario">Salvar abertura</button>
-              <span className="text-xs text-stone-500">Peso total {String(Math.round(totalPeso * 100) / 100).replace(".", ",")} (o % é sempre sobre a soma dos pesos). Marque a caixa da direita para excluir.{linhasAbertas.length ? ` Soma dos subitens: ${reais(linhasAbertas.reduce((s, l) => s + l.preco, 0))}.` : ""}</span>
+              <span className="text-xs text-stone-500">Peso total {String(Math.round(totalPeso * 100) / 100).replace(".", ",")} (o % é sempre sobre a soma dos pesos). Verde = ligado a um item da EAP (o preço do empreiteiro escolhido vai para esse item, sem criar linha nova). Marque a caixa da direita para excluir.{linhasAbertas.length ? ` Soma dos subitens: ${reais(linhasAbertas.reduce((s, l) => s + l.preco, 0))}.` : ""}</span>
             </div>
+          </form>
+        )}
+        {abertura.length > 0 && (
+          <form action={salvarModeloAbertura.bind(null, id, cot)} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2 text-sm">
+            <input className="campo !w-64 !py-1 uppercase" name="nome_modelo" placeholder="Ex.: FASE CINZA PADRÃO" list="modelos-abertura" aria-label="Nome do modelo" required />
+            <datalist id="modelos-abertura">{(modelos ?? []).map((m) => <option key={m.id} value={m.nome} />)}</datalist>
+            <button className="botao-secundario">Salvar esta abertura como modelo</button>
+            <span className="text-xs text-stone-500">fica disponível em todas as obras e cotações (mesmo nome substitui o modelo)</span>
           </form>
         )}
       </section>
@@ -280,7 +312,7 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
       <section className="cartao print:hidden">
         <h2>Itens, área construída e etapas do orçamento</h2>
         <p className="mt-2 text-xs text-stone-500">
-          Rateio: etapa e % separados por ponto e vírgula, somando 100 (ex.: <code>ESTRUTURA 54; ALVENARIA 13; FASE CINZA 33</code>). Etapa que a obra ainda não tem é criada ao escolher o empreiteiro. Etapas desta obra: {nomesEtapas.join(", ") || "nenhuma"}.
+          Item da EAP: o preço do empreiteiro escolhido vai direto para esse item do orçamento (o mesmo usado no quantitativo, na medição e no cronograma). Sem vínculo, vale o rateio: etapa e % separados por ponto e vírgula, somando 100 (ex.: <code>ESTRUTURA 54; ALVENARIA 13; FASE CINZA 33</code>). Etapa que a obra ainda não tem é criada ao escolher o empreiteiro. Etapas desta obra: {nomesEtapas.join(", ") || "nenhuma"}.
         </p>
         <div className="mt-2 space-y-1 text-sm">
           {listaItens.map((i) => {
@@ -297,9 +329,17 @@ export default async function OrcamentoEmpreiteiro({ params, searchParams }: Pag
                   <label className="flex items-center gap-1"><input type="checkbox" name="na_abertura" defaultChecked={i.naAbertura} /> abrir em subitens</label>
                 </span>
                 <span className="col-span-2 md:col-span-1">
-                  {i.naAbertura && abertura.length > 0 && <span className="block text-[10px] text-sky-700">aberto em subitens: as etapas vêm da abertura</span>}
-                  <input className="w-full rounded border border-stone-200 px-1 py-0.5 text-xs uppercase" name="rateio" defaultValue={rateioTexto(i.rateio)} aria-label="Rateio por etapa" placeholder="ESTRUTURA 100" />
-                  {(Math.abs(soma - 100) > 0.01 || novas.length > 0) && (
+                  {i.naAbertura && abertura.length > 0 && <span className="block text-[10px] text-sky-700">aberto em subitens: os itens da EAP vêm da abertura</span>}
+                  <select className={`mb-0.5 w-full rounded border px-1 py-0.5 text-xs ${i.orcamentoItemId ? "border-emerald-300 bg-emerald-50" : "border-stone-200"}`} name="orcamento_item_id" defaultValue={i.orcamentoItemId ?? ""} aria-label="Item da EAP" disabled={i.naAbertura && abertura.length > 0}>
+                    <option value="">sem vínculo: usar o rateio abaixo</option>
+                    {eapPorEtapa.map(({ etapa, itens: its }) => (
+                      <optgroup key={etapa.id} label={etapa.nome}>
+                        {its.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                  {!i.orcamentoItemId && <input className="w-full rounded border border-stone-200 px-1 py-0.5 text-xs uppercase" name="rateio" defaultValue={rateioTexto(i.rateio)} aria-label="Rateio por etapa" placeholder="ESTRUTURA 100" />}
+                  {!i.orcamentoItemId && (Math.abs(soma - 100) > 0.01 || novas.length > 0) && (
                     <span className="block text-[10px] text-amber-700">
                       {Math.abs(soma - 100) > 0.01 ? `soma ${m2(soma)}% ` : ""}
                       {novas.length ? `· será criada: ${novas.join(", ")}` : ""}
