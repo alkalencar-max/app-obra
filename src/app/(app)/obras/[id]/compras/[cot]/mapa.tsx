@@ -142,15 +142,25 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
       </>
     );
   };
-  const texto = (k: string, inicial: string | null, placeholder: string) =>
-    editavel ? (
+  // obrigatorio: fornecedor com preço precisa de condição e prazo; vazio fica vermelho e o salvar avisa.
+  const texto = (k: string, inicial: string | null, placeholder: string, obrigatorio = false) => {
+    const vazio = obrigatorio && !(valores[k] ?? inicial ?? "").trim();
+    return editavel ? (
       <>
-        <input className="w-full rounded border border-stone-300 bg-white px-1.5 py-0.5 text-center text-xs uppercase print:hidden" name={k} defaultValue={inicial ?? ""} placeholder={placeholder} onChange={(e) => muda(k, e.target.value)} />
+        <input
+          className={`w-full rounded border px-1.5 py-0.5 text-center text-xs uppercase print:hidden ${vazio ? "border-red-500 bg-red-50 placeholder:text-red-400" : "border-stone-300 bg-white"}`}
+          name={k}
+          defaultValue={inicial ?? ""}
+          placeholder={vazio ? "obrigatório" : placeholder}
+          title={vazio ? "Obrigatório para salvar os preços deste fornecedor" : undefined}
+          onChange={(e) => muda(k, e.target.value)}
+        />
         <span className="hidden print:block">{(valores[k] ?? inicial ?? "").toUpperCase()}</span>
       </>
     ) : (
       <span className="uppercase">{inicial}</span>
     );
+  };
 
   const C = empreiteiro ? 5 : 3;
   const qtd = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -271,7 +281,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
           </tr>
           <tr>
             <td colSpan={C}>Condição de pagamento</td>
-            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90")}</td>)}
+            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`condicao_${p.id}`, p.condicao, "ex.: 30/60/90", totais[n].soma > 0)}</td>)}
           </tr>
           {linhaValor("Desconto à vista ou PIX", "desconto")}
           <tr className="!bg-stone-300 text-base font-bold text-stone-900 print:text-[11px]">
@@ -286,7 +296,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
           </tr>
           <tr>
             <td colSpan={C}>{empreiteiro ? "Prazo de execução" : "Prazo de entrega"}</td>
-            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, empreiteiro ? "ex.: 11 meses" : "ex.: 5 dias")}</td>)}
+            {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, empreiteiro ? "ex.: 11 meses" : "ex.: 5 dias", totais[n].soma > 0)}</td>)}
           </tr>
           <tr>
             <td colSpan={C} className="align-top">Observações</td>
