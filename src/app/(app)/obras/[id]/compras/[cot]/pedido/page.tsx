@@ -25,7 +25,7 @@ type Pedido = {
   proposta_id: string;
   fornecedor_id: string;
   fornecedores: { nome: string; cnpj: string | null; telefone: string | null; chave_pix: string | null } | null;
-  cotacoes: { titulo: string; obras: { nome: string; endereco: string | null } | null; apropriacoes: { nome: string; etapas: { nome: string } | null } | null; grupos: { nome: string } | null } | null;
+  cotacoes: { titulo: string; data: string; apropriacao_id: string | null; grupo_id: string | null; obras: { nome: string; endereco: string | null } | null; apropriacoes: { nome: string; etapas: { nome: string } | null } | null; grupos: { nome: string } | null } | null;
 };
 
 // Nome do arquivo ao salvar em PDF: "Ped1 - Descrição".
@@ -46,7 +46,7 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   const { data } = await supabase
     .from("pedidos")
     .select(
-      "*, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, obras(nome, endereco), apropriacoes(nome, etapas(nome)), grupos(nome))",
+      "*, fornecedores(nome, cnpj, telefone, chave_pix), cotacoes(titulo, data, apropriacao_id, grupo_id, obras(nome, endereco), apropriacoes(nome, etapas(nome)), grupos(nome))",
     )
     .eq("cotacao_id", cot)
     .eq("obra_id", id)
@@ -54,11 +54,13 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
   if (!data) notFound();
   const pedido = data as unknown as Pedido;
 
-  const [{ data: proposta }, { data: itens }, { data: precos }, { data: parcelas }] = await Promise.all([
+  const [{ data: proposta }, { data: itens }, { data: precos }, { data: parcelas }, { data: apropriacoes }, { data: grupos }] = await Promise.all([
     supabase.from("cotacao_propostas").select("*").eq("id", pedido.proposta_id).single(),
     supabase.from("cotacao_itens").select("id, descricao, quantidade, unidade").eq("cotacao_id", cot).order("ordem"),
     supabase.from("cotacao_precos").select("*").eq("proposta_id", pedido.proposta_id),
     supabase.from("lancamentos").select("id, vencimento, data, valor, status, descricao").eq("pedido_id", pedido.id).order("vencimento"),
+    supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
+    supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
   ]);
 
   const linhas = (itens ?? []).map((i) => {
@@ -242,7 +244,18 @@ export default async function PedidoPage({ params, searchParams }: PageProps<"/o
         </table>
       </section>
 
-      <EditarOrdem obraId={id} cotacaoId={cot} numero={pedido.numero} titulo={pedido.cotacoes?.titulo ?? ""} vinculos={vinculos} />
+      <EditarOrdem
+        obraId={id}
+        cotacaoId={cot}
+        numero={pedido.numero}
+        titulo={pedido.cotacoes?.titulo ?? ""}
+        data={pedido.cotacoes?.data}
+        apropriacaoId={pedido.cotacoes?.apropriacao_id ?? null}
+        grupoId={pedido.cotacoes?.grupo_id ?? null}
+        apropriacoes={apropriacoes ?? []}
+        grupos={grupos ?? []}
+        vinculos={vinculos}
+      />
     </div>
   );
 }

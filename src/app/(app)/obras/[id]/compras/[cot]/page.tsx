@@ -4,7 +4,7 @@ import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
-import { cancelarCotacao, estornarPedido, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarCotacao, salvarItemCotacao, trocarFornecedor } from "../acoes";
+import { cancelarCotacao, estornarPedido, excluirItemCotacao, importarNaCotacao, removerFornecedor, salvarItemCotacao, trocarFornecedor } from "../acoes";
 import { ImportarItens } from "../importar-itens";
 import { TIPOS_ITEM } from "@/lib/tipos-item";
 import { BotaoImprimir } from "./imprimir";
@@ -122,72 +122,53 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
       {estornado && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">Estornado. A cotação está aberta para edição e aguardando aprovação.</p>}
       <FaixaAprovacao tabela="cotacoes" id={cot} obraId={id} aprovadoEm={aprovadoEm} admin={admin} />
 
-      <EditarOrdem obraId={id} cotacaoId={cot} numero={cotacao.numero} titulo={cotacao.titulo} vinculos={vinculos} />
-
-      {aberta && (
-        <details className="cartao print:hidden">
-          <summary className="cursor-pointer text-sm font-semibold">Editar cotação (nome, data, apropriação e itens)</summary>
-          <form action={salvarCotacao.bind(null, id, cot)} className="mt-3 grid gap-3 text-sm sm:grid-cols-6">
-            <div className="sm:col-span-3">
-              <label className="rotulo" htmlFor="titulo">Nome da cotação</label>
-              <input className="campo" id="titulo" name="titulo" defaultValue={cotacao.titulo} required />
+      <EditarOrdem
+        obraId={id}
+        cotacaoId={cot}
+        numero={cotacao.numero}
+        titulo={cotacao.titulo}
+        data={cotacao.data}
+        apropriacaoId={cotacao.apropriacao_id}
+        grupoId={cotacao.grupo_id}
+        apropriacoes={apropriacoes ?? []}
+        grupos={grupos ?? []}
+        vinculos={vinculos}
+        abrirItens={listaItens.length === 0}
+        itensBloqueados={aberta ? undefined : temPedido ? "O pedido já foi gerado: para mudar os itens, estorne o pedido (a cotação volta a ficar aberta)." : "A cotação está cancelada: reabra para mudar os itens."}
+        itens={
+          aberta ? (
+            <div className="space-y-3">
+              <div className="text-sm">
+                {listaItens.map((i) => (
+                  <form key={i.id} action={salvarItemCotacao.bind(null, id, cot)} className="grid grid-cols-[1fr_5rem_4rem_7rem_6rem] items-center gap-1 border-b border-stone-100 py-1">
+                    <input type="hidden" name="id" value={i.id} />
+                    <textarea className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500 [field-sizing:content] resize-none leading-snug whitespace-pre-wrap break-words" name="descricao" defaultValue={i.descricao} rows={Math.max(1, Math.ceil(String(i.descricao).length / 48))} aria-label="Descrição" required />
+                    <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
+                    <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
+                    <select className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs hover:border-stone-200" name="tipo" defaultValue={i.tipo} aria-label="Categoria">
+                      {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                    </select>
+                    <span className="flex justify-end gap-2 text-xs">
+                      <button className="botao-mini">salvar</button>
+                      <button formAction={excluirItemCotacao.bind(null, id, cot)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>
+                    </span>
+                  </form>
+                ))}
+                <form action={salvarItemCotacao.bind(null, id, cot)} className="mt-2 grid grid-cols-[1fr_5rem_4rem_7rem_6rem] items-center gap-1">
+                  <input className="campo !py-1" name="descricao" placeholder="Novo item: descrição" aria-label="Descrição do novo item" required />
+                  <input className="campo !py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
+                  <input className="campo !py-1" name="unidade" placeholder="un" aria-label="Unidade" />
+                  <select className="campo !py-1 text-xs" name="tipo" defaultValue="material" aria-label="Categoria">
+                    {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  </select>
+                  <button className="botao !px-2 !py-1 text-xs">+ incluir</button>
+                </form>
+              </div>
+              <ImportarItens existentes={listaItens.map((i) => ({ id: i.id, descricao: i.descricao }))} onIncluir={importarNaCotacao.bind(null, id, cot)} />
             </div>
-            <div>
-              <label className="rotulo" htmlFor="data">Data</label>
-              <input className="campo" id="data" name="data" type="date" defaultValue={cotacao.data} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="rotulo" htmlFor="apropriacao_id">Apropriação</label>
-              <select className="campo" id="apropriacao_id" name="apropriacao_id" defaultValue={cotacao.apropriacao_id ?? ""}>
-                <option value="">escolha</option>
-                {(apropriacoes ?? []).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-              </select>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="rotulo" htmlFor="grupo_id">Grupo</label>
-              <select className="campo" id="grupo_id" name="grupo_id" defaultValue={cotacao.grupo_id ?? ""}>
-                <option value="">sem grupo</option>
-                {(grupos ?? []).map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
-              </select>
-            </div>
-            <div className="flex items-end">
-              <button className="botao-secundario">Salvar</button>
-            </div>
-          </form>
-
-          <h3 className="mb-1 mt-4 text-sm font-semibold">Itens</h3>
-          <div className="text-sm">
-            {listaItens.map((i) => (
-              <form key={i.id} action={salvarItemCotacao.bind(null, id, cot)} className="grid grid-cols-[1fr_5rem_4rem_7rem_6rem] items-center gap-1 border-b border-stone-100 py-1">
-                <input type="hidden" name="id" value={i.id} />
-                <textarea className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200 focus:border-amber-500 [field-sizing:content] resize-none leading-snug whitespace-pre-wrap break-words" name="descricao" defaultValue={i.descricao} rows={Math.max(1, Math.ceil(String(i.descricao).length / 48))} aria-label="Descrição" required />
-                <input className="rounded border border-transparent px-1 py-0.5 text-right tabular-nums hover:border-stone-200" name="quantidade" defaultValue={i.quantidade.toLocaleString("pt-BR", { useGrouping: false, maximumFractionDigits: 4 })} aria-label="Quantidade" />
-                <input className="rounded border border-transparent px-1 py-0.5 hover:border-stone-200" name="unidade" defaultValue={i.unidade ?? ""} aria-label="Unidade" />
-                <select className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs hover:border-stone-200" name="tipo" defaultValue={i.tipo} aria-label="Categoria">
-                  {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                </select>
-                <span className="flex justify-end gap-2 text-xs">
-                  <button className="botao-mini">salvar</button>
-                  <button formAction={excluirItemCotacao.bind(null, id, cot)} className="botao-mini-perigo !px-2 !py-0.5" title="Excluir item">×</button>
-                </span>
-              </form>
-            ))}
-            <form action={salvarItemCotacao.bind(null, id, cot)} className="mt-2 grid grid-cols-[1fr_5rem_4rem_7rem_6rem] items-center gap-1">
-              <input className="campo !py-1" name="descricao" placeholder="Novo item: descrição" aria-label="Descrição do novo item" required />
-              <input className="campo !py-1 text-right" name="quantidade" placeholder="qtd" aria-label="Quantidade" />
-              <input className="campo !py-1" name="unidade" placeholder="un" aria-label="Unidade" />
-              <select className="campo !py-1 text-xs" name="tipo" defaultValue="material" aria-label="Categoria">
-                {TIPOS_ITEM.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-              </select>
-              <button className="botao !px-2 !py-1 text-xs">+ incluir</button>
-            </form>
-          </div>
-        </details>
-      )}
-
-      {aberta && (
-        <ImportarItens existentes={listaItens.map((i) => ({ id: i.id, descricao: i.descricao }))} onIncluir={importarNaCotacao.bind(null, id, cot)} />
-      )}
+          ) : undefined
+        }
+      />
 
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>

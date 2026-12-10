@@ -16,10 +16,11 @@ export async function renomearOrdem(obraId: string, cotacaoId: string, _: Estado
   const titulo = txt(form, "titulo")?.toUpperCase();
   if (!Number.isInteger(numero) || numero <= 0) return { erro: "Informe um número inteiro maior que zero." };
   if (!titulo) return { erro: "Dê um nome à ordem de compra." };
+  const data = txt(form, "data");
 
   const { data: cot } = await supabase
     .from("cotacoes")
-    .select("numero, titulo, pedidos(id)")
+    .select("numero, titulo, data, pedidos(id)")
     .eq("id", cotacaoId)
     .eq("obra_id", obraId)
     .maybeSingle();
@@ -27,7 +28,8 @@ export async function renomearOrdem(obraId: string, cotacaoId: string, _: Estado
   const ped = cot.pedidos as unknown as { id: string } | { id: string }[] | null;
   const pedidoId = (Array.isArray(ped) ? ped[0] : ped)?.id ?? null;
 
-  if (numero === cot.numero && titulo === cot.titulo) return { ok: "Nada mudou." };
+  const mudouData = !!data && data !== cot.data;
+  if (numero === cot.numero && titulo === cot.titulo && !mudouData) return { ok: "Nada mudou." };
 
   if (numero !== cot.numero) {
     const [{ data: outraCot }, { data: outroPed }] = await Promise.all([
@@ -38,7 +40,7 @@ export async function renomearOrdem(obraId: string, cotacaoId: string, _: Estado
     if (outroPed) return { erro: `O número ${numero} já é usado no pedido PED${numero}. Escolha outro.` };
   }
 
-  const { error } = await supabase.from("cotacoes").update({ numero, titulo }).eq("id", cotacaoId).eq("obra_id", obraId);
+  const { error } = await supabase.from("cotacoes").update({ numero, titulo, ...(mudouData ? { data } : {}) }).eq("id", cotacaoId).eq("obra_id", obraId);
   if (error) return { erro: error.code === "23505" ? `O número ${numero} já está em uso. Escolha outro.` : error.message };
 
   if (pedidoId) {
@@ -65,6 +67,40 @@ export async function renomearOrdem(obraId: string, cotacaoId: string, _: Estado
 
   revalidatePath(`/obras/${obraId}`, "layout");
   return { ok: pedidoId ? "Salvo. O pedido e as parcelas no financeiro foram atualizados." : "Salvo." };
+}
+
+// Troca a etapa (apropriação) e o grupo da cotação a qualquer momento, mesmo depois do pedido.
+// As parcelas do pedido no financeiro (a pagar e pagas) mudam junto, para o gasto ir para a etapa nova.
+export async function salvarEtapaOrdem(obraId: string, cotacaoId: string, _: EstadoOrdem, form: FormData): Promise<EstadoOrdem> {
+  const { supabase } = await exigirEmpresa();
+  const apropriacao_id = txt(form, "apropriacao_id") ?? null;
+  const grupo_id = txt(form, "grupo_id") ?? null;
+
+  const { data: cot } = await supabase
+    .from("cotacoes")
+    .select("apropriacao_id, grupo_id, pedidos(id)")
+    .eq("id", cotacaoId)
+    .eq("obra_id", obraId)
+    .maybeSingle();
+  if (!cot) return { erro: "Cotação não encontrada." };
+  const ped = cot.pedidos as unknown as { id: string } | { id: string }[] | null;
+  const pedidoId = (Array.isArray(ped) ? ped[0] : ped)?.id ?? null;
+  if (pedidoId && !apropriacao_id) return { erro: "Esta cotação já tem pedido: escolha uma etapa." };
+  if (apropriacao_id === cot.apropriacao_id && grupo_id === cot.grupo_id) return { ok: "Nada mudou." };
+
+  const { error } = await supabase.from("cotacoes").update({ apropriacao_id, grupo_id }).eq("id", cotacaoId).eq("obra_id", obraId);
+  if (error) return { erro: error.message };
+
+  let parcelas = 0;
+  if (pedidoId) {
+    const { data, error: e } = await supabase.from("lancamentos").update({ apropriacao_id, grupo_id }).eq("pedido_id", pedidoId).select("id");
+    if (e) return { erro: `A cotação mudou, mas as parcelas no financeiro não: ${e.message}` };
+    parcelas = data?.length ?? 0;
+  }
+
+  revalidatePath(`/obras/${obraId}`, "layout");
+  if (!parcelas) return { ok: "Etapa salva." };
+  return { ok: `Etapa salva. ${parcelas === 1 ? "A parcela do pedido no financeiro também mudou." : `As ${parcelas} parcelas do pedido no financeiro também mudaram.`}` };
 }
 
 // Exclui a ordem de compra inteira: cotação, mapa, pedido e parcelas a pagar.
