@@ -49,3 +49,10 @@ export async function exigirAdmin() {
   if (!sessao.admin) redirect("/");
   return sessao;
 }
+
+// Aba Aprovações: o administrador aprova; quem tem acesso a Compras vê e gera o relatório para o cliente.
+export async function exigirAcessoAprovacoes() {
+  const sessao = await exigirEmpresa();
+  if (!sessao.pode("compras")) redirect("/");
+  return sessao;
+}

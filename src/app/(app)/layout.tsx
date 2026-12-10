@@ -5,7 +5,7 @@ import { OrdenarTabelas } from "@/components/ordenar-tabelas";
 import { AjustarImpressao } from "@/components/ajustar-impressao";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
-  const { supabase, empresaNome, email, admin } = await exigirEmpresa();
+  const { supabase, empresaNome, email, admin, pode } = await exigirEmpresa();
   // Quantas cotações e pedidos esperam a aprovação do administrador (0 se o banco ainda não tiver a aprovação).
   let pendentes = 0;
   if (admin) {
@@ -31,7 +31,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
             <Link href="/cadastros" className="hover:text-amber-400">Cadastros</Link>
             {admin && <Link href="/importar" className="hover:text-amber-400">Importar planilha</Link>}
             {admin && <Link href="/usuarios" className="hover:text-amber-400">Usuários</Link>}
-            {admin && (
+            {pode("compras") && (
               <Link href="/aprovacoes" className="hover:text-amber-400">
                 Aprovações{pendentes > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{pendentes}</span>}
               </Link>
