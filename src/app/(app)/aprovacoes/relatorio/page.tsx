@@ -2,14 +2,14 @@ import Link from "next/link";
 import { dataBr, reais } from "@/lib/formato";
 import { hojeBr } from "@/lib/campos";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirAcessoAprovacoes } from "@/lib/sessao";
 import { BotaoImprimir } from "@/app/(app)/obras/[id]/compras/[cot]/imprimir";
 import type { ItemMapa, PropostaMapa } from "@/app/(app)/obras/[id]/compras/[cot]/mapa";
 import { Assinatura } from "@/app/(app)/obras/[id]/compras/[cot]/pedido/folha";
 
 export async function generateMetadata({ searchParams }: PageProps<"/aprovacoes/relatorio">) {
   const { obra } = await searchParams;
-  const { supabase } = await exigirAdmin();
+  const { supabase } = await exigirAcessoAprovacoes();
   const { data: o } = typeof obra === "string" ? await supabase.from("obras").select("nome").eq("id", obra).maybeSingle() : { data: null };
   return { title: o ? `Cotações para aprovação - ${o.nome}` : "Cotações para aprovação" };
 }
@@ -24,7 +24,7 @@ export default async function RelatorioCotacoes({ searchParams }: PageProps<"/ap
   const { obra: obraParam, c } = await searchParams;
   const obraId = typeof obraParam === "string" ? obraParam : "";
   const ids = (Array.isArray(c) ? c : c ? [c] : []).filter(Boolean);
-  const { supabase, empresaId, empresaNome } = await exigirAdmin();
+  const { supabase, empresaId, empresaNome, admin } = await exigirAcessoAprovacoes();
 
   const voltar = <Link href={`/aprovacoes${obraId ? `?obra=${obraId}` : ""}#relatorio`} className="botao-secundario">← Voltar para Aprovações</Link>;
   if (!obraId || ids.length === 0) {
@@ -168,7 +168,8 @@ export default async function RelatorioCotacoes({ searchParams }: PageProps<"/ap
         )}
         {semVencedor > 0 && <p className="text-sm text-red-700">{semVencedor === 1 ? "1 cotação ainda não tem" : `${semVencedor} cotações ainda não têm`} orçamento completo e fica{semVencedor === 1 ? "" : "m"} fora do total.</p>}
         <div className="grid gap-6 pt-2 sm:grid-cols-2 print:grid-cols-2">
-          <Assinatura aprovado assinatura={logos.assinatura} />
+          {/* Gerado por colaborador: sai com o nome do engenheiro, sem a imagem da assinatura. */}
+          <Assinatura aprovado assinatura={admin ? logos.assinatura : { img: null, nome: logos.assinatura.nome }} />
           <div className="flex justify-center pt-14 text-center text-sm">
             <div className="w-72 border-t border-stone-500 pt-1">
               De acordo do proprietário{logos.cliente.nome ? `: ${logos.cliente.nome}` : ""}

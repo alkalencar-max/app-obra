@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dataBr, reais } from "@/lib/formato";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirAcessoAprovacoes } from "@/lib/sessao";
 import { aprovar } from "./acoes";
 import { SelecionarCotacoes, type CotacaoRelatorio } from "./selecionar-cotacoes";
 
@@ -11,7 +11,7 @@ type Ped = { id: string; numero: number; data: string; total: number; obra_id: s
 export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoes">) {
   const { obra } = await searchParams;
   const obraId = typeof obra === "string" ? obra : "";
-  const { supabase } = await exigirAdmin();
+  const { supabase, admin } = await exigirAcessoAprovacoes();
   const [{ data: cots, error }, { data: peds }] = await Promise.all([
     supabase.from("cotacoes").select("id, numero, titulo, data, obra_id, obras(nome)").is("aprovado_em", null).neq("status", "cancelada").order("numero"),
     supabase.from("pedidos").select("id, numero, data, total, obra_id, cotacao_id, obras(nome), fornecedores(nome), cotacoes(titulo)").is("aprovado_em", null).neq("status", "cancelado").order("numero"),
@@ -79,9 +79,11 @@ export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoe
                   <td data-label="Descrição">{c.titulo}</td>
                   <td data-label="" className="whitespace-nowrap text-right">
                     <Link href={`/obras/${c.obra_id}/compras/${c.id}`} className="botao-mini-neutro mr-2">conferir</Link>
-                    <form action={aprovar.bind(null, "cotacoes", c.id, c.obra_id)} className="inline">
-                      <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
-                    </form>
+                    {admin && (
+                      <form action={aprovar.bind(null, "cotacoes", c.id, c.obra_id)} className="inline">
+                        <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -110,9 +112,11 @@ export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoe
                   <td data-label="Total" className="text-right tabular-nums">{reais(p.total)}</td>
                   <td data-label="" className="whitespace-nowrap text-right">
                     <Link href={`/obras/${p.obra_id}/compras/${p.cotacao_id}/pedido`} className="botao-mini-neutro mr-2">conferir</Link>
-                    <form action={aprovar.bind(null, "pedidos", p.id, p.obra_id)} className="inline">
-                      <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
-                    </form>
+                    {admin && (
+                      <form action={aprovar.bind(null, "pedidos", p.id, p.obra_id)} className="inline">
+                        <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}
