@@ -2,18 +2,42 @@ import Link from "next/link";
 import { dataBr, reais } from "@/lib/formato";
 import { exigirAdmin } from "@/lib/sessao";
 import { aprovar } from "./acoes";
+import { SelecionarCotacoes, type CotacaoRelatorio } from "./selecionar-cotacoes";
 
 type Cot = { id: string; numero: number; titulo: string; data: string; obra_id: string; obras: { nome: string } | null };
 type Ped = { id: string; numero: number; data: string; total: number; obra_id: string; cotacao_id: string; obras: { nome: string } | null; fornecedores: { nome: string } | null; cotacoes: { titulo: string } | null };
 
 // Tudo o que colaboradores fizeram e ainda espera a aprovação do administrador, em todas as obras.
-export default async function Aprovacoes() {
+export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoes">) {
+  const { obra } = await searchParams;
+  const obraId = typeof obra === "string" ? obra : "";
   const { supabase } = await exigirAdmin();
   const [{ data: cots, error }, { data: peds }] = await Promise.all([
     supabase.from("cotacoes").select("id, numero, titulo, data, obra_id, obras(nome)").is("aprovado_em", null).neq("status", "cancelada").order("numero"),
     supabase.from("pedidos").select("id, numero, data, total, obra_id, cotacao_id, obras(nome), fornecedores(nome), cotacoes(titulo)").is("aprovado_em", null).neq("status", "cancelado").order("numero"),
   ]);
   const cotacoes = (cots ?? []) as unknown as Cot[];
+
+  // Relatório para o proprietário: obras e, da obra escolhida, as cotações (menos as canceladas).
+  const [{ data: obras }, { data: cotsObra }] = await Promise.all([
+    supabase.from("obras").select("id, nome").order("nome"),
+    obraId
+      ? supabase.from("cotacoes").select("id, numero, titulo, data, status, aprovado_em, cotacao_propostas(id), pedidos(status)").eq("obra_id", obraId).neq("status", "cancelada").order("numero")
+      : Promise.resolve({ data: [] as never[] }),
+  ]);
+  type Um<T> = T | T[] | null;
+  const lista = (v: Um<{ status?: string; id?: string }>) => (Array.isArray(v) ? v : v ? [v] : []);
+  const paraRelatorio: CotacaoRelatorio[] = (cotsObra ?? []).map((c) => {
+    const ped = lista(c.pedidos as unknown as Um<{ status: string }>).find((p) => p.status !== "cancelado");
+    return {
+      id: c.id,
+      numero: c.numero,
+      titulo: c.titulo,
+      data: c.data,
+      fornecedores: lista(c.cotacao_propostas as unknown as Um<{ id: string }>).length,
+      situacao: ped ? "Pedido gerado" : (c as { aprovado_em?: string | null }).aprovado_em === null ? "Aberta · aguardando aprovação" : "Aberta",
+    };
+  });
   const pedidos = (peds ?? []) as unknown as Ped[];
 
   return (
@@ -24,6 +48,14 @@ export default async function Aprovacoes() {
           Cotações e pedidos de compra feitos por colaboradores. Só depois de aprovados eles saem no PDF com a assinatura Eng. Alencar Martins.
         </p>
       </div>
+
+      <section id="relatorio" className="cartao space-y-2">
+        <h2 className="font-semibold">Relatório de cotações para o cliente</h2>
+        <p className="text-sm text-stone-600">
+          Escolha a obra, marque as cotações e gere o resumo para o proprietário aprovar: fornecedor indicado, condição de pagamento, prazo, valores e total geral.
+        </p>
+        <SelecionarCotacoes obras={obras ?? []} obraId={obraId} cotacoes={paraRelatorio} />
+      </section>
 
       {error && <p className="cartao text-sm text-red-700">O banco ainda não tem a aprovação. Rode o SQL de usuários e aprovação no Supabase.</p>}
 
