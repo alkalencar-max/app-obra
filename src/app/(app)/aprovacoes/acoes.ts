@@ -2,13 +2,25 @@
 
 import { revalidatePath } from "next/cache";
 import { exigirEmpresa } from "@/lib/sessao";
+import { escolhidaDaCotacao } from "@/lib/melhor-proposta";
 
 // O administrador aprova a cotação (mapa) ou o pedido de compra: a partir daí o PDF sai com a assinatura.
 // O banco confere de novo: só administrador consegue gravar a aprovação.
 export async function aprovar(tabela: "cotacoes" | "pedidos", id: string, obraId: string) {
   const { supabase, admin } = await exigirEmpresa();
   if (!admin) throw new Error("Só o administrador pode aprovar.");
-  const { error } = await supabase.from(tabela).update({ aprovado_em: new Date().toISOString() }).eq("id", id);
+  const dados: { aprovado_em: string; proposta_escolhida_id?: string } = { aprovado_em: new Date().toISOString() };
+  // Cotação de material: o fornecedor indicado (melhor preço) fica gravado como o aprovado,
+  // e o pedido do colaborador sai só dele.
+  if (tabela === "cotacoes") {
+    const { data: cot } = await supabase.from("cotacoes").select("*").eq("id", id).single();
+    const c = cot as { tipo?: string; proposta_escolhida_id?: string | null } | null;
+    if (c && c.tipo !== "empreiteiro" && !c.proposta_escolhida_id) {
+      const melhor = await escolhidaDaCotacao(supabase, id, null);
+      if (melhor) dados.proposta_escolhida_id = melhor;
+    }
+  }
+  const { error } = await supabase.from(tabela).update(dados).eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath(`/obras/${obraId}`, "layout");
   revalidatePath("/aprovacoes");

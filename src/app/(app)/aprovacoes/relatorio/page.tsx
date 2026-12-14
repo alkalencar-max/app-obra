@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { propostaEscolhida } from "@/lib/melhor-proposta";
 import { dataBr, reais } from "@/lib/formato";
 import { hojeBr } from "@/lib/campos";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
@@ -87,11 +88,16 @@ export default async function RelatorioCotacoes({ searchParams }: PageProps<"/ap
       return { soma, subtotal, total: centavos(subtotal - p.desconto), completo: cotados === lista.length };
     });
     const pedido = um(cot.pedidos as unknown as Um<{ id: string; status: string; proposta_id: string }>);
-    const escolhida = pedido && pedido.status !== "cancelado" ? pedido.proposta_id : empreiteiro ? ((cot as { proposta_escolhida_id?: string | null }).proposta_escolhida_id ?? null) : null;
-    const completos = totais.filter((t) => t.completo && t.soma > 0).map((t) => t.total);
-    const menor = completos.length ? Math.min(...completos) : null;
-    // Indicado: o fornecedor já escolhido (pedido ou empreiteiro); senão, o menor total à vista entre os completos.
-    const n = escolhida ? propostas.findIndex((p) => p.id === escolhida) : totais.findIndex((t) => menor != null && t.completo && t.soma > 0 && t.total === menor);
+    // Indicado: o do pedido; no empreiteiro, o escolhido; na cotação de material, o marcado à mão no mapa
+    // ou, sem marcação, o de menor preço à vista entre os que cotaram todos os itens (mesma regra do mapa).
+    const salva = (cot as { proposta_escolhida_id?: string | null }).proposta_escolhida_id ?? null;
+    const escolhida =
+      pedido && pedido.status !== "cancelado"
+        ? pedido.proposta_id
+        : empreiteiro
+          ? salva
+          : propostaEscolhida(propostas.map((p, k) => ({ id: p.id, total: totais[k].soma > 0 ? totais[k].total : 0, completo: totais[k].completo })), salva).id;
+    const n = escolhida ? propostas.findIndex((p) => p.id === escolhida) : -1;
     const apr = cot.apropriacoes as unknown as { nome: string; etapas: { nome: string } | null } | null;
     return {
       cot,
@@ -126,7 +132,7 @@ export default async function RelatorioCotacoes({ searchParams }: PageProps<"/ap
           {obra?.endereco && <div><dt className="inline text-stone-500">Endereço: </dt><dd className="inline font-medium">{obra.endereco}</dd></div>}
         </dl>
         <p className="text-sm text-stone-600">
-          Para cada cotação, o fornecedor indicado é o de menor preço à vista entre os que cotaram todos os itens (ou o já escolhido).
+          Para cada cotação, o fornecedor indicado é o de menor preço à vista entre os que cotaram todos os itens, ou o escolhido no mapa.
         </p>
         <div className="overflow-x-auto">
           <table className="tabela tabela-cartoes min-w-[720px] print:min-w-0 print:text-[10px] print:[&_td]:px-1 print:[&_td]:py-0.5 print:[&_th]:px-1 print:[&_th]:text-[8px]">
