@@ -11,6 +11,7 @@ import { BotaoImprimir } from "./imprimir";
 import { GerarPedido, Mapa, type PropostaMapa } from "./mapa";
 import { EditarOrdem } from "../editar-ordem";
 import { vinculosOrdem } from "../vinculos-ordem";
+import { melhorProposta, propostaEscolhida } from "@/lib/melhor-proposta";
 
 // Nome do arquivo ao salvar em PDF: "Cot1 - Descrição".
 export async function generateMetadata({ params }: PageProps<"/obras/[id]/compras/[cot]">) {
@@ -91,7 +92,14 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
   const [logos, vinculos] = await Promise.all([carregarLogos(supabase, empresaId, id), vinculosOrdem(supabase, pedido)]);
   const aprovadoEm = (cotacao as { aprovado_em?: string | null }).aprovado_em;
   const ehEmpreiteiro = (cotacao as { tipo?: string }).tipo === "empreiteiro";
-  const escolhidaEmp = ehEmpreiteiro ? ((cotacao as { proposta_escolhida_id?: string | null }).proposta_escolhida_id ?? null) : null;
+  const escolhidaSalva = (cotacao as { proposta_escolhida_id?: string | null }).proposta_escolhida_id ?? null;
+  const escolhidaEmp = ehEmpreiteiro ? escolhidaSalva : null;
+  // Material: o escolhido é o marcado à mão no mapa; sem marcação, o de melhor preço.
+  const totaisOpcoes = opcoes.map((o) => ({ id: o.id, total: o.total, completo: o.faltam === 0 }));
+  const melhorId = melhorProposta(totaisOpcoes);
+  const indicada = propostaEscolhida(totaisOpcoes, escolhidaSalva).id;
+  // Sem a coluna de aprovação no banco (undefined) tudo continua como antes.
+  const aprovada = aprovadoEm !== null;
 
   return (
     <div className="space-y-4">
@@ -173,7 +181,7 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
       {propostas.length === 0 ? (
         <p className="cartao text-sm text-stone-600">Nenhum fornecedor ainda. Inclua o primeiro abaixo.</p>
       ) : null}
-      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}:${i.tipo}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : escolhidaEmp} empreiteiro={ehEmpreiteiro} aprovado={aprovadoEm !== null} assinatura={logos.assinatura} />
+      <Mapa key={[...listaItens.map((i) => `${i.id}:${i.quantidade}:${i.tipo}`), ...propostas.map((p) => `${p.id}:${Object.values(p.precos).join("|")}`)].join(",")} obraId={id} cotacaoId={cot} cabecalho={{ empresa: empresaNome, data: dataBr(cotacao.data), obra: obra ?? "", titulo: `COT${cotacao.numero} - ${cotacao.titulo}`, ...etapaTipo }} itens={listaItens} propostas={propostas} editavel={aberta} escolhida={pedido && pedido.status !== "cancelado" ? pedido.proposta_id : escolhidaEmp} escolhaManual={ehEmpreiteiro ? null : escolhidaSalva} empreiteiro={ehEmpreiteiro} aprovado={aprovada} assinatura={logos.assinatura} />
       <datalist id="fornecedores-cot">
         {(fornecedores ?? []).map((f) => <option key={f.nome} value={f.nome} />)}
       </datalist>
@@ -193,7 +201,15 @@ export default async function CotacaoPage({ params, searchParams }: PageProps<"/
         </section>
       )}
 
-      {aberta && !ehEmpreiteiro && <GerarPedido obraId={id} cotacaoId={cot} opcoes={opcoes} semApropriacao={!cotacao.apropriacao_id} />}
+      {aberta && !ehEmpreiteiro && (admin || aprovada) && (
+        <GerarPedido obraId={id} cotacaoId={cot} opcoes={opcoes} indicada={indicada} melhor={melhorId} travada={!admin} semApropriacao={!cotacao.apropriacao_id} />
+      )}
+      {aberta && !ehEmpreiteiro && !admin && !aprovada && (
+        <section className="cartao space-y-1 text-sm print:hidden">
+          <h2 className="font-semibold">Gerar pedido de compra</h2>
+          <p className="text-amber-800">O pedido só pode ser gerado depois que o administrador aprovar esta cotação. Escolha o fornecedor no mapa, salve e peça a aprovação.</p>
+        </section>
+      )}
       {ehEmpreiteiro && (
         <section className="cartao flex flex-wrap items-center gap-2 text-sm print:hidden">
           <span>Esta é a cotação de mão de obra do empreiteiro: a escolha do empreiteiro, o rateio por etapa, o contrato de medição e o cronograma ficam na aba Empreiteiro.</span>

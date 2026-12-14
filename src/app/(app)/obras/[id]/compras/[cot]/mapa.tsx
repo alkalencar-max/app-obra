@@ -6,6 +6,7 @@ import { dividirParcelas, valorBr } from "@/lib/campos";
 import { gerarPedido, salvarMapa, type Estado } from "../acoes";
 import { Assinatura } from "./pedido/folha";
 import type { DadosAssinatura } from "@/lib/logos";
+import { propostaEscolhida } from "@/lib/melhor-proposta";
 
 // construido/coeficiente: só na cotação do empreiteiro (grupo "Casa - Geral" com área equivalente = quantidade x coeficiente).
 export type ItemMapa = { id: string; descricao: string; quantidade: number; unidade: string | null; tipo?: string | null; construido?: boolean; coeficiente?: number | null };
@@ -33,7 +34,8 @@ const br = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString(
 // Mapa de cotações: uma coluna por fornecedor, totais ao vivo e o menor total destacado.
 export type CabecalhoMapa = { empresa: string; data: string; obra: string; titulo: string; etapa?: string | null; tipo?: string | null };
 
-export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null, aprovado = true, assinatura, empreiteiro = false }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null; aprovado?: boolean; assinatura?: DadosAssinatura; empreiteiro?: boolean }) {
+// escolhaManual: fornecedor marcado à mão pelo colaborador (sem marcação, vale o de melhor preço, sozinho).
+export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel, escolhida = null, escolhaManual = null, aprovado = true, assinatura, empreiteiro = false }: { obraId: string; cotacaoId: string; cabecalho: CabecalhoMapa; itens: ItemMapa[]; propostas: PropostaMapa[]; editavel: boolean; escolhida?: string | null; escolhaManual?: string | null; aprovado?: boolean; assinatura?: DadosAssinatura; empreiteiro?: boolean }) {
   const [estado, acao, salvando] = useActionState<Estado, FormData>(salvarMapa.bind(null, obraId, cotacaoId), {});
   const [valores, setValores] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = {};
@@ -46,6 +48,7 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
     return v;
   });
   const [alterado, setAlterado] = useState(false);
+  const [manual, setManual] = useState<string>(escolhaManual ?? "");
   const [verMelhor, setVerMelhor] = useState(false);
   const [, iniciar] = useTransition();
   // Salva sem deixar o React limpar o formulário: se der erro, condição, prazo, observação e fornecedor novo continuam na tela.
@@ -84,8 +87,9 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   const areaEq = casa.reduce((s, i) => s + i.quantidade * coefDe(i), 0);
   const somaGrupo = (p: PropostaMapa, lista: ItemMapa[]) =>
     lista.reduce((s, i) => { const u = num(valores[`preco_${p.id}_${i.id}`] ?? ""); return s + (u == null ? 0 : Math.round(u * i.quantidade * 100) / 100); }, 0);
-  const completos = totais.filter((t) => t.completo && t.soma > 0).map((t) => t.total);
-  const menor = completos.length ? Math.min(...completos) : null;
+  // Fornecedor escolhido, ao vivo: o marcado à mão; senão o de melhor preço (menor total à vista entre os que cotaram tudo).
+  const escolha = propostaEscolhida(propostas.map((p, n) => ({ id: p.id, total: totais[n].soma > 0 ? totais[n].total : 0, completo: totais[n].completo })), manual || null);
+  const podeEscolher = editavel && !empreiteiro && !escolhida && propostas.length > 0;
   // Melhor preço de cada item entre todos os fornecedores, a soma deles e quanto o menor orçamento está acima disso.
   const melhor = useMemo(() => {
     const linhas = itens.map((i) => {
@@ -113,8 +117,8 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
   };
   const observacoes = useMemo(() => montarObservacoes(itens, propostas, valores), [itens, propostas, valores]);
 
-  // Destaque: o fornecedor escolhido no pedido; sem pedido, o menor total à vista.
-  const vence = (n: number) => (escolhida ? propostas[n].id === escolhida : menor != null && totais[n].completo && totais[n].total === menor);
+  // Destaque: o fornecedor do pedido (ou o empreiteiro escolhido); sem pedido, o escolhido da cotação (à mão ou melhor preço).
+  const vence = (n: number) => propostas[n].id === (escolhida ?? (empreiteiro ? null : escolha.id));
   // A coluna inteira do destacado fica verde clara.
   const cor = (n: number) => (vence(n) ? "bg-emerald-50" : "");
   // Linhas de valor final (Subtotal e Total à vista/PIX): fundo leve e verde um pouco mais forte no destacado.
@@ -289,11 +293,30 @@ export function Mapa({ obraId, cotacaoId, cabecalho, itens, propostas, editavel,
             {totais.map((t, n) => (
               <td key={n} data-label={propostas[n].fornecedor} colSpan={2} className={corFinal(n)}>
                 {moeda(t.total, true)}
-                {vence(n) && <span className="block text-right text-[10px] font-semibold uppercase text-emerald-800">{escolhida ? "✓ escolhido" : "✓ menor preço"}</span>}
+                {vence(n) && <span className="block text-right text-[10px] font-semibold uppercase text-emerald-800">{escolhida || escolha.manual ? "✓ escolhido" : "✓ melhor preço"}</span>}
                 {!t.completo && t.soma > 0 && <span className="block text-right text-[10px] font-normal text-red-700">faltam itens</span>}
               </td>
             ))}
           </tr>
+          {podeEscolher && (
+            <tr className="print:hidden">
+              <td colSpan={C} className="align-top">
+                Fornecedor escolhido
+                <label className="mt-1 flex items-center gap-1 text-xs text-stone-600">
+                  <input type="radio" name="escolhida" value="" checked={!manual} onChange={() => { setManual(""); setAlterado(true); }} />
+                  automático (melhor preço)
+                </label>
+              </td>
+              {propostas.map((p, n) => (
+                <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center text-xs ${cor(n)}`}>
+                  <label className="inline-flex items-center gap-1">
+                    <input type="radio" name="escolhida" value={p.id} checked={manual === p.id} onChange={() => { setManual(p.id); setAlterado(true); }} />
+                    escolher à mão
+                  </label>
+                </td>
+              ))}
+            </tr>
+          )}
           <tr>
             <td colSpan={C}>{empreiteiro ? "Prazo de execução" : "Prazo de entrega"}</td>
             {propostas.map((p, n) => <td key={p.id} data-label={p.fornecedor} colSpan={2} className={`text-center ${cor(n)}`}>{texto(`prazo_${p.id}`, p.prazo, empreiteiro ? "ex.: 11 meses" : "ex.: 5 dias", totais[n].soma > 0)}</td>)}
@@ -404,16 +427,26 @@ export function GerarPedido({
   obraId,
   cotacaoId,
   opcoes,
+  indicada,
+  melhor,
+  travada = false,
   semApropriacao,
 }: {
   obraId: string;
   cotacaoId: string;
   opcoes: { id: string; fornecedor: string; total: number; subtotal: number; condicao: string | null; faltam?: number }[];
+  // indicada: o escolhido da cotação (à mão ou melhor preço); melhor: o de melhor preço, para marcar na lista.
+  indicada: string | null;
+  melhor: string | null;
+  // travada: colaborador gerando pedido de cotação aprovada: só o fornecedor aprovado.
+  travada?: boolean;
   semApropriacao: boolean;
 }) {
   const [estado, acao, gerando] = useActionState<Estado, FormData>(gerarPedido.bind(null, obraId, cotacaoId), {});
-  const menor = [...opcoes].sort((a, b) => a.total - b.total)[0];
-  const [escolhida, setEscolhida] = useState(menor?.id ?? "");
+  // Começa no escolhido da cotação e acompanha se ele mudar; o colaborador pode trocar à mão (se não estiver travado).
+  const [trocada, setEscolhida] = useState<string | null>(null);
+  const padrao = indicada && opcoes.some((o) => o.id === indicada) ? indicada : (opcoes[0]?.id ?? "");
+  const escolhida = !travada && trocada && opcoes.some((o) => o.id === trocada) ? trocada : padrao;
   const [parcelas, setParcelas] = useState("1");
   const [intervalo, setIntervalo] = useState("30");
   const [vencimento, setVencimento] = useState(() => new Date().toLocaleDateString("sv-SE"));
@@ -432,10 +465,11 @@ export function GerarPedido({
         <div className="sm:col-span-2">
           <label className="rotulo" htmlFor="proposta_id">Fornecedor</label>
           <select className="campo" id="proposta_id" name="proposta_id" value={escolhida} onChange={(e) => setEscolhida(e.target.value)}>
-            {opcoes.map((o) => (
-              <option key={o.id} value={o.id}>{o.fornecedor} · {reais(o.total)}{o.id === menor?.id ? " (menor)" : ""}</option>
+            {opcoes.filter((o) => !travada || o.id === escolhida).map((o) => (
+              <option key={o.id} value={o.id}>{o.fornecedor} · {reais(o.total)}{o.id === melhor ? " (melhor preço)" : ""}{o.id === indicada && o.id !== melhor ? " (escolhido)" : ""}</option>
             ))}
           </select>
+          {travada && <p className="mt-1 text-xs text-stone-500">Fornecedor aprovado na cotação.</p>}
         </div>
         <div className="sm:col-span-2">
           <label className="rotulo" htmlFor="avista">Preço</label>

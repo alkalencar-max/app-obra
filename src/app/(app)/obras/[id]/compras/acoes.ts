@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dividirParcelas, txt, valorBr } from "@/lib/campos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { escolhidaDaCotacao } from "@/lib/melhor-proposta";
 
 export type Estado = { erro?: string };
 
@@ -169,7 +170,7 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
 
   const { data: propostas } = await supabase.from("cotacao_propostas").select("id, fornecedores(nome)").eq("cotacao_id", cotacaoId);
   const { data: itens } = await supabase.from("cotacao_itens").select("id").eq("cotacao_id", cotacaoId);
-  const { data: cotacao } = await supabase.from("cotacoes").select("tipo").eq("id", cotacaoId).single();
+  const { data: cotacao } = await supabase.from("cotacoes").select("*").eq("id", cotacaoId).single();
 
   // Quem tem preço na tela precisa ter condição de pagamento e prazo: sem isso nada é salvo.
   const aviso = avisoBasico(
@@ -218,6 +219,16 @@ export async function salvarMapa(obraId: string, cotacaoId: string, _: Estado, f
   }
   for (const a of apagar) {
     await supabase.from("cotacao_precos").delete().eq("proposta_id", a.proposta_id).eq("item_id", a.item_id);
+  }
+
+  // Fornecedor escolhido à mão no mapa (vazio = automático, o de melhor preço). Só grava se mudou.
+  if (form.has("escolhida") && cotacao?.tipo !== "empreiteiro") {
+    const escolhida = txt(form, "escolhida") || null;
+    const atual = (cotacao as { proposta_escolhida_id?: string | null } | null)?.proposta_escolhida_id ?? null;
+    if (escolhida !== atual && (!escolhida || (propostas ?? []).some((p) => p.id === escolhida))) {
+      const { error } = await supabase.from("cotacoes").update({ proposta_escolhida_id: escolhida }).eq("id", cotacaoId);
+      if (error) return { erro: error.message };
+    }
   }
 
   const novo = txt(form, "novo_fornecedor");
@@ -377,13 +388,21 @@ export async function importarNaCotacao(obraId: string, cotacaoId: string, lotes
 }
 
 export async function gerarPedido(obraId: string, cotacaoId: string, _: Estado, form: FormData): Promise<Estado> {
-  const { supabase } = await exigirEmpresa();
+  const { supabase, admin } = await exigirEmpresa();
   const propostaId = txt(form, "proposta_id");
   const n = Math.max(1, Math.min(60, Number(txt(form, "parcelas")) || 1));
   const primeiro = txt(form, "primeiro_vencimento");
   const intervalo = Math.max(0, Number(txt(form, "intervalo")) || 30);
   if (!propostaId) return { erro: "Escolha o fornecedor vencedor." };
   if (!primeiro) return { erro: "Informe o vencimento da 1ª parcela." };
+  // Colaborador: só com a cotação aprovada e do fornecedor aprovado (o banco confere de novo).
+  if (!admin) {
+    const { data: cot } = await supabase.from("cotacoes").select("*").eq("id", cotacaoId).eq("obra_id", obraId).single();
+    const c = cot as { aprovado_em?: string | null; proposta_escolhida_id?: string | null } | null;
+    if (c && c.aprovado_em === null) return { erro: "O pedido só pode ser gerado depois que o administrador aprovar a cotação." };
+    const aprovada = await escolhidaDaCotacao(supabase, cotacaoId, c?.proposta_escolhida_id ?? null);
+    if (aprovada && aprovada !== propostaId) return { erro: "O pedido precisa ser do fornecedor aprovado na cotação." };
+  }
   const { data: basico } = await supabase.from("cotacao_propostas").select("condicao_pagamento, prazo_entrega").eq("id", propostaId).single();
   const falta = faltaBasico({ condicao: basico?.condicao_pagamento, prazo: basico?.prazo_entrega });
   if (falta.length) return { erro: `Antes de fechar, preencha no mapa ${falta.join(" e ")} do fornecedor escolhido e salve.` };
