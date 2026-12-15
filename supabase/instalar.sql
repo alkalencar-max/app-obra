@@ -1549,3 +1549,8 @@ grant select on public.v_caixa_dia to authenticated;
 
 -- Itens que vieram da EAP base com o preço de referência: ficam destacados até serem editados na obra.
 alter table public.orcamento_itens add column if not exists preco_base boolean not null default false;
+
+-- ===== supabase/migrations/20261215000023_boleto_linha_digitavel.sql =====
+-- Boleto a pagar: guarda a linha digitável (só os dígitos) para copiar no app do banco.
+alter table public.lancamentos add column if not exists linha_digitavel text
+  check (linha_digitavel is null or linha_digitavel ~ '^\d{47,48}$');

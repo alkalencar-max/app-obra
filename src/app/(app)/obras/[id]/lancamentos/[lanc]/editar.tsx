@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
+import { CampoBoleto } from "../campo-boleto";
 import { atualizarLancamento, type EstadoLancamento } from "../../acoes";
 
 type Opcao = { id: string; nome: string };
@@ -9,6 +10,7 @@ export type LancamentoEdicao = {
   id: string;
   data: string;
   vencimento: string | null;
+  linha_digitavel: string | null;
   valor: number;
   descricao: string;
   obs: string | null;
@@ -36,10 +38,15 @@ export function EditarLancamento({
   voltar: string;
 }) {
   const [estado, acao, salvando] = useActionState<EstadoLancamento, FormData>(atualizarLancamento.bind(null, obraId, l.id), {});
+  const form = useRef<HTMLFormElement>(null);
+  const preencher = (campo: string, valor: string) => {
+    const el = form.current?.elements.namedItem(campo) as HTMLInputElement | null;
+    if (el) el.value = valor;
+  };
   const destino = voltar === "a-pagar" ? `/obras/${obraId}/a-pagar` : `/obras/${obraId}/lancamentos`;
 
   return (
-    <form action={acao} className="cartao grid gap-3 sm:grid-cols-6">
+    <form ref={form} action={acao} className="cartao grid gap-3 sm:grid-cols-6">
       <h2 className="sm:col-span-6">Editar lançamento</h2>
       <input type="hidden" name="voltar" value={voltar} />
       {l.pedido && (
@@ -98,6 +105,15 @@ export function EditarLancamento({
           <option value="pago">Pago</option>
           <option value="a_pagar">A pagar</option>
         </select>
+      </div>
+      <div className="sm:col-span-6">
+        <CampoBoleto
+          inicial={l.linha_digitavel}
+          onLido={(b) => {
+            if (b.valor != null) preencher("valor", b.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, useGrouping: false }));
+            if (b.vencimento) preencher("vencimento", b.vencimento);
+          }}
+        />
       </div>
       <div className="sm:col-span-5">
         <label className="rotulo" htmlFor="obs">Obs</label>

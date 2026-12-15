@@ -3,6 +3,8 @@ import { hojeBr } from "@/lib/campos";
 import { dataBr, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../acoes";
+import { ConciliarExtrato } from "./conciliar";
+import { CopiarLinha } from "./copiar-linha";
 
 type Conta = {
   id: string;
@@ -10,6 +12,7 @@ type Conta = {
   vencimento: string | null;
   valor: number;
   descricao: string;
+  linha_digitavel: string | null;
   fornecedores: { nome: string; chave_pix: string | null } | null;
   pedidos: { cotacao_id: string; status: string } | null;
 };
@@ -20,7 +23,7 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
   const { supabase } = await exigirEmpresa();
   const { data } = await supabase
     .from("lancamentos")
-    .select("id, data, vencimento, valor, descricao, fornecedores(nome, chave_pix), pedidos(cotacao_id, status)")
+    .select("id, data, vencimento, valor, descricao, linha_digitavel, fornecedores(nome, chave_pix), pedidos(cotacao_id, status)")
     .eq("obra_id", id)
     .eq("status", "a_pagar")
     .order("vencimento", { ascending: true, nullsFirst: false })
@@ -80,6 +83,7 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
                   </td>
                   <td data-label="Descrição">
                     {c.pedidos ? <Link href={`/obras/${id}/compras/${c.pedidos.cotacao_id}/pedido`} className="underline decoration-stone-300">{c.descricao}</Link> : c.descricao}
+                    {c.linha_digitavel && <CopiarLinha linha={c.linha_digitavel} />}
                   </td>
                   <td data-label="Valor" className="whitespace-nowrap text-right tabular-nums">{reais(c.valor)}</td>
                   <td data-label="Entrega" className="text-xs">{c.pedidos ? (c.pedidos.status === "recebido" ? <span className="text-emerald-700">✓ recebido</span> : <span className="text-stone-500">aguardando</span>) : ""}</td>
@@ -96,6 +100,10 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
           </table>
         </section>
       ))}
+      <ConciliarExtrato
+        obraId={id}
+        contas={contas.map((c) => ({ id: c.id, valor: Number(c.valor), vencimento: venc(c), nome: [c.fornecedores?.nome, c.descricao].filter(Boolean).join(" · ") }))}
+      />
     </div>
   );
 }

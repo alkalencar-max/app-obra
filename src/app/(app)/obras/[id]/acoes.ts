@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
+import { lerBoleto } from "@/lib/boleto";
 import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 
@@ -20,6 +21,14 @@ async function idFornecedor(supabase: Supa, empresaId: string, nome: string | nu
     .single();
   if (error) throw new Error(error.message);
   return data.id as string;
+}
+
+// Linha digitável do boleto (só os dígitos), conferida antes de gravar.
+function linhaBoleto(form: FormData): { linha: string | null; erro?: string } {
+  const texto = txt(form, "linha_digitavel");
+  if (!texto) return { linha: null };
+  const r = lerBoleto(texto, hojeBr());
+  return r.ok ? { linha: r.boleto.linha } : { linha: null, erro: r.erro };
 }
 
 // Medição (BM) da obra pelo número digitado (cria se ainda não existe).
@@ -42,6 +51,8 @@ export async function salvarLancamento(obraId: string, _: EstadoLancamento, form
   if (!Number.isFinite(valor) || valor === 0) return { erro: "Informe o valor." };
   const apropriacaoId = txt(form, "apropriacao_id");
   if (!apropriacaoId) return { erro: "Escolha a apropriação." };
+  const boleto = linhaBoleto(form);
+  if (boleto.erro) return { erro: boleto.erro };
 
   let fornecedorId: string | null;
   let medicaoId: string | null;
@@ -68,6 +79,8 @@ export async function salvarLancamento(obraId: string, _: EstadoLancamento, form
     medicao_id: medicaoId,
     obs: txt(form, "obs"),
     status: form.get("status") === "a_pagar" ? "a_pagar" : "pago",
+    vencimento: txt(form, "vencimento"),
+    linha_digitavel: boleto.linha,
     comprovante_path: comprovante,
   });
   if (error) return { erro: error.message };
@@ -84,6 +97,8 @@ export async function atualizarLancamento(obraId: string, lancamentoId: string, 
   if (!apropriacaoId) return { erro: "Escolha a apropriação." };
   const data = txt(form, "data");
   if (!data) return { erro: "Informe a data." };
+  const boleto = linhaBoleto(form);
+  if (boleto.erro) return { erro: boleto.erro };
 
   let fornecedorId: string | null;
   let medicaoId: string | null;
@@ -107,6 +122,7 @@ export async function atualizarLancamento(obraId: string, lancamentoId: string, 
       medicao_id: medicaoId,
       obs: txt(form, "obs"),
       status: form.get("status") === "a_pagar" ? "a_pagar" : "pago",
+      linha_digitavel: boleto.linha,
     })
     .eq("id", lancamentoId)
     .eq("obra_id", obraId);
@@ -205,4 +221,31 @@ export async function renomearApropriacao(obraId: string, form: FormData) {
     .eq("obra_id", obraId);
   if (error) throw new Error(error.code === "23505" ? `Já existe a apropriação ${nome} nesta obra.` : error.message);
   revalidatePath(`/obras/${obraId}`, "layout");
+}
+
+// Baixa pelo extrato do banco: cada conta a pagar conciliada vira "pago" na data do débito.
+// Sem BM, entra na medição mais recente da obra (como no "marcar pago").
+export async function baixarPeloExtrato(obraId: string, baixas: { id: string; data: string }[]): Promise<{ erro?: string; baixadas?: number }> {
+  const { supabase } = await exigirEmpresa();
+  const validas = baixas.filter((b) => b.id && /^\d{4}-\d{2}-\d{2}$/.test(b.data));
+  if (!validas.length) return { baixadas: 0 };
+  const [{ data: contas }, { data: ultimaBm }] = await Promise.all([
+    supabase.from("lancamentos").select("id, medicao_id").eq("obra_id", obraId).eq("status", "a_pagar").in("id", validas.map((b) => b.id)),
+    supabase.from("medicoes").select("id").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const bmDe = new Map((contas ?? []).map((c) => [c.id as string, c.medicao_id as string | null]));
+  let baixadas = 0;
+  for (const b of validas) {
+    if (!bmDe.has(b.id)) continue;
+    const { error } = await supabase
+      .from("lancamentos")
+      .update({ status: "pago", data: b.data, medicao_id: bmDe.get(b.id) ?? ultimaBm?.id ?? null })
+      .eq("id", b.id)
+      .eq("obra_id", obraId)
+      .eq("status", "a_pagar");
+    if (error) return { erro: error.message, baixadas };
+    baixadas++;
+  }
+  revalidatePath(`/obras/${obraId}`, "layout");
+  return { baixadas };
 }

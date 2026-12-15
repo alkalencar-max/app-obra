@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { salvarLancamento, type EstadoLancamento } from "../acoes";
+import { CampoBoleto } from "./campo-boleto";
 import { lerArquivo, valorBrTexto } from "./ler";
 
 type Opcao = { id: string; nome: string };
@@ -24,6 +25,8 @@ export function FormLancamento({
   const [comprovante, setComprovante] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [lendo, iniciarLeitura] = useTransition();
+  const [vencimento, setVencimento] = useState("");
+  const [chaveBoleto, setChaveBoleto] = useState(0);
 
   function preencher(campo: string, valor: string | null | undefined) {
     const el = form.current?.elements.namedItem(campo) as HTMLInputElement | null;
@@ -59,6 +62,8 @@ export function FormLancamento({
     if (!estado.ok || !form.current) return;
     setComprovante(null);
     setAviso(null);
+    setVencimento("");
+    setChaveBoleto((k) => k + 1);
     for (const campo of ["valor", "descricao", "obs"]) {
       const el = form.current.elements.namedItem(campo) as HTMLInputElement | null;
       if (el) el.value = "";
@@ -91,6 +96,18 @@ export function FormLancamento({
         </span>
         {aviso && <p className={`w-full text-sm ${aviso.tipo === "ok" ? "text-emerald-700" : "text-amber-700"}`}>{aviso.texto}</p>}
         <input type="hidden" name="comprovante_path" value={comprovante ?? ""} />
+        <CampoBoleto
+          key={chaveBoleto}
+          onLido={(b) => {
+            if (b.valor != null) preencher("valor", valorBrTexto(b.valor));
+            if (b.vencimento) {
+              preencher("data", b.vencimento);
+              setVencimento(b.vencimento);
+            }
+            preencher("status", "a_pagar");
+          }}
+        />
+        <input type="hidden" name="vencimento" value={vencimento} />
       </div>
       <div>
         <label className="rotulo" htmlFor="data">Data</label>
