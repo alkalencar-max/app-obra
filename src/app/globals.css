@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* "print:" vale na impressão e também enquanto a página é medida para imprimir (classe .modo-impressao,
+   ligada em components/ajustar-impressao.tsx), assim os relatórios são medidos do jeito que saem no papel. */
+@custom-variant print {
+  @media print {
+    @slot;
+  }
+  &:where(.modo-impressao, .modo-impressao *) {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-archivo);
 }
@@ -210,7 +221,8 @@ html {
   thead {
     display: table-header-group;
   }
-  /* Blocos altos podem quebrar (marcados na hora de imprimir), para não sobrar página quase vazia. */
+  /* Só blocos grandes demais para uma página legível podem quebrar (marcados na hora de imprimir);
+     os demais ficam inteiros, reduzidos se preciso para caber na folha. */
   .quebra-livre {
     break-inside: auto !important;
   }
@@ -229,6 +241,23 @@ html {
   .kpi > p:nth-child(2) {
     font-size: 13px;
   }
+}
+
+/* Medição antes de imprimir: largura da folha A4 e os mesmos ajustes de cima que mudam o tamanho dos blocos. */
+html.modo-impressao body {
+  width: var(--largura-folha) !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+html.modo-impressao .overflow-x-auto {
+  overflow: visible !important;
+}
+html.modo-impressao .kpi > p:first-child {
+  text-transform: none;
+  letter-spacing: 0;
+}
+html.modo-impressao .kpi > p:nth-child(2) {
+  font-size: 13px;
 }
 
 /* ===== Celular em pé (abaixo de 640px, só na tela) =====
