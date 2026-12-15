@@ -123,7 +123,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   );
 
   return (
-    <div className="space-y-6 print:space-y-4">
+    <div className="uma-pagina space-y-6 print:space-y-4">
       <CabecalhoLogos logos={logos} />
       <div className="hidden print:block">
         <h1 className="text-xl font-bold">Dashboard · {obra?.nome}</h1>
