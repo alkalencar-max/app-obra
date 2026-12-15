@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
 import { lerBoleto } from "@/lib/boleto";
-import { bmDoMes } from "@/lib/formato";
+import { bmDaData } from "@/lib/formato";
 import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 
@@ -30,6 +30,18 @@ function linhaBoleto(form: FormData): { linha: string | null; erro?: string } {
   if (!texto) return { linha: null };
   const r = lerBoleto(texto, hojeBr());
   return r.ok ? { linha: r.boleto.linha } : { linha: null, erro: r.erro };
+}
+
+// BM da data do lançamento, pelo mês do BM01 da obra. Se a obra ainda não tem o mês do BM01,
+// o mês deste lançamento passa a ser o BM01.
+export async function idBmDaData(supabase: Supa, empresaId: string, obraId: string, data: string) {
+  const { data: obra } = await supabase.from("obras").select("bm_inicio").eq("id", obraId).single();
+  let inicio = obra?.bm_inicio as string | null;
+  if (!inicio) {
+    inicio = `${data.slice(0, 7)}-01`;
+    await supabase.from("obras").update({ bm_inicio: inicio }).eq("id", obraId).is("bm_inicio", null);
+  }
+  return idMedicao(supabase, empresaId, obraId, String(bmDaData(data, inicio)));
 }
 
 // Medição (BM) da obra pelo número digitado (cria se ainda não existe).
@@ -60,7 +72,7 @@ export async function salvarLancamento(obraId: string, _: EstadoLancamento, form
   try {
     fornecedorId = await idFornecedor(supabase, empresaId, txt(form, "fornecedor"));
     const data = txt(form, "data");
-    medicaoId = data ? await idMedicao(supabase, empresaId, obraId, String(bmDoMes(data))) : null;
+    medicaoId = data ? await idBmDaData(supabase, empresaId, obraId, data) : null;
   } catch (e) {
     return { erro: (e as Error).message };
   }
@@ -145,7 +157,7 @@ export async function marcarPago(obraId: string, form: FormData) {
   const { supabase, empresaId } = await exigirEmpresa();
   const id = String(form.get("id"));
   const hoje = hojeBr();
-  const bmPago = await idMedicao(supabase, empresaId, obraId, String(bmDoMes(hoje)));
+  const bmPago = await idBmDaData(supabase, empresaId, obraId, hoje);
   const { error } = await supabase
     .from("lancamentos")
     .update({ status: "pago", data: hoje, medicao_id: bmPago })
@@ -231,15 +243,15 @@ export async function baixarPeloExtrato(obraId: string, baixas: { id: string; da
   if (!validas.length) return { baixadas: 0 };
   const { data: contas } = await supabase.from("lancamentos").select("id").eq("obra_id", obraId).eq("status", "a_pagar").in("id", validas.map((b) => b.id));
   const abertas = new Set((contas ?? []).map((c) => c.id as string));
-  const bmDoDia = new Map<number, string | null>();
+  const bmDoMes = new Map<string, string | null>();
   let baixadas = 0;
   for (const b of validas) {
     if (!abertas.has(b.id)) continue;
-    const n = bmDoMes(b.data);
-    if (!bmDoDia.has(n)) bmDoDia.set(n, await idMedicao(supabase, empresaId, obraId, String(n)));
+    const mes = b.data.slice(0, 7);
+    if (!bmDoMes.has(mes)) bmDoMes.set(mes, await idBmDaData(supabase, empresaId, obraId, b.data));
     const { error } = await supabase
       .from("lancamentos")
-      .update({ status: "pago", data: b.data, medicao_id: bmDoDia.get(n) ?? null })
+      .update({ status: "pago", data: b.data, medicao_id: bmDoMes.get(mes) ?? null })
       .eq("id", b.id)
       .eq("obra_id", obraId)
       .eq("status", "a_pagar");

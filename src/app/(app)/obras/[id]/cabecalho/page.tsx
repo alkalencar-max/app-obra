@@ -31,6 +31,7 @@ async function salvarDados(obraId: string, form: FormData) {
       inicio_planejado: txt(form, "inicio_planejado"),
       fim_planejado: txt(form, "fim_planejado"),
       fim_atualizado: txt(form, "fim_atualizado"),
+      ...(txt(form, "bm_inicio") ? { bm_inicio: `${txt(form, "bm_inicio")}-01` } : {}),
       status: SITUACOES_OBRA.some((s) => s.valor === status) ? status : "em_andamento",
       ...(logo !== undefined ? { logo_cliente: logo } : {}),
     })
@@ -46,7 +47,7 @@ export default async function Cabecalho({ params, searchParams }: PageProps<"/ob
   const { supabase, admin } = await exigirEmpresa();
   const { data: obra } = await supabase
     .from("obras")
-    .select("nome, endereco, cliente, area_m2, inicio_planejado, fim_planejado, fim_atualizado, status, responsavel_tecnico, uso, area_equivalente")
+    .select("nome, endereco, cliente, area_m2, bm_inicio, inicio_planejado, fim_planejado, fim_atualizado, status, responsavel_tecnico, uso, area_equivalente")
     .eq("id", id)
     .maybeSingle();
   if (!obra) notFound();
@@ -125,6 +126,11 @@ export default async function Cabecalho({ params, searchParams }: PageProps<"/ob
         <div>
           <label className="rotulo" htmlFor="fim_atualizado">Término reprogramado</label>
           <input className="campo" id="fim_atualizado" name="fim_atualizado" type="date" defaultValue={obra.fim_atualizado ?? ""} />
+        </div>
+        <div>
+          <label className="rotulo" htmlFor="bm_inicio">Mês do BM01</label>
+          <input className="campo" id="bm_inicio" name="bm_inicio" type="month" defaultValue={obra.bm_inicio ? String(obra.bm_inicio).slice(0, 7) : ""} />
+          <p className="mt-1 text-xs text-stone-500">O mês seguinte é o BM02, e assim por diante. Fica no mês do primeiro lançamento se não preencher.</p>
         </div>
         <div className="sm:col-span-3">
           <CampoLogo nome="logo_cliente" rotulo="Logo do cliente (sai à direita no topo dos relatórios, boletins e orçamentos desta obra)" atual={(logo?.logo_cliente as string | null) ?? null} />

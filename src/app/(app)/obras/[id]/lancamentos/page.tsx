@@ -92,7 +92,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
   const vmax = numero(f.vmax);
   if (vmin !== null) consulta = consulta.gte("valor", vmin);
   if (vmax !== null) consulta = consulta.lte("valor", vmax);
-  const { data } = await consulta;
+  const [{ data }, { data: obraBm }] = await Promise.all([consulta, supabase.from("obras").select("bm_inicio").eq("id", id).single()]);
   const linhas = (data ?? []) as unknown as Linha[];
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
   const totalAPagar = linhas.filter((l) => l.status === "a_pagar").reduce((s, l) => s + Number(l.valor), 0);
@@ -142,6 +142,7 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
     <div className="space-y-6">
       <FormLancamento
         obraId={id}
+        bmInicio={(obraBm?.bm_inicio as string | null) ?? null}
         apropriacoes={apropriacoes ?? []}
         grupos={grupos ?? []}
         fornecedores={(fornecedores ?? []).map((x) => x.nome)}

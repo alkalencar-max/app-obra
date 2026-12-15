@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef } from "react";
 import { CampoBoleto } from "../campo-boleto";
-import { bmDoMes } from "@/lib/formato";
+import { bmDaData } from "@/lib/formato";
 import { atualizarLancamento, type EstadoLancamento } from "../../acoes";
 
 type Opcao = { id: string; nome: string };
@@ -30,6 +30,7 @@ export function EditarLancamento({
   grupos,
   fornecedores,
   voltar,
+  bmInicio,
 }: {
   obraId: string;
   lancamento: LancamentoEdicao;
@@ -37,6 +38,7 @@ export function EditarLancamento({
   grupos: Opcao[];
   fornecedores: string[];
   voltar: string;
+  bmInicio: string | null;
 }) {
   const [estado, acao, salvando] = useActionState<EstadoLancamento, FormData>(atualizarLancamento.bind(null, obraId, l.id), {});
   const form = useRef<HTMLFormElement>(null);
@@ -55,7 +57,7 @@ export function EditarLancamento({
       )}
       <div>
         <label className="rotulo" htmlFor="data">Data</label>
-        <input className="campo" id="data" name="data" type="date" defaultValue={l.data} required onChange={(e) => e.target.value && preencher("medicao", String(bmDoMes(e.target.value)))} />
+        <input className="campo" id="data" name="data" type="date" defaultValue={l.data} required onChange={(e) => e.target.value && preencher("medicao", String(bmDaData(e.target.value, bmInicio)))} />
       </div>
       <div>
         <label className="rotulo" htmlFor="vencimento">Vencimento</label>

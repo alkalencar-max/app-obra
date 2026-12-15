@@ -19,10 +19,11 @@ export const SITUACOES_OBRA = [
 ];
 export const nomeSituacaoObra = (s: string | null | undefined) => SITUACOES_OBRA.find((x) => x.valor === s)?.nome ?? "";
 
-// BM (boletim de medição) pelo mês da data do lançamento: dezembro de 2026 é o BM12.
-// Na virada do ano a contagem segue (janeiro de 2027 é o BM13), para não misturar com o BM01.
-export const bmDoMes = (iso: string) => {
-  const ano = Number(iso.slice(0, 4));
-  const mes = Number(iso.slice(5, 7));
-  return mes + 12 * Math.max(0, ano - 2026);
+// BM (boletim de medição) da data: o mês do BM01 da obra é o BM01, o seguinte o BM02, e assim por diante,
+// sem ligar ao número do mês (obra que começa em fevereiro: fevereiro = BM01, março = BM02).
+// O que for de antes do mês do BM01 entra no BM01. Sem mês definido, é o BM01.
+export const bmDaData = (iso: string, inicio: string | null | undefined) => {
+  if (!inicio) return 1;
+  const meses = (Number(iso.slice(0, 4)) - Number(inicio.slice(0, 4))) * 12 + Number(iso.slice(5, 7)) - Number(inicio.slice(5, 7));
+  return Math.max(1, meses + 1);
 };
