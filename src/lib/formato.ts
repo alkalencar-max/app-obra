@@ -18,3 +18,11 @@ export const SITUACOES_OBRA = [
   { valor: "concluida", nome: "Concluída" },
 ];
 export const nomeSituacaoObra = (s: string | null | undefined) => SITUACOES_OBRA.find((x) => x.valor === s)?.nome ?? "";
+
+// BM (boletim de medição) pelo mês da data do lançamento: dezembro de 2026 é o BM12.
+// Na virada do ano a contagem segue (janeiro de 2027 é o BM13), para não misturar com o BM01.
+export const bmDoMes = (iso: string) => {
+  const ano = Number(iso.slice(0, 4));
+  const mes = Number(iso.slice(5, 7));
+  return mes + 12 * Math.max(0, ano - 2026);
+};

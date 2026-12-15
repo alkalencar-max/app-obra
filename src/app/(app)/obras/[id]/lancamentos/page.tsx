@@ -96,7 +96,6 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
   const linhas = (data ?? []) as unknown as Linha[];
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
   const totalAPagar = linhas.filter((l) => l.status === "a_pagar").reduce((s, l) => s + Number(l.valor), 0);
-  const ultimoBm = medicoes?.at(-1)?.numero ?? 1;
   // Com etapa ou grupo escolhido, um resumo de quanto foi em cada apropriação.
   const grupoFiltro = f.grupo === "sem" ? { nome: "SEM GRUPO" } : grupos?.find((x) => x.id === f.grupo);
   const porApropriacao = [...linhas.reduce((m, l) => m.set(l.apropriacoes?.nome ?? "Sem apropriação", (m.get(l.apropriacoes?.nome ?? "Sem apropriação") ?? 0) + Number(l.valor)), new Map<string, number>())]
@@ -146,10 +145,9 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
         apropriacoes={apropriacoes ?? []}
         grupos={grupos ?? []}
         fornecedores={(fornecedores ?? []).map((x) => x.nome)}
-        medicaoPadrao={ultimoBm}
       />
 
-      <LoteComprovantes obraId={id} apropriacoes={apropriacoes ?? []} grupos={grupos ?? []} medicaoPadrao={ultimoBm} />
+      <LoteComprovantes obraId={id} apropriacoes={apropriacoes ?? []} grupos={grupos ?? []} />
 
       <section className="cartao">
         <h2>Lançamentos</h2>
@@ -167,11 +165,11 @@ export default async function Lancamentos({ params, searchParams }: PageProps<"/
             <input id="ate" name="ate" type="date" defaultValue={f.ate} className="campo" />
           </div>
           <div>
-            <label className="rotulo" htmlFor="bm">Medição</label>
+            <label className="rotulo" htmlFor="bm">BM</label>
             <select id="bm" name="bm" defaultValue={f.bm} className="campo">
               <option value="">Todas</option>
               {(medicoes ?? []).map((m) => <option key={m.id} value={m.numero}>{bm(m.numero)}</option>)}
-              <option value="sem">Sem medição</option>
+              <option value="sem">Sem BM</option>
             </select>
           </div>
           <div>

@@ -26,12 +26,11 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
   const { id, contrato: contratoId, med } = await params;
   const { supabase, empresaNome, empresaId } = await exigirEmpresa();
 
-  const [r, { data: obra }, { data: apropriacoes }, { data: grupos }, { data: ultimoBm }, logos] = await Promise.all([
+  const [r, { data: obra }, { data: apropriacoes }, { data: grupos }, logos] = await Promise.all([
     calcularMedicao(supabase, contratoId, med),
     supabase.from("obras").select("nome, endereco").eq("id", id).single(),
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
     supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
-    supabase.from("medicoes").select("numero").eq("obra_id", id).order("numero", { ascending: false }).limit(1).maybeSingle(),
     carregarLogos(supabase, empresaId, id),
   ]);
   if (!r) notFound();
@@ -92,7 +91,6 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
           grupos={grupos ?? []}
           apropriacaoPadrao={contrato.apropriacao_id ?? ""}
           grupoPadrao={empreiteiroGrupo}
-          bmPadrao={ultimoBm?.numero ?? 1}
           hoje={hojeBr()}
         />
       )}

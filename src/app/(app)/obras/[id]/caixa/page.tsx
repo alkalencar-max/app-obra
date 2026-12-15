@@ -1,5 +1,6 @@
 import { carregarCaixa, nomeTipoTransferencia } from "@/lib/caixa";
-import { bm, dataBr, reais } from "@/lib/formato";
+import { bm, bmDoMes, dataBr, reais } from "@/lib/formato";
+import { hojeBr } from "@/lib/campos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { ProvaReal } from "../prova-real";
 import { excluirSaldoBanco, excluirTransferencia } from "./acoes";
@@ -13,12 +14,11 @@ export default async function Caixa({ params }: PageProps<"/obras/[id]/caixa">) 
   const { id } = await params;
   const { supabase, admin, pode } = await exigirEmpresa();
 
-  const [caixa, { data: obra }, { data: etapas }, { data: transf }, { data: medicoes }, { data: historico }, { data: membros }] = await Promise.all([
+  const [caixa, { data: obra }, { data: etapas }, { data: transf }, { data: historico }, { data: membros }] = await Promise.all([
     carregarCaixa(supabase, id),
     supabase.from("obras").select("area_m2").eq("id", id).single(),
     supabase.from("v_etapa_resumo").select("pago").eq("obra_id", id),
     supabase.from("transferencias").select("id, data, valor, tipo, conta, descricao, obs").eq("obra_id", id).order("data", { ascending: false }).order("created_at", { ascending: false }),
-    supabase.from("medicoes").select("numero").eq("obra_id", id).order("numero"),
     supabase.from("obra_acumulado_historico").select("valor_antigo, valor_novo, alterado_por, alterado_em").eq("obra_id", id).order("alterado_em", { ascending: false }),
     supabase.from("membros").select("user_id, email"),
   ]);
@@ -40,7 +40,7 @@ export default async function Caixa({ params }: PageProps<"/obras/[id]/caixa">) 
     <div className="space-y-6">
       <ProvaReal obraId={id} caixa={caixa} custoTotal={custoTotal} area={area} linkPrint={linkDe(caixa.saldos[0]?.print_path ?? null)} comLink={false} />
 
-      <FormSaldoBanco obraId={id} medicaoPadrao={medicoes?.at(-1)?.numero ?? null} />
+      <FormSaldoBanco obraId={id} medicaoPadrao={bmDoMes(hojeBr())} />
 
       <section className="cartao">
         <h2>Saldos do banco informados</h2>
