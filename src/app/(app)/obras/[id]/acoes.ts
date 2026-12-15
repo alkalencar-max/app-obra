@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
 import { lerBoleto } from "@/lib/boleto";
+import { bmDoMes } from "@/lib/formato";
 import { garantirApropriacoes } from "@/lib/apropriacoes";
 import { exigirEmpresa } from "@/lib/sessao";
 
@@ -58,7 +59,8 @@ export async function salvarLancamento(obraId: string, _: EstadoLancamento, form
   let medicaoId: string | null;
   try {
     fornecedorId = await idFornecedor(supabase, empresaId, txt(form, "fornecedor"));
-    medicaoId = await idMedicao(supabase, empresaId, obraId, txt(form, "medicao"));
+    const data = txt(form, "data");
+    medicaoId = data ? await idMedicao(supabase, empresaId, obraId, String(bmDoMes(data))) : null;
   } catch (e) {
     return { erro: (e as Error).message };
   }
@@ -138,17 +140,15 @@ export async function excluirLancamento(obraId: string, form: FormData) {
   revalidatePath(`/obras/${obraId}`, "layout");
 }
 
-// Ao pagar, grava a data do pagamento e, se o lançamento não tem BM, coloca na medição mais recente da obra.
+// Ao pagar, grava a data do pagamento e o BM do mês do pagamento.
 export async function marcarPago(obraId: string, form: FormData) {
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
   const id = String(form.get("id"));
-  const [{ data: atual }, { data: ultimaBm }] = await Promise.all([
-    supabase.from("lancamentos").select("medicao_id").eq("id", id).single(),
-    supabase.from("medicoes").select("id").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle(),
-  ]);
+  const hoje = hojeBr();
+  const bmPago = await idMedicao(supabase, empresaId, obraId, String(bmDoMes(hoje)));
   const { error } = await supabase
     .from("lancamentos")
-    .update({ status: "pago", data: hojeBr(), medicao_id: atual?.medicao_id ?? ultimaBm?.id ?? null })
+    .update({ status: "pago", data: hoje, medicao_id: bmPago })
     .eq("id", id)
     .eq("obra_id", obraId);
   if (error) throw new Error(error.message);
@@ -224,22 +224,22 @@ export async function renomearApropriacao(obraId: string, form: FormData) {
 }
 
 // Baixa pelo extrato do banco: cada conta a pagar conciliada vira "pago" na data do débito.
-// Sem BM, entra na medição mais recente da obra (como no "marcar pago").
+// O BM é o do mês do débito.
 export async function baixarPeloExtrato(obraId: string, baixas: { id: string; data: string }[]): Promise<{ erro?: string; baixadas?: number }> {
-  const { supabase } = await exigirEmpresa();
+  const { supabase, empresaId } = await exigirEmpresa();
   const validas = baixas.filter((b) => b.id && /^\d{4}-\d{2}-\d{2}$/.test(b.data));
   if (!validas.length) return { baixadas: 0 };
-  const [{ data: contas }, { data: ultimaBm }] = await Promise.all([
-    supabase.from("lancamentos").select("id, medicao_id").eq("obra_id", obraId).eq("status", "a_pagar").in("id", validas.map((b) => b.id)),
-    supabase.from("medicoes").select("id").eq("obra_id", obraId).order("numero", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  const bmDe = new Map((contas ?? []).map((c) => [c.id as string, c.medicao_id as string | null]));
+  const { data: contas } = await supabase.from("lancamentos").select("id").eq("obra_id", obraId).eq("status", "a_pagar").in("id", validas.map((b) => b.id));
+  const abertas = new Set((contas ?? []).map((c) => c.id as string));
+  const bmDoDia = new Map<number, string | null>();
   let baixadas = 0;
   for (const b of validas) {
-    if (!bmDe.has(b.id)) continue;
+    if (!abertas.has(b.id)) continue;
+    const n = bmDoMes(b.data);
+    if (!bmDoDia.has(n)) bmDoDia.set(n, await idMedicao(supabase, empresaId, obraId, String(n)));
     const { error } = await supabase
       .from("lancamentos")
-      .update({ status: "pago", data: b.data, medicao_id: bmDe.get(b.id) ?? ultimaBm?.id ?? null })
+      .update({ status: "pago", data: b.data, medicao_id: bmDoDia.get(n) ?? null })
       .eq("id", b.id)
       .eq("obra_id", obraId)
       .eq("status", "a_pagar");

@@ -86,3 +86,10 @@ test("lê o OFX e baixa só os débitos com mesmo valor perto do vencimento", ()
   );
   assert.deepEqual(baixas.map((b) => [b.contaId, b.movimento.id]).sort(), [["c1", "A1"], ["c2", "A2"]]);
 });
+
+test("BM pelo mês da data: dezembro é BM12 e janeiro seguinte segue a contagem", async () => {
+  const { bmDoMes } = await import("../src/lib/formato.ts");
+  assert.equal(bmDoMes("2026-12-15"), 12);
+  assert.equal(bmDoMes("2026-01-02"), 1);
+  assert.equal(bmDoMes("2027-01-05"), 13);
+});

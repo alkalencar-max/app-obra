@@ -24,15 +24,12 @@ export function LoteComprovantes({
   obraId,
   apropriacoes,
   grupos,
-  medicaoPadrao,
 }: {
   obraId: string;
   apropriacoes: Opcao[];
   grupos: Opcao[];
-  medicaoPadrao: number;
 }) {
   const [itens, setItens] = useState<Item[]>([]);
-  const [medicao, setMedicao] = useState(String(medicaoPadrao));
   const [status, setStatus] = useState("pago");
   const [grupo, setGrupo] = useState("");
   const [lancando, setLancando] = useState(false);
@@ -86,7 +83,6 @@ export function LoteComprovantes({
       const form = new FormData();
       for (const campo of ["data", "valor", "fornecedor", "descricao", "apropriacao_id"] as const) form.set(campo, item[campo]);
       form.set("comprovante_path", item.caminho);
-      form.set("medicao", medicao);
       form.set("status", status);
       form.set("grupo_id", grupo);
       const r = await salvarLancamento(obraId, {}, form);
@@ -130,10 +126,6 @@ export function LoteComprovantes({
       {itens.length > 0 && (
         <>
           <div className="grid gap-3 sm:grid-cols-4">
-            <div>
-              <label className="rotulo" htmlFor="lote-medicao">Nº medição (todos)</label>
-              <input className="campo" id="lote-medicao" inputMode="numeric" value={medicao} onChange={(e) => setMedicao(e.target.value)} />
-            </div>
             <div>
               <label className="rotulo" htmlFor="lote-status">Situação (todos)</label>
               <select className="campo" id="lote-status" value={status} onChange={(e) => setStatus(e.target.value)}>

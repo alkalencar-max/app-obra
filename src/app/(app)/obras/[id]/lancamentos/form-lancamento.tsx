@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { salvarLancamento, type EstadoLancamento } from "../acoes";
+import { bm, bmDoMes } from "@/lib/formato";
 import { CampoBoleto } from "./campo-boleto";
 import { lerArquivo, valorBrTexto } from "./ler";
 
@@ -12,25 +13,26 @@ export function FormLancamento({
   apropriacoes,
   grupos,
   fornecedores,
-  medicaoPadrao,
 }: {
   obraId: string;
   apropriacoes: Opcao[];
   grupos: Opcao[];
   fornecedores: string[];
-  medicaoPadrao: number;
 }) {
   const [estado, acao, salvando] = useActionState<EstadoLancamento, FormData>(salvarLancamento.bind(null, obraId), {});
   const form = useRef<HTMLFormElement>(null);
   const [comprovante, setComprovante] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [lendo, iniciarLeitura] = useTransition();
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const [bmAtual, setBmAtual] = useState(() => bmDoMes(hoje));
   const [vencimento, setVencimento] = useState("");
   const [chaveBoleto, setChaveBoleto] = useState(0);
 
   function preencher(campo: string, valor: string | null | undefined) {
     const el = form.current?.elements.namedItem(campo) as HTMLInputElement | null;
     if (el && valor) el.value = valor;
+    if (campo === "data" && valor) setBmAtual(bmDoMes(valor));
   }
 
   function enviarComprovante(arquivo: File) {
@@ -71,7 +73,6 @@ export function FormLancamento({
     (form.current.elements.namedItem("valor") as HTMLInputElement | null)?.focus();
   }, [estado.ok]);
 
-  const hoje = new Date().toLocaleDateString("sv-SE");
 
   return (
     <form ref={form} action={acao} className="cartao grid gap-3 sm:grid-cols-6">
@@ -111,7 +112,7 @@ export function FormLancamento({
       </div>
       <div>
         <label className="rotulo" htmlFor="data">Data</label>
-        <input className="campo" id="data" name="data" type="date" defaultValue={hoje} required />
+        <input className="campo" id="data" name="data" type="date" defaultValue={hoje} required onChange={(e) => e.target.value && setBmAtual(bmDoMes(e.target.value))} />
       </div>
       <div>
         <label className="rotulo" htmlFor="valor">Valor (R$)</label>
@@ -143,8 +144,8 @@ export function FormLancamento({
         </select>
       </div>
       <div>
-        <label className="rotulo" htmlFor="medicao">Nº medição</label>
-        <input className="campo" id="medicao" name="medicao" inputMode="numeric" defaultValue={medicaoPadrao} />
+        <span className="rotulo" title="Boletim de medição: segue o mês da data">BM</span>
+        <p className="campo bg-stone-100 text-stone-700" title="Boletim de medição: segue o mês da data">{bm(bmAtual)}</p>
       </div>
       <div>
         <label className="rotulo" htmlFor="status">Situação</label>

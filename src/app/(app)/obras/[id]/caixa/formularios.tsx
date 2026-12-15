@@ -49,7 +49,7 @@ export function FormSaldoBanco({ obraId, medicaoPadrao }: { obraId: string; medi
         <input className="campo" id="sb-saldo" name="saldo" inputMode="decimal" placeholder="0,00 (use - se negativo)" required />
       </div>
       <div>
-        <label className="rotulo" htmlFor="sb-medicao">Nº medição</label>
+        <label className="rotulo" htmlFor="sb-medicao">BM</label>
         <input className="campo" id="sb-medicao" name="medicao" inputMode="numeric" defaultValue={medicaoPadrao ?? ""} />
       </div>
       <div>

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
-import { reais } from "@/lib/formato";
+import { bmDoMes, reais } from "@/lib/formato";
 import type { ItemImportado } from "@/lib/contrato-planilha";
 import { exigirEmpresa } from "@/lib/sessao";
 import { calcularMedicao } from "./calculo";
@@ -187,7 +187,8 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
   if (erroForn) return { erro: erroForn.message };
 
   let medicaoCustoId: string | null = null;
-  const numeroBm = Number(txt(form, "bm")?.replace(/\D/g, ""));
+  // BM pelo mês do vencimento (no pagamento passa para o mês em que foi pago).
+  const numeroBm = bmDoMes(vencimento);
   if (numeroBm > 0) {
     const { data, error } = await supabase
       .from("medicoes")

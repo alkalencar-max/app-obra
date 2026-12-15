@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef } from "react";
 import { CampoBoleto } from "../campo-boleto";
+import { bmDoMes } from "@/lib/formato";
 import { atualizarLancamento, type EstadoLancamento } from "../../acoes";
 
 type Opcao = { id: string; nome: string };
@@ -54,7 +55,7 @@ export function EditarLancamento({
       )}
       <div>
         <label className="rotulo" htmlFor="data">Data</label>
-        <input className="campo" id="data" name="data" type="date" defaultValue={l.data} required />
+        <input className="campo" id="data" name="data" type="date" defaultValue={l.data} required onChange={(e) => e.target.value && preencher("medicao", String(bmDoMes(e.target.value)))} />
       </div>
       <div>
         <label className="rotulo" htmlFor="vencimento">Vencimento</label>
@@ -96,7 +97,7 @@ export function EditarLancamento({
         </select>
       </div>
       <div>
-        <label className="rotulo" htmlFor="medicao">Nº medição</label>
+        <label className="rotulo" htmlFor="medicao" title="Boletim de medição: segue o mês da data">BM</label>
         <input className="campo" id="medicao" name="medicao" inputMode="numeric" defaultValue={l.medicao ?? ""} />
       </div>
       <div>

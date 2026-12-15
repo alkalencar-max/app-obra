@@ -14,7 +14,6 @@ export function Pagamento({
   grupos,
   apropriacaoPadrao,
   grupoPadrao,
-  bmPadrao,
   hoje,
 }: {
   obraId: string;
@@ -24,7 +23,6 @@ export function Pagamento({
   grupos: Opcao[];
   apropriacaoPadrao: string;
   grupoPadrao: string;
-  bmPadrao: number;
   hoje: string;
 }) {
   const [estado, acao, salvando] = useActionState(gerarPagamento.bind(null, obraId, contratoId, medicaoId), {});
@@ -50,10 +48,6 @@ export function Pagamento({
           <option value="">—</option>
           {grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
         </select>
-      </div>
-      <div>
-        <label className="rotulo" htmlFor="pg_bm">Nº medição de custo (BM)</label>
-        <input className="campo" id="pg_bm" name="bm" inputMode="numeric" defaultValue={bmPadrao} />
       </div>
       <div className="flex items-center gap-3 sm:col-span-5">
         <button className="botao" disabled={salvando}>{salvando ? "Lançando…" : "Lançar em A pagar"}</button>
