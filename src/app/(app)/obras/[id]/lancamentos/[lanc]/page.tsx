@@ -7,7 +7,7 @@ export default async function PaginaEditarLancamento({ params, searchParams }: P
   const { voltar } = await searchParams;
   const { supabase } = await exigirEmpresa();
 
-  const [{ data }, { data: apropriacoes }, { data: grupos }, { data: fornecedores }] = await Promise.all([
+  const [{ data }, { data: apropriacoes }, { data: grupos }, { data: fornecedores }, { data: obraBm }] = await Promise.all([
     supabase
       .from("lancamentos")
       .select("id, data, vencimento, linha_digitavel, valor, descricao, obs, status, apropriacao_id, grupo_id, pedido_id, fornecedores(nome), medicoes(numero)")
@@ -17,6 +17,7 @@ export default async function PaginaEditarLancamento({ params, searchParams }: P
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
     supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
     supabase.from("fornecedores").select("nome").order("nome"),
+    supabase.from("obras").select("bm_inicio").eq("id", id).single(),
   ]);
   if (!data) notFound();
 
@@ -44,6 +45,7 @@ export default async function PaginaEditarLancamento({ params, searchParams }: P
       grupos={grupos ?? []}
       fornecedores={(fornecedores ?? []).map((f) => f.nome)}
       voltar={voltar === "a-pagar" ? "a-pagar" : "lancamentos"}
+      bmInicio={(obraBm?.bm_inicio as string | null) ?? null}
     />
   );
 }

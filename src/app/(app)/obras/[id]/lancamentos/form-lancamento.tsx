@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { salvarLancamento, type EstadoLancamento } from "../acoes";
-import { bm, bmDoMes } from "@/lib/formato";
+import { bm, bmDaData } from "@/lib/formato";
 import { CampoBoleto } from "./campo-boleto";
 import { lerArquivo, valorBrTexto } from "./ler";
 
@@ -13,11 +13,13 @@ export function FormLancamento({
   apropriacoes,
   grupos,
   fornecedores,
+  bmInicio,
 }: {
   obraId: string;
   apropriacoes: Opcao[];
   grupos: Opcao[];
   fornecedores: string[];
+  bmInicio: string | null;
 }) {
   const [estado, acao, salvando] = useActionState<EstadoLancamento, FormData>(salvarLancamento.bind(null, obraId), {});
   const form = useRef<HTMLFormElement>(null);
@@ -25,14 +27,14 @@ export function FormLancamento({
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [lendo, iniciarLeitura] = useTransition();
   const hoje = new Date().toLocaleDateString("sv-SE");
-  const [bmAtual, setBmAtual] = useState(() => bmDoMes(hoje));
+  const [bmAtual, setBmAtual] = useState(() => bmDaData(hoje, bmInicio));
   const [vencimento, setVencimento] = useState("");
   const [chaveBoleto, setChaveBoleto] = useState(0);
 
   function preencher(campo: string, valor: string | null | undefined) {
     const el = form.current?.elements.namedItem(campo) as HTMLInputElement | null;
     if (el && valor) el.value = valor;
-    if (campo === "data" && valor) setBmAtual(bmDoMes(valor));
+    if (campo === "data" && valor) setBmAtual(bmDaData(valor, bmInicio));
   }
 
   function enviarComprovante(arquivo: File) {
@@ -112,7 +114,7 @@ export function FormLancamento({
       </div>
       <div>
         <label className="rotulo" htmlFor="data">Data</label>
-        <input className="campo" id="data" name="data" type="date" defaultValue={hoje} required onChange={(e) => e.target.value && setBmAtual(bmDoMes(e.target.value))} />
+        <input className="campo" id="data" name="data" type="date" defaultValue={hoje} required onChange={(e) => e.target.value && setBmAtual(bmDaData(e.target.value, bmInicio))} />
       </div>
       <div>
         <label className="rotulo" htmlFor="valor">Valor (R$)</label>

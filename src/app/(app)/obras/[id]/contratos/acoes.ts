@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hojeBr, txt, valorBr } from "@/lib/campos";
-import { bmDoMes, reais } from "@/lib/formato";
+import { reais } from "@/lib/formato";
+import { idBmDaData } from "../acoes";
 import type { ItemImportado } from "@/lib/contrato-planilha";
 import { exigirEmpresa } from "@/lib/sessao";
 import { calcularMedicao } from "./calculo";
@@ -186,17 +187,12 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
     .single();
   if (erroForn) return { erro: erroForn.message };
 
-  let medicaoCustoId: string | null = null;
   // BM pelo mês do vencimento (no pagamento passa para o mês em que foi pago).
-  const numeroBm = bmDoMes(vencimento);
-  if (numeroBm > 0) {
-    const { data, error } = await supabase
-      .from("medicoes")
-      .upsert({ empresa_id: empresaId, obra_id: obraId, numero: numeroBm }, { onConflict: "obra_id,numero" })
-      .select("id")
-      .single();
-    if (error) return { erro: error.message };
-    medicaoCustoId = data.id;
+  let medicaoCustoId: string | null;
+  try {
+    medicaoCustoId = await idBmDaData(supabase, empresaId, obraId, vencimento);
+  } catch (e) {
+    return { erro: (e as Error).message };
   }
 
   const numero = String(r.medicao.numero).padStart(2, "0");
