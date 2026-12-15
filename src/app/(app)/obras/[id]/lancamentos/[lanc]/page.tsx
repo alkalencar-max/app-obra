@@ -10,7 +10,7 @@ export default async function PaginaEditarLancamento({ params, searchParams }: P
   const [{ data }, { data: apropriacoes }, { data: grupos }, { data: fornecedores }] = await Promise.all([
     supabase
       .from("lancamentos")
-      .select("id, data, vencimento, valor, descricao, obs, status, apropriacao_id, grupo_id, pedido_id, fornecedores(nome), medicoes(numero)")
+      .select("id, data, vencimento, linha_digitavel, valor, descricao, obs, status, apropriacao_id, grupo_id, pedido_id, fornecedores(nome), medicoes(numero)")
       .eq("id", lanc)
       .eq("obra_id", id)
       .maybeSingle(),
@@ -24,6 +24,7 @@ export default async function PaginaEditarLancamento({ params, searchParams }: P
     id: data.id,
     data: data.data,
     vencimento: data.vencimento,
+    linha_digitavel: data.linha_digitavel,
     valor: Number(data.valor),
     descricao: data.descricao,
     obs: data.obs,

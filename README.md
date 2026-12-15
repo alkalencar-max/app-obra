@@ -12,6 +12,8 @@ Gestão de custos de obras, simples: orçamento por etapa, cronograma físico-fi
 
 - **Caixa e prova real**: transferências (entre contas, obras, pessoal, aportes, empréstimos) contam no saldo de caixa mas ficam fora do custo e do R$/m². O colaborador informa o saldo do extrato do banco com o print; o dashboard mostra saldo do app (acumulado anterior + transferências − pagos), saldo do banco e a divergência. O acumulado anterior só o administrador altera, com registro de quem e quando.
 
+- **Boletos a pagar e baixa pelo extrato**: no lançamento, cole a linha digitável (ou leia o código de barras) e o app preenche valor e vencimento e deixa como "a pagar", com a linha pronta para copiar no app do banco. Em A pagar, envie o extrato OFX da conta da obra: o app acha os débitos com o mesmo valor perto do vencimento e dá a baixa com a data do débito.
+
 - **Usuários e aprovação**: o administrador convida colaboradores (menu Usuários) e marca o que cada um pode alterar (orçamento, cotações e pedidos, lançamentos, contratos, cronograma). Cotações e pedidos feitos por colaborador ficam "aguardando aprovação" e só saem no PDF com a assinatura depois que o administrador aprova (menu Aprovações). As regras valem no banco, não só na tela.
 
 Cada empresa só enxerga os próprios dados (Row Level Security no banco).
