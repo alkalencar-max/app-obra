@@ -227,6 +227,27 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
   return { ok: Date.now() };
 }
 
+// Estorna a medição (só o administrador): tira de A pagar (se ainda não foi paga), libera para editar
+// de novo e volta a "aguardando aprovação" (o PDF sai sem assinatura até aprovar outra vez).
+export async function estornarMedicao(obraId: string, contratoId: string, medicaoId: string) {
+  const { supabase, admin } = await exigirEmpresa();
+  if (!admin) throw new Error("Só o administrador pode estornar a medição.");
+  const { data: med } = await supabase.from("contrato_medicoes").select("lancamento_id").eq("id", medicaoId).eq("contrato_id", contratoId).maybeSingle();
+  if (!med) throw new Error("Medição não encontrada.");
+  if (med.lancamento_id) {
+    const { data: lanc } = await supabase.from("lancamentos").select("status").eq("id", med.lancamento_id).maybeSingle();
+    if (lanc?.status === "pago") throw new Error("Esta medição já foi paga: estorne o pagamento em A pagar antes de estornar a medição.");
+    const { error: erroDesl } = await supabase.from("contrato_medicoes").update({ lancamento_id: null }).eq("id", medicaoId);
+    if (erroDesl) throw new Error(erroDesl.message);
+    const { error: erroLanc } = await supabase.from("lancamentos").delete().eq("id", med.lancamento_id);
+    if (erroLanc) throw new Error(erroLanc.message);
+  }
+  const { error } = await supabase.from("contrato_medicoes").update({ aprovado_em: null }).eq("id", medicaoId);
+  if (error && !/aprovado_em/.test(error.message)) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}`, "layout");
+  revalidatePath("/aprovacoes");
+}
+
 // Importa a planilha do empreiteiro: cria o contrato com os itens e, se pedido, as medições dos meses já executados
 // (cada mês vira uma medição com a fração prevista daquele mês).
 // Medição já pronta para gravar: quantidade de cada item (na ordem da planilha) e o período.

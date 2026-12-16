@@ -7,7 +7,7 @@ import { exigirEmpresa } from "@/lib/sessao";
 import { FaixaAprovacao } from "@/components/aprovacao";
 import { BotaoImprimir } from "../../../compras/[cot]/imprimir";
 import { Assinatura } from "../../../compras/[cot]/pedido/folha";
-import { excluirMedicao } from "../../acoes";
+import { estornarMedicao, excluirMedicao } from "../../acoes";
 import { calcularMedicao } from "../../calculo";
 import { Boletim } from "./boletim";
 import { Pagamento } from "./pagamento";
@@ -103,6 +103,15 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
           grupoPadrao={empreiteiroGrupo}
           hoje={hojeBr()}
         />
+      )}
+
+      {admin && travada && (
+        <form action={estornarMedicao.bind(null, id, contratoId, medicao.id)} className="flex flex-wrap items-center gap-3 print:hidden">
+          <button className="botao-mini-perigo" title="Só o administrador">Estornar medição</button>
+          <span className="text-xs text-stone-500">
+            Tira o lançamento de A pagar (se ainda não foi pago), libera a medição para editar e volta a aguardar aprovação.
+          </span>
+        </form>
       )}
 
       {ultima && !travada && (
