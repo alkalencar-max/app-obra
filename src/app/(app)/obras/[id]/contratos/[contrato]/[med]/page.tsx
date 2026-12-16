@@ -11,6 +11,7 @@ import { estornarMedicao, excluirMedicao } from "../../acoes";
 import { calcularMedicao } from "../../calculo";
 import { Boletim } from "./boletim";
 import { Pagamento } from "./pagamento";
+import { partesDaMedicao } from "../../rateio";
 
 // Nome do arquivo ao salvar em PDF: "BM13 - Empreiteiro".
 export async function generateMetadata({ params }: PageProps<"/obras/[id]/contratos/[contrato]/[med]">) {
@@ -41,6 +42,8 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
   const aprovado = aprovadoEm !== null;
   const jaNoFinanceiro = (aprov as { ja_no_financeiro?: boolean } | null)?.ja_no_financeiro === true;
   const { contrato, medicao } = r;
+  const partes = await partesDaMedicao(supabase, id, r.linhas);
+  const nomeAprop = new Map((apropriacoes ?? []).map((a) => [a.id as string, a.nome as string]));
   const ultima = r.medicoes.at(-1)?.id === medicao.id;
   const travada = !!medicao.lancamento_id;
   const n = String(medicao.numero).padStart(2, "0");
@@ -100,10 +103,11 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
           contratoId={contratoId}
           medicaoId={medicao.id}
           apropriacoes={apropriacoes ?? []}
-          grupos={grupos ?? []}
           apropriacaoPadrao={contrato.apropriacao_id ?? ""}
           grupoPadrao={empreiteiroGrupo}
           hoje={hojeBr()}
+          precisaApropriacao={partes.length === 0 || partes.some((p) => !p.apropriacaoId)}
+          apropriacoesDosItens={partes.filter((p) => p.apropriacaoId).map((p) => nomeAprop.get(p.apropriacaoId!) ?? "?")}
         />
       )}
 

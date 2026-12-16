@@ -8,6 +8,7 @@ import { idBmDaData } from "../acoes";
 import type { ItemImportado } from "@/lib/contrato-planilha";
 import { exigirEmpresa } from "@/lib/sessao";
 import { calcularMedicao } from "./calculo";
+import { partesDaMedicao, repartir } from "./rateio";
 
 const base = (obraId: string) => `/obras/${obraId}/contratos`;
 
@@ -168,11 +169,18 @@ export async function excluirMedicao(obraId: string, contratoId: string, medicao
   redirect(`${base(obraId)}/${contratoId}`);
 }
 
-// Lança o valor líquido da medição em "A pagar", com o empreiteiro como fornecedor.
+// Grupo "SERVIÇOS EMPREITEIRO" (mão de obra do empreiteiro): toda medição de contrato entra nele.
+async function grupoEmpreiteiro(supabase: Awaited<ReturnType<typeof exigirEmpresa>>["supabase"], empresaId: string) {
+  const { data } = await supabase.from("grupos").select("id, nome").eq("empresa_id", empresaId);
+  return (data ?? []).find((g) => (g.nome as string).includes("EMPREITEIRO"))?.id as string | undefined;
+}
+
+// Lança o valor líquido da medição em "A pagar", com o empreiteiro como fornecedor, no grupo do empreiteiro.
+// Dividido por apropriação conforme o item do contrato (como nas medições já lançadas por etapa);
+// a apropriação da tela só é usada para os itens que ainda não têm vínculo.
 export async function gerarPagamento(obraId: string, contratoId: string, medicaoId: string, _antes: unknown, form: FormData): Promise<{ erro?: string; ok?: number }> {
   const { supabase, empresaId, admin } = await exigirEmpresa();
-  const apropriacaoId = txt(form, "apropriacao_id");
-  if (!apropriacaoId) return { erro: "Escolha a apropriação." };
+  const apropriacaoTela = txt(form, "apropriacao_id");
   const vencimento = txt(form, "vencimento") ?? hojeBr();
 
   const r = await calcularMedicao(supabase, contratoId, medicaoId);
@@ -182,6 +190,18 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
     return { erro: "A medição ainda não foi aprovada pelo administrador: só pode ir para A pagar depois da aprovação." };
   }
   if (r.liquido <= 0) return { erro: "A medição está sem valor. Preencha as quantidades e salve." };
+
+  const partes = await partesDaMedicao(supabase, obraId, r.linhas);
+  const semVinculo = apropriacaoTela ?? r.contrato.apropriacao_id ?? null;
+  if (partes.some((p) => !p.apropriacaoId) && !semVinculo) return { erro: "Escolha a apropriação dos itens que ainda não têm etapa/apropriação." };
+  // Junta as partes sem vínculo na apropriação escolhida.
+  const porAprop = new Map<string, number>();
+  for (const p of partes) {
+    const ap = (p.apropriacaoId ?? semVinculo) as string;
+    porAprop.set(ap, (porAprop.get(ap) ?? 0) + p.bruto);
+  }
+  const fatias = repartir(r.liquido, [...porAprop.entries()].map(([chave, bruto]) => ({ chave, bruto })));
+  if (!fatias.length) return { erro: "A medição está sem valor. Preencha as quantidades e salve." };
 
   const { data: forn, error: erroForn } = await supabase
     .from("fornecedores")
@@ -198,29 +218,31 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
     return { erro: (e as Error).message };
   }
 
+  const grupoId = (await grupoEmpreiteiro(supabase, empresaId)) ?? txt(form, "grupo_id");
   const numero = String(r.medicao.numero).padStart(2, "0");
-  const { data: lanc, error } = await supabase
-    .from("lancamentos")
-    .insert({
-      empresa_id: empresaId,
-      obra_id: obraId,
-      data: vencimento,
-      vencimento,
-      valor: r.liquido,
-      fornecedor_id: forn.id,
-      descricao: `MEDIÇÃO ${numero} - CONTRATO ${String(r.contrato.numero).padStart(2, "0")} - ${r.contrato.objeto}`.slice(0, 200),
-      apropriacao_id: apropriacaoId,
-      grupo_id: txt(form, "grupo_id"),
-      medicao_id: medicaoCustoId,
-      obs: r.liquido !== r.bruto ? `Bruto ${reais(r.bruto)} - retenção ${reais(r.retencao)} - impostos ${reais(r.imposto)} - descontos ${reais(r.desconto)}` : null,
-      status: "a_pagar",
-    })
-    .select("id")
-    .single();
+  const descricao = `MEDIÇÃO ${numero} - CONTRATO ${String(r.contrato.numero).padStart(2, "0")} - ${r.contrato.objeto}`.slice(0, 200);
+  const descontos = r.liquido !== r.bruto ? ` - retenção ${reais(r.retencao)} - impostos ${reais(r.imposto)} - descontos ${reais(r.desconto)}` : "";
+  const linhas = fatias.map((f) => ({
+    empresa_id: empresaId,
+    obra_id: obraId,
+    data: vencimento,
+    vencimento,
+    valor: f.valor,
+    fornecedor_id: forn.id,
+    descricao,
+    apropriacao_id: f.chave,
+    grupo_id: grupoId,
+    medicao_id: medicaoCustoId,
+    contrato_medicao_id: medicaoId,
+    obs: fatias.length > 1 ? `Medição de contrato por etapa: bruto desta parte ${reais(f.bruto)} de ${reais(r.bruto)}${descontos}` : descontos ? `Bruto ${reais(r.bruto)}${descontos}` : null,
+    status: "a_pagar",
+  }));
+  const { data: lancs, error } = await supabase.from("lancamentos").insert(linhas).select("id");
   if (error) return { erro: error.message };
-  const { error: erroLig } = await supabase.from("contrato_medicoes").update({ lancamento_id: lanc.id }).eq("id", medicaoId);
+  const ids = (lancs ?? []).map((l) => l.id as string);
+  const { error: erroLig } = await supabase.from("contrato_medicoes").update({ lancamento_id: ids[0] }).eq("id", medicaoId);
   if (erroLig) {
-    await supabase.from("lancamentos").delete().eq("id", lanc.id);
+    await supabase.from("lancamentos").delete().in("id", ids);
     return { erro: erroLig.message };
   }
   revalidatePath(`/obras/${obraId}`, "layout");
@@ -234,12 +256,20 @@ export async function estornarMedicao(obraId: string, contratoId: string, medica
   if (!admin) throw new Error("Só o administrador pode estornar a medição.");
   const { data: med } = await supabase.from("contrato_medicoes").select("lancamento_id").eq("id", medicaoId).eq("contrato_id", contratoId).maybeSingle();
   if (!med) throw new Error("Medição não encontrada.");
+  // Todos os lançamentos da medição (pode ter sido dividida por apropriação).
+  const { data: doVinculo } = await supabase.from("lancamentos").select("id, status").eq("contrato_medicao_id", medicaoId);
+  const lancs = new Map<string, string>((doVinculo ?? []).map((l) => [l.id as string, l.status as string]));
+  if (med.lancamento_id && !lancs.has(med.lancamento_id)) {
+    const { data: l } = await supabase.from("lancamentos").select("id, status").eq("id", med.lancamento_id).maybeSingle();
+    if (l) lancs.set(l.id as string, l.status as string);
+  }
+  if ([...lancs.values()].includes("pago")) throw new Error("Esta medição já foi paga: estorne o pagamento em A pagar antes de estornar a medição.");
   if (med.lancamento_id) {
-    const { data: lanc } = await supabase.from("lancamentos").select("status").eq("id", med.lancamento_id).maybeSingle();
-    if (lanc?.status === "pago") throw new Error("Esta medição já foi paga: estorne o pagamento em A pagar antes de estornar a medição.");
     const { error: erroDesl } = await supabase.from("contrato_medicoes").update({ lancamento_id: null }).eq("id", medicaoId);
     if (erroDesl) throw new Error(erroDesl.message);
-    const { error: erroLanc } = await supabase.from("lancamentos").delete().eq("id", med.lancamento_id);
+  }
+  if (lancs.size) {
+    const { error: erroLanc } = await supabase.from("lancamentos").delete().in("id", [...lancs.keys()]);
     if (erroLanc) throw new Error(erroLanc.message);
   }
   const { error } = await supabase.from("contrato_medicoes").update({ aprovado_em: null }).eq("id", medicaoId);
