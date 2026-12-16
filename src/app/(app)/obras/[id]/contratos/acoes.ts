@@ -244,8 +244,20 @@ export async function estornarMedicao(obraId: string, contratoId: string, medica
   }
   const { error } = await supabase.from("contrato_medicoes").update({ aprovado_em: null }).eq("id", medicaoId);
   if (error && !/aprovado_em/.test(error.message)) throw new Error(error.message);
+  // Se estava marcada como "já está no financeiro", volta para a lista de confirmar.
+  await supabase.from("contrato_medicoes").update({ ja_no_financeiro: false }).eq("id", medicaoId);
   revalidatePath(`/obras/${obraId}`, "layout");
   revalidatePath("/aprovacoes");
+}
+
+// A medição já está no financeiro por fora (lançada à mão ou veio da planilha): sai da lista
+// "Medições de contrato para confirmar" de A pagar sem gerar outro lançamento.
+export async function marcarJaNoFinanceiro(obraId: string, medicaoId: string) {
+  const { supabase, pode } = await exigirEmpresa();
+  if (!pode("lancamentos")) throw new Error("Você não tem permissão para mexer no financeiro.");
+  const { error } = await supabase.from("contrato_medicoes").update({ ja_no_financeiro: true }).eq("id", medicaoId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/obras/${obraId}`, "layout");
 }
 
 // Importa a planilha do empreiteiro: cria o contrato com os itens e, se pedido, as medições dos meses já executados

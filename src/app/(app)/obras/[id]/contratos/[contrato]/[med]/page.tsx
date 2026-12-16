@@ -39,6 +39,7 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
   if (!r) notFound();
   const aprovadoEm = (aprov as { aprovado_em?: string | null } | null)?.aprovado_em;
   const aprovado = aprovadoEm !== null;
+  const jaNoFinanceiro = (aprov as { ja_no_financeiro?: boolean } | null)?.ja_no_financeiro === true;
   const { contrato, medicao } = r;
   const ultima = r.medicoes.at(-1)?.id === medicao.id;
   const travada = !!medicao.lancamento_id;
@@ -92,7 +93,8 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
       {!travada && !aprovado && !admin && (
         <p className="cartao text-sm text-stone-600 print:hidden">O lançamento em A pagar fica liberado depois que o administrador aprovar esta medição.</p>
       )}
-      {!travada && (aprovado || admin) && (
+      {jaNoFinanceiro && !travada && <p className="cartao text-sm text-stone-600 print:hidden">Marcada como já lançada no financeiro (por fora deste boletim).</p>}
+      {!travada && !jaNoFinanceiro && (aprovado || admin) && (
         <Pagamento
           obraId={id}
           contratoId={contratoId}
@@ -105,11 +107,13 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
         />
       )}
 
-      {admin && travada && (
+      {admin && (travada || jaNoFinanceiro) && (
         <form action={estornarMedicao.bind(null, id, contratoId, medicao.id)} className="flex flex-wrap items-center gap-3 print:hidden">
           <button className="botao-mini-perigo" title="Só o administrador">Estornar medição</button>
           <span className="text-xs text-stone-500">
-            Tira o lançamento de A pagar (se ainda não foi pago), libera a medição para editar e volta a aguardar aprovação.
+            {travada
+              ? "Tira o lançamento de A pagar (se ainda não foi pago), libera a medição para editar e volta a aguardar aprovação."
+              : "Estava marcada como \"já está no financeiro\": volta a aguardar aprovação e, depois de aprovada, aparece de novo em A pagar para confirmar."}
           </span>
         </form>
       )}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { dataBr, reais } from "@/lib/formato";
-import { gerarPagamento } from "../contratos/acoes";
+import { gerarPagamento, marcarJaNoFinanceiro } from "../contratos/acoes";
 import type { MedicaoParaConfirmar } from "../contratos/para-confirmar";
 
 type Opcao = { id: string; nome: string };
@@ -34,6 +34,14 @@ export function ConfirmarMedicao({ obraId, m, apropriacoes, grupoPadrao, hoje }:
               {apropriacoes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
             </select>
             <button className="botao-mini-ok" disabled={salvando}>{salvando ? "Lançando…" : "Confirmar e lançar"}</button>
+            <button
+              formAction={marcarJaNoFinanceiro.bind(null, obraId, m.id)}
+              formNoValidate
+              className="botao-mini-neutro"
+              title="Já foi lançada à mão ou veio da planilha: sai desta lista sem gerar outro lançamento"
+            >
+              já está no financeiro
+            </button>
             {estado.erro && <span className="w-full text-right text-xs text-red-600">{estado.erro}</span>}
           </form>
         )}
