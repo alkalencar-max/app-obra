@@ -23,7 +23,11 @@ export async function medicoesParaConfirmar(supabase: SupabaseClient, obraId: st
     .eq("contratos.obra_id", obraId)
     .is("lancamento_id", null);
   // aprovado_em undefined: banco ainda sem aprovação, conta como aprovada.
-  const aprovadas = (meds ?? []).filter((m) => (m as { aprovado_em?: string | null }).aprovado_em !== null);
+  // ja_no_financeiro: já lançada à mão ou importada da planilha, não entra de novo.
+  const aprovadas = (meds ?? []).filter((m) => {
+    const x = m as { aprovado_em?: string | null; ja_no_financeiro?: boolean };
+    return x.aprovado_em !== null && x.ja_no_financeiro !== true;
+  });
   const calculadas = await Promise.all(aprovadas.map((m) => calcularMedicao(supabase, m.contrato_id as string, m.id as string)));
   return calculadas
     .filter((r) => r && r.liquido > 0)
