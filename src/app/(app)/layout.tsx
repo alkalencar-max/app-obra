@@ -6,14 +6,15 @@ import { AjustarImpressao } from "@/components/ajustar-impressao";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const { supabase, empresaNome, email, admin, pode } = await exigirEmpresa();
-  // Quantas cotações e pedidos esperam a aprovação do administrador (0 se o banco ainda não tiver a aprovação).
+  // Quantas cotações, pedidos e boletins de medição esperam a aprovação do administrador (0 se o banco ainda não tiver a aprovação).
   let pendentes = 0;
   if (admin) {
-    const [c, p] = await Promise.all([
+    const [c, p, m] = await Promise.all([
       supabase.from("cotacoes").select("id", { count: "exact", head: true }).is("aprovado_em", null).neq("status", "cancelada"),
       supabase.from("pedidos").select("id", { count: "exact", head: true }).is("aprovado_em", null).neq("status", "cancelado"),
+      supabase.from("contrato_medicoes").select("id", { count: "exact", head: true }).is("aprovado_em", null),
     ]);
-    pendentes = (c.error ? 0 : c.count ?? 0) + (p.error ? 0 : p.count ?? 0);
+    pendentes = (c.error ? 0 : c.count ?? 0) + (p.error ? 0 : p.count ?? 0) + (m.error ? 0 : m.count ?? 0);
   }
   return (
     <div className="min-h-screen">
@@ -31,7 +32,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
             <Link href="/cadastros" className="hover:text-amber-400">Cadastros</Link>
             {admin && <Link href="/importar" className="hover:text-amber-400">Importar planilha</Link>}
             {admin && <Link href="/usuarios" className="hover:text-amber-400">Usuários</Link>}
-            {pode("compras") && (
+            {(pode("compras") || pode("contratos")) && (
               <Link href="/aprovacoes" className="hover:text-amber-400">
                 Aprovações{pendentes > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{pendentes}</span>}
               </Link>

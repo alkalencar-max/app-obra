@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ItemContrato = { id: string; ordem: number; descricao: string; unidade: string | null; quantidade: number; preco_unitario: number; total: number; previsto?: number[] | null };
 export type Contrato = { id: string; numero: number; empreiteiro: string; objeto: string; retencao_pct: number; imposto_pct: number; nf_pct: number; inicio: string | null; apropriacao_id: string | null; status: string };
-export type Medicao = { id: string; numero: number; periodo_inicio: string | null; periodo_fim: string | null; obs: string | null; desconto: number; lancamento_id: string | null };
+export type Medicao = { id: string; numero: number; periodo_inicio: string | null; periodo_fim: string | null; obs: string | null; desconto: number; lancamento_id: string | null; aprovado_em?: string | null };
 
 export type LinhaMedicao = ItemContrato & {
   anterior: number; // quantidade acumulada até a medição anterior
@@ -57,7 +57,7 @@ export async function calcularMedicao(supabase: SupabaseClient, contratoId: stri
   const [{ data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }] = await Promise.all([
     supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, nf_pct, inicio, apropriacao_id, status").eq("id", contratoId).maybeSingle(),
     supabase.from("contrato_itens").select("id, ordem, descricao, unidade, quantidade, preco_unitario, total, previsto").eq("contrato_id", contratoId).order("ordem"),
-    supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id").eq("contrato_id", contratoId).order("numero"),
+    supabase.from("contrato_medicoes").select("*").eq("contrato_id", contratoId).order("numero"),
     supabase.from("contrato_medicao_itens").select("medicao_id, item_id, quantidade, contrato_medicoes!inner(contrato_id)").eq("contrato_medicoes.contrato_id", contratoId),
   ]);
   const medicao = (medicoes ?? []).find((m) => m.id === medicaoId) as Medicao | undefined;

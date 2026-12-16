@@ -6,7 +6,7 @@ export const AREAS = [
   { id: "orcamento", nome: "Orçamento", detalhe: "etapas, itens e apropriações" },
   { id: "compras", nome: "Cotações e pedidos de compra", detalhe: "precisam da sua aprovação para sair assinados" },
   { id: "lancamentos", nome: "Lançamentos e pagamentos", detalhe: "lançar despesas e marcar pago" },
-  { id: "contratos", nome: "Medições de contrato", detalhe: "contratos do empreiteiro e boletins" },
+  { id: "contratos", nome: "Medições de contrato", detalhe: "contratos do empreiteiro e boletins (precisam da sua aprovação para sair assinados)" },
   { id: "cronograma", nome: "Cronograma", detalhe: "cronograma físico-financeiro" },
 ] as const;
 export type Area = (typeof AREAS)[number]["id"];
@@ -50,9 +50,10 @@ export async function exigirAdmin() {
   return sessao;
 }
 
-// Aba Aprovações: o administrador aprova; quem tem acesso a Compras vê e gera o relatório para o cliente.
+// Aba Aprovações: o administrador aprova; quem tem acesso a Compras ou a Contratos vê o que está aguardando
+// (e quem tem Compras gera o relatório de cotações para o cliente).
 export async function exigirAcessoAprovacoes() {
   const sessao = await exigirEmpresa();
-  if (!sessao.pode("compras")) redirect("/");
+  if (!sessao.pode("compras") && !sessao.pode("contratos")) redirect("/");
   return sessao;
 }

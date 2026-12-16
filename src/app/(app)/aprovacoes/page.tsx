@@ -1,21 +1,27 @@
 import Link from "next/link";
 import { dataBr, reais } from "@/lib/formato";
 import { exigirAcessoAprovacoes } from "@/lib/sessao";
-import { aprovar } from "./acoes";
+import { aprovar, aprovarMedicoes } from "./acoes";
 import { SelecionarCotacoes, type CotacaoRelatorio } from "./selecionar-cotacoes";
 
 type Cot = { id: string; numero: number; titulo: string; data: string; obra_id: string; obras: { nome: string } | null };
+type Med = { id: string; numero: number; periodo_inicio: string | null; periodo_fim: string | null; contrato_id: string; contratos: { numero: number; empreiteiro: string; objeto: string; obra_id: string; obras: { nome: string } | null } | null };
 type Ped = { id: string; numero: number; data: string; total: number; obra_id: string; cotacao_id: string; obras: { nome: string } | null; fornecedores: { nome: string } | null; cotacoes: { titulo: string } | null };
 
 // Tudo o que colaboradores fizeram e ainda espera a aprovação do administrador, em todas as obras.
 export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoes">) {
   const { obra } = await searchParams;
   const obraId = typeof obra === "string" ? obra : "";
-  const { supabase, admin } = await exigirAcessoAprovacoes();
-  const [{ data: cots, error }, { data: peds }] = await Promise.all([
+  const { supabase, admin, pode } = await exigirAcessoAprovacoes();
+  const [{ data: cots, error }, { data: peds }, { data: meds }] = await Promise.all([
     supabase.from("cotacoes").select("id, numero, titulo, data, obra_id, obras(nome)").is("aprovado_em", null).neq("status", "cancelada").order("numero"),
     supabase.from("pedidos").select("id, numero, data, total, obra_id, cotacao_id, obras(nome), fornecedores(nome), cotacoes(titulo)").is("aprovado_em", null).neq("status", "cancelado").order("numero"),
+    supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, contrato_id, contratos(numero, empreiteiro, objeto, obra_id, obras(nome))").is("aprovado_em", null).order("created_at"),
   ]);
+  // Boletins agrupados por obra, contrato e número.
+  const medicoes = ((meds ?? []) as unknown as Med[]).sort((a, b) =>
+    (a.contratos?.obras?.nome ?? "").localeCompare(b.contratos?.obras?.nome ?? "") || (a.contratos?.numero ?? 0) - (b.contratos?.numero ?? 0) || a.numero - b.numero);
+  const n2 = (n: number) => String(n).padStart(2, "0");
   const cotacoes = (cots ?? []) as unknown as Cot[];
 
   // Relatório para o proprietário: obras e, da obra escolhida, as cotações (menos as canceladas).
@@ -45,21 +51,21 @@ export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoe
       <div>
         <h1 className="titulo-pagina">Aprovações</h1>
         <p className="text-sm text-stone-600">
-          Cotações e pedidos de compra feitos por colaboradores. Só depois de aprovados eles saem no PDF com a assinatura Eng. Alencar Martins.
+          Cotações, pedidos de compra e boletins de medição dos contratos feitos por colaboradores. Só depois de aprovados eles saem no PDF com a assinatura Eng. Alencar Martins.
         </p>
       </div>
 
-      <section id="relatorio" className="cartao space-y-2">
+      {pode("compras") && <section id="relatorio" className="cartao space-y-2">
         <h2 className="font-semibold">Relatório de cotações para o cliente</h2>
         <p className="text-sm text-stone-600">
           Escolha a obra, marque as cotações e gere o resumo para o proprietário aprovar: fornecedor indicado, condição de pagamento, prazo, valores e total geral.
         </p>
         <SelecionarCotacoes obras={obras ?? []} obraId={obraId} cotacoes={paraRelatorio} />
-      </section>
+      </section>}
 
       {error && <p className="cartao text-sm text-red-700">O banco ainda não tem a aprovação. Rode o SQL de usuários e aprovação no Supabase.</p>}
 
-      {!error && cotacoes.length === 0 && pedidos.length === 0 && <p className="cartao text-sm text-stone-600">Nada aguardando aprovação.</p>}
+      {!error && cotacoes.length === 0 && pedidos.length === 0 && medicoes.length === 0 && <p className="cartao text-sm text-stone-600">Nada aguardando aprovação.</p>}
 
       {cotacoes.length > 0 && (
         <section className="cartao overflow-x-auto">
@@ -120,6 +126,49 @@ export default async function Aprovacoes({ searchParams }: PageProps<"/aprovacoe
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {medicoes.length > 0 && (
+        <section className="cartao overflow-x-auto">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto font-semibold">Boletins de medição (contratos)</h2>
+            {admin && medicoes.length > 1 && (
+              <form action={aprovarMedicoes.bind(null, medicoes.map((m) => m.id))}>
+                <button className="botao !px-2 !py-1 text-xs">Aprovar todos ({medicoes.length})</button>
+              </form>
+            )}
+          </div>
+          <table className="tabela tabela-cartoes">
+            <thead>
+              <tr><th>Nº</th><th>Período</th><th>Obra</th><th>Contrato</th><th>Empreiteiro</th><th></th></tr>
+            </thead>
+            <tbody>
+              {medicoes.map((m) => {
+                const c = m.contratos;
+                const url = `/obras/${c?.obra_id}/contratos/${m.contrato_id}/${m.id}`;
+                return (
+                  <tr key={m.id}>
+                    <td className="whitespace-nowrap font-medium">
+                      <Link href={url} className="underline decoration-stone-300 hover:decoration-amber-500">BM{n2(m.numero)}</Link>
+                    </td>
+                    <td data-label="Período" className="whitespace-nowrap">{m.periodo_inicio ? `${dataBr(m.periodo_inicio)} a ` : "até "}{dataBr(m.periodo_fim)}</td>
+                    <td data-label="Obra">{c?.obras?.nome}</td>
+                    <td data-label="Contrato">{c ? `${n2(c.numero)} · ${c.objeto}` : ""}</td>
+                    <td data-label="Empreiteiro">{c?.empreiteiro}</td>
+                    <td data-label="" className="whitespace-nowrap text-right">
+                      <Link href={url} className="botao-mini-neutro mr-2">conferir</Link>
+                      {admin && c && (
+                        <form action={aprovar.bind(null, "contrato_medicoes", m.id, c.obra_id)} className="inline">
+                          <button className="botao !px-2 !py-1 text-xs">Aprovar</button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </section>
