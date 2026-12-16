@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcularMedicao } from "./calculo";
+import { partesDaMedicao } from "./rateio";
 
 export type MedicaoParaConfirmar = {
   id: string;
@@ -12,6 +13,10 @@ export type MedicaoParaConfirmar = {
   periodoFim: string | null;
   apropriacaoId: string;
   liquido: number;
+  // Itens sem etapa/apropriação: só então a tela pede a apropriação.
+  precisaApropriacao: boolean;
+  // Apropriações que os itens já definem (o lançamento sai dividido por elas).
+  apropriacoes: string[];
 };
 
 // Medições de contrato aprovadas, com valor, que ainda não foram lançadas em A pagar:
@@ -29,19 +34,26 @@ export async function medicoesParaConfirmar(supabase: SupabaseClient, obraId: st
     return x.aprovado_em !== null && x.ja_no_financeiro !== true;
   });
   const calculadas = await Promise.all(aprovadas.map((m) => calcularMedicao(supabase, m.contrato_id as string, m.id as string)));
-  return calculadas
-    .filter((r) => r && r.liquido > 0)
-    .map((r) => ({
-      id: r!.medicao.id,
-      contratoId: r!.contrato.id,
-      contratoNumero: r!.contrato.numero,
-      empreiteiro: r!.contrato.empreiteiro,
-      objeto: r!.contrato.objeto,
-      numero: r!.medicao.numero,
-      periodoInicio: r!.medicao.periodo_inicio,
-      periodoFim: r!.medicao.periodo_fim,
-      apropriacaoId: r!.contrato.apropriacao_id ?? "",
-      liquido: r!.liquido,
-    }))
-    .sort((a, b) => a.contratoNumero - b.contratoNumero || a.numero - b.numero);
+  const { data: aprops } = await supabase.from("apropriacoes").select("id, nome").eq("obra_id", obraId);
+  const nomeAprop = new Map((aprops ?? []).map((a) => [a.id as string, a.nome as string]));
+  const lista: MedicaoParaConfirmar[] = [];
+  for (const r of calculadas) {
+    if (!r || r.liquido <= 0) continue;
+    const partes = await partesDaMedicao(supabase, obraId, r.linhas);
+    lista.push({
+      id: r.medicao.id,
+      contratoId: r.contrato.id,
+      contratoNumero: r.contrato.numero,
+      empreiteiro: r.contrato.empreiteiro,
+      objeto: r.contrato.objeto,
+      numero: r.medicao.numero,
+      periodoInicio: r.medicao.periodo_inicio,
+      periodoFim: r.medicao.periodo_fim,
+      apropriacaoId: r.contrato.apropriacao_id ?? "",
+      liquido: r.liquido,
+      precisaApropriacao: partes.some((p) => !p.apropriacaoId),
+      apropriacoes: partes.filter((p) => p.apropriacaoId).map((p) => nomeAprop.get(p.apropriacaoId!) ?? "?"),
+    });
+  }
+  return lista.sort((a, b) => a.contratoNumero - b.contratoNumero || a.numero - b.numero);
 }

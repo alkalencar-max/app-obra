@@ -29,10 +29,16 @@ export function ConfirmarMedicao({ obraId, m, apropriacoes, grupoPadrao, hoje }:
           <form action={acao} className="flex flex-wrap items-center justify-end gap-2">
             <input type="hidden" name="grupo_id" value={grupoPadrao} />
             <input className="campo !w-auto" type="date" name="vencimento" defaultValue={hoje} required aria-label="Vencimento" />
-            <select className="campo !w-auto max-w-[14rem]" name="apropriacao_id" defaultValue={m.apropriacaoId} required aria-label="Apropriação">
-              <option value="" disabled>Apropriação…</option>
-              {apropriacoes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-            </select>
+            {m.precisaApropriacao ? (
+              <select className="campo !w-auto max-w-[14rem]" name="apropriacao_id" defaultValue={m.apropriacaoId} required aria-label="Apropriação">
+                <option value="" disabled>Apropriação dos itens sem etapa…</option>
+                {apropriacoes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+              </select>
+            ) : (
+              <span className="max-w-[18rem] text-xs text-stone-600" title="Dividida pela etapa/apropriação de cada item do contrato">
+                {m.apropriacoes.length > 1 ? "Por etapa: " : ""}{m.apropriacoes.join(", ")}
+              </span>
+            )}
             <button className="botao-mini-ok" disabled={salvando}>{salvando ? "Lançando…" : "Confirmar e lançar"}</button>
             <button
               formAction={marcarJaNoFinanceiro.bind(null, obraId, m.id)}

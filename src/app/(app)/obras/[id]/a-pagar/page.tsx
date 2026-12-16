@@ -55,7 +55,7 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
     <section className="cartao overflow-x-auto border-l-4 border-l-amber-500">
       <h2 className="border-b-amber-500">Medições de contrato para confirmar</h2>
       <p className="mb-2 text-sm text-stone-600">
-        Boletins aprovados que ainda não estão em A pagar ({reais(medicoes.reduce((s, m) => s + m.liquido, 0))}). Confirme o vencimento e a apropriação: o valor líquido entra em A pagar e, depois de pago, no custo total da obra.
+        Boletins aprovados que ainda não estão em A pagar ({reais(medicoes.reduce((s, m) => s + m.liquido, 0))}). Confirme o vencimento: o valor líquido entra em A pagar como serviços do empreiteiro, dividido pela etapa/apropriação de cada item do contrato, e depois de pago entra no custo total da obra.
       </p>
       <table className="tabela tabela-cartoes">
         <thead>
