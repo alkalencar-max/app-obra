@@ -1,6 +1,6 @@
-import { aprovar, estornarAprovacao } from "@/app/(app)/aprovacoes/acoes";
+import { aprovar, estornarAprovacao, type TabelaAprovacao } from "@/app/(app)/aprovacoes/acoes";
 
-// Faixa na tela da cotação e do pedido: aprovado (sai assinado) ou aguardando a aprovação do administrador.
+// Faixa na tela da cotação, do pedido e do boletim de medição: aprovado (sai assinado) ou aguardando a aprovação do administrador.
 export function FaixaAprovacao({
   tabela,
   id,
@@ -8,13 +8,13 @@ export function FaixaAprovacao({
   aprovadoEm,
   admin,
 }: {
-  tabela: "cotacoes" | "pedidos";
+  tabela: TabelaAprovacao;
   id: string;
   obraId: string;
   aprovadoEm: string | null | undefined;
   admin: boolean;
 }) {
-  const nome = tabela === "cotacoes" ? "Mapa de cotações" : "Pedido de compra";
+  const nome = tabela === "cotacoes" ? "Mapa de cotações" : tabela === "pedidos" ? "Pedido de compra" : "Boletim de medição";
   // undefined: banco ainda sem as colunas de aprovação, tudo continua saindo assinado como antes.
   if (aprovadoEm === undefined) return null;
   if (aprovadoEm) {

@@ -17,7 +17,7 @@ async function carregar(contratoId: string, obraId: string) {
   const [{ data: contrato }, { data: itens }, { data: medicoes }, { data: quantidades }, { data: obra }, logos] = await Promise.all([
     supabase.from("contratos").select("id, numero, empreiteiro, objeto, retencao_pct, imposto_pct, nf_pct, inicio, apropriacao_id, status").eq("id", contratoId).eq("obra_id", obraId).maybeSingle(),
     supabase.from("contrato_itens").select("id, ordem, descricao, unidade, quantidade, preco_unitario, total, previsto").eq("contrato_id", contratoId).order("ordem"),
-    supabase.from("contrato_medicoes").select("id, numero, periodo_inicio, periodo_fim, obs, desconto, lancamento_id").eq("contrato_id", contratoId).order("numero"),
+    supabase.from("contrato_medicoes").select("*").eq("contrato_id", contratoId).order("numero"),
     supabase.from("contrato_medicao_itens").select("medicao_id, item_id, quantidade, contrato_medicoes!inner(contrato_id)").eq("contrato_medicoes.contrato_id", contratoId),
     supabase.from("obras").select("nome, endereco").eq("id", obraId).maybeSingle(),
     carregarLogos(supabase, empresaId, obraId),
@@ -207,7 +207,8 @@ export default async function RelatorioContrato({ params }: PageProps<"/obras/[i
         </table>
       </section>
 
-      <Assinatura assinatura={logos.assinatura} className="hidden print:flex" />
+      {/* Sai assinado só com todas as medições aprovadas pelo administrador. */}
+      <Assinatura aprovado={medicoes.every((m) => m.aprovado_em !== null)} assinatura={logos.assinatura} className="hidden print:flex" />
     </div>
   );
 }

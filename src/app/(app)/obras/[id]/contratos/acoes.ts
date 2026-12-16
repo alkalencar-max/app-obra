@@ -170,7 +170,7 @@ export async function excluirMedicao(obraId: string, contratoId: string, medicao
 
 // Lança o valor líquido da medição em "A pagar", com o empreiteiro como fornecedor.
 export async function gerarPagamento(obraId: string, contratoId: string, medicaoId: string, _antes: unknown, form: FormData): Promise<{ erro?: string; ok?: number }> {
-  const { supabase, empresaId } = await exigirEmpresa();
+  const { supabase, empresaId, admin } = await exigirEmpresa();
   const apropriacaoId = txt(form, "apropriacao_id");
   if (!apropriacaoId) return { erro: "Escolha a apropriação." };
   const vencimento = txt(form, "vencimento") ?? hojeBr();
@@ -178,6 +178,9 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
   const r = await calcularMedicao(supabase, contratoId, medicaoId);
   if (!r) return { erro: "Medição não encontrada." };
   if (r.medicao.lancamento_id) return { erro: "Esta medição já foi lançada em A pagar." };
+  if (!admin && r.medicao.aprovado_em === null) {
+    return { erro: "A medição ainda não foi aprovada pelo administrador: só pode ir para A pagar depois da aprovação." };
+  }
   if (r.liquido <= 0) return { erro: "A medição está sem valor. Preencha as quantidades e salve." };
 
   const { data: forn, error: erroForn } = await supabase
@@ -215,7 +218,11 @@ export async function gerarPagamento(obraId: string, contratoId: string, medicao
     .select("id")
     .single();
   if (error) return { erro: error.message };
-  await supabase.from("contrato_medicoes").update({ lancamento_id: lanc.id }).eq("id", medicaoId);
+  const { error: erroLig } = await supabase.from("contrato_medicoes").update({ lancamento_id: lanc.id }).eq("id", medicaoId);
+  if (erroLig) {
+    await supabase.from("lancamentos").delete().eq("id", lanc.id);
+    return { erro: erroLig.message };
+  }
   revalidatePath(`/obras/${obraId}`, "layout");
   return { ok: Date.now() };
 }

@@ -4,6 +4,7 @@ import { hojeBr } from "@/lib/campos";
 import { dataBr } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
+import { FaixaAprovacao } from "@/components/aprovacao";
 import { BotaoImprimir } from "../../../compras/[cot]/imprimir";
 import { Assinatura } from "../../../compras/[cot]/pedido/folha";
 import { excluirMedicao } from "../../acoes";
@@ -24,16 +25,20 @@ export async function generateMetadata({ params }: PageProps<"/obras/[id]/contra
 
 export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/contratos/[contrato]/[med]">) {
   const { id, contrato: contratoId, med } = await params;
-  const { supabase, empresaNome, empresaId } = await exigirEmpresa();
+  const { supabase, empresaNome, empresaId, admin } = await exigirEmpresa();
 
-  const [r, { data: obra }, { data: apropriacoes }, { data: grupos }, logos] = await Promise.all([
+  const [r, { data: obra }, { data: apropriacoes }, { data: grupos }, logos, { data: aprov }] = await Promise.all([
     calcularMedicao(supabase, contratoId, med),
     supabase.from("obras").select("nome, endereco").eq("id", id).single(),
     supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
     supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
     carregarLogos(supabase, empresaId, id),
+    // "*": se o banco ainda não tiver a aprovação, aprovado_em fica undefined e tudo sai assinado como antes.
+    supabase.from("contrato_medicoes").select("*").eq("id", med).maybeSingle(),
   ]);
   if (!r) notFound();
+  const aprovadoEm = (aprov as { aprovado_em?: string | null } | null)?.aprovado_em;
+  const aprovado = aprovadoEm !== null;
   const { contrato, medicao } = r;
   const ultima = r.medicoes.at(-1)?.id === medicao.id;
   const travada = !!medicao.lancamento_id;
@@ -48,6 +53,8 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
         <Link href={`/obras/${id}/contratos/${contratoId}/relatorio`} className="botao-secundario">📄 Relatório do contrato</Link>
         <BotaoImprimir rotulo="Imprimir boletim / PDF" />
       </div>
+
+      <FaixaAprovacao tabela="contrato_medicoes" id={medicao.id} obraId={id} aprovadoEm={aprovadoEm} admin={admin} />
 
       <CabecalhoLogos logos={logos} />
       <section className="cartao space-y-3">
@@ -79,10 +86,13 @@ export default async function MedicaoPagina({ params }: PageProps<"/obras/[id]/c
         />
         {medicao.obs && <p className="hidden text-sm print:block">Obs.: {medicao.obs}</p>}
 
-        <Assinatura assinatura={logos.assinatura} className="hidden print:flex" />
+        <Assinatura aprovado={aprovado} assinatura={logos.assinatura} className="hidden print:flex" />
       </section>
 
-      {!travada && (
+      {!travada && !aprovado && !admin && (
+        <p className="cartao text-sm text-stone-600 print:hidden">O lançamento em A pagar fica liberado depois que o administrador aprovar esta medição.</p>
+      )}
+      {!travada && (aprovado || admin) && (
         <Pagamento
           obraId={id}
           contratoId={contratoId}
