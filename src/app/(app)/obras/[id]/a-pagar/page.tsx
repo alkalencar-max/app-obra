@@ -3,7 +3,9 @@ import { hojeBr } from "@/lib/campos";
 import { dataBr, reais } from "@/lib/formato";
 import { exigirEmpresa } from "@/lib/sessao";
 import { marcarPago } from "../acoes";
+import { medicoesParaConfirmar } from "../contratos/para-confirmar";
 import { ConciliarExtrato } from "./conciliar";
+import { ConfirmarMedicao } from "./confirmar-medicao";
 import { CopiarLinha } from "./copiar-linha";
 
 type Conta = {
@@ -30,6 +32,14 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
     .order("data");
   const contas = (data ?? []) as unknown as Conta[];
 
+  // Medições de contrato aprovadas que ainda não foram para A pagar: confirmar aqui.
+  const [medicoes, { data: apropriacoes }, { data: gruposLanc }] = await Promise.all([
+    medicoesParaConfirmar(supabase, id),
+    supabase.from("apropriacoes").select("id, nome").eq("obra_id", id).order("nome"),
+    supabase.from("grupos").select("id, nome").order("ordem").order("nome"),
+  ]);
+  const grupoEmpreiteiro = (gruposLanc ?? []).find((g) => g.nome.includes("EMPREITEIRO"))?.id ?? "";
+
   const hoje = hojeBr();
   const [a, m, d] = hoje.split("-").map(Number);
   const semana = new Date(Date.UTC(a, m - 1, d + 7)).toISOString().slice(0, 10);
@@ -41,11 +51,36 @@ export default async function APagar({ params }: PageProps<"/obras/[id]/a-pagar"
   ];
   const total = contas.reduce((s, c) => s + Number(c.valor), 0);
 
+  const secaoMedicoes = medicoes.length > 0 && (
+    <section className="cartao overflow-x-auto border-l-4 border-l-amber-500">
+      <h2 className="border-b-amber-500">Medições de contrato para confirmar</h2>
+      <p className="mb-2 text-sm text-stone-600">
+        Boletins aprovados que ainda não estão em A pagar ({reais(medicoes.reduce((s, m) => s + m.liquido, 0))}). Confirme o vencimento e a apropriação: o valor líquido entra em A pagar e, depois de pago, no custo total da obra.
+      </p>
+      <table className="tabela tabela-cartoes">
+        <thead>
+          <tr><th>Nº</th><th>Empreiteiro</th><th className="text-right">Líquido</th><th colSpan={3}></th></tr>
+        </thead>
+        <tbody>
+          {medicoes.map((m) => (
+            <ConfirmarMedicao key={m.id} obraId={id} m={m} apropriacoes={apropriacoes ?? []} grupoPadrao={grupoEmpreiteiro} hoje={hoje} />
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+
   if (contas.length === 0)
-    return <p className="cartao text-sm text-stone-600">Nada a pagar nesta obra. As parcelas aparecem aqui quando você gera um pedido em Compras.</p>;
+    return (
+      <div className="space-y-4">
+        {secaoMedicoes}
+        <p className="cartao text-sm text-stone-600">Nada a pagar nesta obra. As parcelas aparecem aqui quando você gera um pedido em Compras ou confirma uma medição de contrato.</p>
+      </div>
+    );
 
   return (
     <div className="space-y-4">
+      {secaoMedicoes}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {grupos.map((g) => (
           <div key={g.nome} className={`kpi ${g.borda}`}>
