@@ -3,6 +3,7 @@ import { bm, dataBr, mesAno, porcento, reais } from "@/lib/formato";
 import { CabecalhoLogos, carregarLogos } from "@/lib/logos";
 import { exigirEmpresa } from "@/lib/sessao";
 import { carregarCaixa } from "@/lib/caixa";
+import { medicoesParaConfirmar } from "./contratos/para-confirmar";
 import { BotaoImprimir } from "./compras/[cot]/imprimir";
 import { CurvaS, type PontoCurva } from "./curva-s";
 import { ProvaReal } from "./prova-real";
@@ -15,7 +16,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
   const { mes: mesParam } = await searchParams;
   const { supabase, papel, empresaId } = await exigirEmpresa();
 
-  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, { data: listaGrupos }, logos, caixa] =
+  const [{ data: obra }, { data: etapas }, { data: grupos }, { data: medicoes }, { data: cronograma }, { data: apropriacoes }, { data: realizadoMensal }, { data: pedidosEtapa }, { data: listaGrupos }, logos, caixa, medConfirmar] =
     await Promise.all([
       supabase.from("obras").select("nome, endereco, area_m2").eq("id", id).single(),
       supabase.from("v_etapa_resumo").select("etapa_id, nome, ordem, orcado, pago, a_pagar").eq("obra_id", id).order("ordem"),
@@ -28,6 +29,7 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
       supabase.from("grupos").select("id, nome"),
       carregarLogos(supabase, empresaId, id),
       carregarCaixa(supabase, id),
+      medicoesParaConfirmar(supabase, id),
     ]);
 
   const area = Number(obra?.area_m2 ?? 0);
@@ -149,6 +151,12 @@ export default async function Dashboard({ params, searchParams }: PageProps<"/ob
           />
         </div>
         {aPagar > 0 && <p className="mt-3 text-sm text-stone-600">Além do realizado, há {reais(aPagar)} lançados como a pagar.</p>}
+        {medConfirmar.length > 0 && (
+          <p className="mt-2 text-sm text-amber-800 print:hidden">
+            {medConfirmar.length === 1 ? "1 medição de contrato aprovada" : `${medConfirmar.length} medições de contrato aprovadas`} ({reais(medConfirmar.reduce((s, m) => s + m.liquido, 0))}) aguardando confirmação no financeiro.{" "}
+            <Link href={`/obras/${id}/a-pagar`} className="font-medium underline">Confirmar em A pagar</Link>
+          </p>
+        )}
       </section>
 
       <ProvaReal obraId={id} caixa={caixa} custoTotal={pago} area={area} linkPrint={printAssinado?.signedUrl ?? null} />
